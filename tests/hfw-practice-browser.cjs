@@ -42,6 +42,29 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   }
   await page.setViewportSize({width:1280,height:720});await page.waitForTimeout(150);
   await page.screenshot({path:'/tmp/hfw-local-stage.png'});
+  const touch=await context.newCDPSession(page);
+  async function slide(dx,dy=0,cancel=false){
+   const start={x:640-dx/2,y:340-dy/2};
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
+   for(let i=1;i<=5;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x+dx*i/5,y:start.y+dy*i/5}]});
+   await touch.send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});
+  }
+  const canonical=await page.evaluate(()=>TeachTodayHfwPractice.words('1.3','6.4','a').map(item=>item.word));
+  const shown=()=>page.locator('.hfw-practice-preview .hfw-practice-card strong').textContent();
+  await slide(-220);assert.equal(await shown(),canonical[0],'swiping from overview begins with first card');
+  await slide(-220);assert.equal(await shown(),canonical[1],'left swipe advances exactly once');
+  await student.waitForFunction(word=>document.querySelector('.hfw-practice-card strong')?.textContent===word,canonical[1]);
+  await slide(220);assert.equal(await shown(),canonical[0],'right swipe returns to previous');
+  await slide(10);assert.equal(await shown(),canonical[0],'small drag does not advance');
+  await slide(10,180);assert.equal(await shown(),canonical[0],'vertical gesture does not advance');
+  await slide(-220,0,true);assert.equal(await shown(),canonical[0],'cancelled touch does not advance');
+  await page.keyboard.press('ArrowRight');assert.equal(await shown(),canonical[1]);
+  await page.keyboard.press('ArrowLeft');assert.equal(await shown(),canonical[0]);
+  await page.keyboard.press('ArrowLeft');assert.equal(await shown(),canonical.at(-1),'deck wraps backward');
+  await slide(-220);assert.equal(await shown(),canonical[0],'deck wraps forward');
+  await page.mouse.move(800,340);await page.mouse.down();await page.mouse.move(500,340,{steps:6});await page.mouse.up();
+  assert.equal(await shown(),canonical[1],'mouse drag uses same navigation');
+
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.hfw-practice-dialog').evaluate(el=>el.open),true,'Escape returns to practice controls first');
   assert.equal(await page.locator('[data-action="stage-view"]').evaluate(el=>document.activeElement===el),true);
@@ -55,6 +78,7 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   await page.locator('[data-action="reveal"]').click();await student.waitForFunction(()=>document.querySelector('.hfw-practice-card strong').textContent==='never');
   await student.screenshot({path:'/tmp/hfw-one-card.png'});
   await page.locator('[data-action="close"]').click();
+  await page.waitForFunction(()=>ttHfwPractice.stagePayload()===null);
   assert(await page.evaluate(()=>ttHfwPractice.stagePayload()===null));
   assert(await page.evaluate(()=>document.activeElement.hasAttribute('data-hfw-practice')));
   for(let i=1;i<3;i++){await page.evaluate(i=>document.querySelectorAll('[data-hfw-practice]')[i].click(),i);await page.keyboard.press('Escape');assert.equal(await page.locator('.hfw-practice-dialog').evaluate(el=>el.open),false);}
@@ -63,6 +87,7 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   assert(await page.evaluate(()=>ttHfwPractice.stagePayload()?.cardDisplay.kind==='hfw-practice'),'Stage HFW control opens range practice');
   assert.equal(await page.locator('.hfw-practice-preview .hfw-practice-card').count(),14);
   await page.locator('[data-action="close"]').click();
+  await page.waitForFunction(()=>ttHfwPractice.stagePayload()===null);
 
   const hfw=await page.evaluate(()=>{const lesson={...ttLesson,substep:'4.2',highFrequencyWords:['WRS','STUDENT']};ttFillWordRow(ttById('ttHfw'),hfwWordsForSubstep(lesson.substep,lesson));return {sentenceWords:[...ttById('ttHfw').children].map(el=>el.textContent),selected:ttVerifiedLessonHfw(ttLesson,'4.2'),payload:ttStudentDisplayPayload('hfw')};});
   assert.equal(hfw.sentenceWords.length,14);assert(!hfw.sentenceWords.includes('WRS'));assert.deepEqual(hfw.selected,['because']);assert.equal(hfw.payload.highFrequencyWords.length,14);

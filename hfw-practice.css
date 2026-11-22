@@ -24,3 +24,6 @@
 .hfw-local-stage>.hfw-practice-toolbar,.hfw-local-stage>.hfw-practice-controls,.hfw-local-stage>.hfw-teacher-cue{display:none}
 .hfw-practice-dialog .hfw-stage-exit{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));min-height:44px;z-index:2;background:#fff;color:#0f766e;border:1px solid #99d8d3;font-size:14px;font-weight:800;box-shadow:0 2px 8px #17212e12}
 .hfw-stage-exit[hidden]{display:none}
+
+.hfw-local-stage .hfw-practice-preview{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.hfw-local-stage .hfw-routine{min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;padding-left:175px;font-size:14px}

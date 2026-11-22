@@ -54,7 +54,7 @@
     });
   }
   function install(hooks) {
-    let active=false, opener, epoch=0, localStage=false;
+    let active=false, opener, epoch=0, localStage=false, swipe=null;
     const dialog=document.createElement('dialog');
     dialog.className='hfw-practice-dialog';dialog.setAttribute('aria-label','High-frequency word practice');
     const options='<option value="">Choose substep…</option>'+steps().map(id=>`<option>${id}</option>`).join('');
@@ -68,24 +68,56 @@
       const list=words(field('from').value,field('through').value,field('order').value);
       index=Math.min(index,Math.max(0,list.length-1));
       preview.innerHTML=render(variant()); fit(preview);
+      if (localStage) showSwipeHint();
       if(active)hooks.sync();
     }
     function setStageView(enabled, restoreFocus = true) {
       localStage = enabled;
+      swipe = null;
       dialog.classList.toggle('hfw-local-stage', enabled);
       preview.classList.toggle('stage-hfw-practice', enabled);
       const exit = dialog.querySelector('[data-action="exit-stage-view"]');
       exit.hidden = !enabled;
       fit(preview);
-      if (enabled) exit.focus();
-      else if (restoreFocus) dialog.querySelector('[data-action="stage-view"]').focus();
+      if (enabled) { showSwipeHint(); exit.focus(); }
+      else { const routine=preview.querySelector('.hfw-routine'); if(routine?.dataset.original) routine.textContent=routine.dataset.original; if (restoreFocus) dialog.querySelector('[data-action="stage-view"]').focus(); }
     }
+    function showSwipeHint() {
+      const routine=preview.querySelector('.hfw-routine');
+      if (!routine) return;
+      if (!routine.dataset.original) routine.dataset.original=routine.textContent;
+      const count=words(field('from').value,field('through').value).length;
+      routine.textContent = view==='wall'||view==='intro' ? 'Swipe ← to start' : `${index+1} of ${count} · Swipe ← / →`;
+    }
+    function advance(direction) {
+      const count=words(field('from').value,field('through').value).length;
+      if (!count) return;
+      index = view==='intro'||view==='wall' ? (direction>0?0:count-1) : (index+direction+count)%count;
+      view='card';
+      update();
+    }
+    preview.addEventListener('pointerdown',event=>{
+      if (!localStage || event.isPrimary===false || (event.pointerType==='mouse' && event.button!==0)) { swipe=null; return; }
+      swipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+      preview.setPointerCapture?.(event.pointerId);
+    });
+    preview.addEventListener('pointerup',event=>{
+      const start=swipe;swipe=null;
+      if (!localStage || !start || start.id!==event.pointerId) return;
+      const dx=event.clientX-start.x,dy=event.clientY-start.y;
+      if (Math.abs(dx)>=55 && Math.abs(dx)>Math.abs(dy)*1.4) advance(dx<0?1:-1);
+    });
+    ['pointercancel','lostpointercapture'].forEach(type=>preview.addEventListener(type,()=>{swipe=null;}));
+    dialog.addEventListener('keydown',event=>{
+      if (!localStage || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key==='ArrowLeft'||event.key==='ArrowRight') { event.preventDefault(); advance(event.key==='ArrowRight'?1:-1); }
+    });
     function current(){const step=hooks.substep();return steps().includes(step)?step:'';}
     dialog.addEventListener('change',()=>{index=0;update();});
     dialog.addEventListener('click',event=>{
       const b=event.target.closest('button');if(!b)return;
       if(b.dataset.view){view=b.dataset.view;epoch=(epoch+1)%1000;update();return;}
-      const action=b.dataset.action, count=words(field('from').value,field('through').value).length;
+      const action=b.dataset.action;
       if(action==='stage-view'){setStageView(true);return;}
       if(action==='exit-stage-view'){setStageView(false);return;}
       if(action==='close'){dialog.close();return;}
@@ -94,7 +126,7 @@
       if(action==='taught'){field('from').value='1.3';field('through').value=current();index=0;}
       if(action==='book'){field('from').value='1.3';field('through').value='6.4';index=0;}
       if(['current','taught','book'].includes(action))view='wall';
-      if(action==='prev'||action==='next'){index=(index+(action==='next'?1:-1)+count)%Math.max(1,count);view='card';}
+      if(action==='prev'||action==='next'){advance(action==='next'?1:-1);return;}
       if(action==='cover')view='cover';
       if(action==='reveal')view='card';
       update();

@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2026-11-21-hfw-2";
+const CACHE_NAME = "teach-today-offline-v2026-11-21-hfw-3";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -135,8 +135,8 @@ const APP_SHELL = [
   "./app.js?v=20261121-hfw-1",
   "./teach-today.js?v=20261121-hfw-1",
   "./student-display.js?v=20261121-hfw-1",
-  "./hfw-practice.js?v=20261121-hfw-2",
-  "./hfw-practice.css?v=20261121-hfw-2",
+  "./hfw-practice.js?v=20261121-hfw-3",
+  "./hfw-practice.css?v=20261121-hfw-3",
   "./teach-today.js?v=20261110-drive-1",
   "./student-display.js?v=20261105-prefix-1",
   "./reading-fluency.js?v=20261103-auto-3",
