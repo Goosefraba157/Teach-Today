@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-11-21
 
-- Added horizontal swipe navigation to full-screen HFW Stage view: left advances, right goes back, with mouse-drag/keyboard equivalents and existing external Stage synchronization. Overview/intro starts at the first card; the deck wraps. Taps, vertical gestures, cancelled input and multi-touch cannot advance. No lesson/student record changes. All 217 automated checks and expanded actual-touch browser checks pass; runtime/offline cache refreshed. Publication pending.
+- Added horizontal swipe navigation to full-screen HFW Stage view: left advances, right goes back, with mouse-drag/keyboard equivalents and existing external Stage synchronization. Overview/intro starts at the first card; the deck wraps. Taps, vertical gestures, cancelled input and multi-touch cannot advance. No lesson/student record changes. All 217 automated checks and expanded actual-touch browser checks pass; runtime/offline cache refreshed. Published in `6c1e719`; Pages deployment `44984278634` succeeded and all seven checked public resources match tested bytes, including the exact iPad entry.
 
 - Added **Stage view on this screen** to HFW practice: the teacher viewport uses the same full-screen student card layout with planning controls hidden. Practice controls/Escape restores the existing selections and focus without changing external projection or student/lesson data. All 217 automated checks and expanded desktop/tablet/phone browser checks pass; visually reviewed. Runtime/offline cache refreshed. Published in `7ab99bc`; Pages deployment `44983816484` succeeded and all seven checked public resources match tested bytes, including the exact iPad entry.
 
