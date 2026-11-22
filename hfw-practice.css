@@ -18,3 +18,9 @@
 #ttHfw.word-row span{color:#c51d32;background:#fff;border-color:#e1c4c8}
 @media(prefers-reduced-motion:reduce){.hfw-intro-cards .hfw-practice-card{animation:none}}
 @media(max-width:500px){.hfw-practice-dialog{padding:10px}.hfw-practice-controls{gap:6px}.hfw-practice-controls button{font-size:13px;padding:8px}.hfw-intro-cards .hfw-practice-card{padding:12px;min-width:60px}}
+
+/* Same shared Stage renderer, expanded within the teacher's modal for iPad/browser parity. */
+.hfw-practice-dialog.hfw-local-stage{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;padding:0;border:0;border-radius:0;overflow:hidden;background:#fff5f5}
+.hfw-local-stage>.hfw-practice-toolbar,.hfw-local-stage>.hfw-practice-controls,.hfw-local-stage>.hfw-teacher-cue{display:none}
+.hfw-practice-dialog .hfw-stage-exit{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));min-height:44px;z-index:2;background:#fff;color:#0f766e;border:1px solid #99d8d3;font-size:14px;font-weight:800;box-shadow:0 2px 8px #17212e12}
+.hfw-stage-exit[hidden]{display:none}

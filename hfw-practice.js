@@ -54,11 +54,11 @@
     });
   }
   function install(hooks) {
-    let active=false, opener, epoch=0;
+    let active=false, opener, epoch=0, localStage=false;
     const dialog=document.createElement('dialog');
     dialog.className='hfw-practice-dialog';dialog.setAttribute('aria-label','High-frequency word practice');
     const options='<option value="">Choose substep…</option>'+steps().map(id=>`<option>${id}</option>`).join('');
-    dialog.innerHTML=`<div class="hfw-practice-toolbar"><strong>HFW practice</strong><button type="button" data-action="close" aria-label="Close HFW practice">Close</button></div><div class="hfw-practice-controls"><label>From <select data-field="from">${options}</select></label><label>Through <select data-field="through">${options}</select></label><label>Order <select data-field="order"><option value="s">By substep</option><option value="a">Alphabetical</option></select></label><button type="button" data-action="current">Current substep</button><button type="button" data-action="taught">All introduced</button><button type="button" data-action="book">Book 1 · Steps 1–6</button></div><div class="hfw-practice-controls"><button type="button" data-view="intro">Replay intro</button><button type="button" data-view="wall">All cards</button><button type="button" data-view="card">One card</button><button type="button" data-action="prev" aria-label="Previous HFW">←</button><button type="button" data-action="next" aria-label="Next HFW">→</button><button type="button" data-action="cover">Cover · spell</button><button type="button" data-action="reveal">Reveal · check</button><button type="button" data-action="project">Show on Student Stage</button></div><p class="hfw-teacher-cue">Read the word. Notice regular and unexpected spellings. Cover, spell, then check. Return to the word in a sentence.</p><div class="hfw-practice-preview"></div>`;
+    dialog.innerHTML=`<div class="hfw-practice-toolbar"><strong>HFW practice</strong><button type="button" data-action="close" aria-label="Close HFW practice">Close</button></div><div class="hfw-practice-controls"><label>From <select data-field="from">${options}</select></label><label>Through <select data-field="through">${options}</select></label><label>Order <select data-field="order"><option value="s">By substep</option><option value="a">Alphabetical</option></select></label><button type="button" data-action="current">Current substep</button><button type="button" data-action="taught">All introduced</button><button type="button" data-action="book">Book 1 · Steps 1–6</button></div><div class="hfw-practice-controls"><button type="button" data-view="intro">Replay intro</button><button type="button" data-view="wall">All cards</button><button type="button" data-view="card">One card</button><button type="button" data-action="prev" aria-label="Previous HFW">←</button><button type="button" data-action="next" aria-label="Next HFW">→</button><button type="button" data-action="cover">Cover · spell</button><button type="button" data-action="reveal">Reveal · check</button><button type="button" data-action="stage-view">Stage view on this screen</button><button type="button" data-action="project">Show on Student Stage</button></div><p class="hfw-teacher-cue">Read the word. Notice regular and unexpected spellings. Cover, spell, then check. Return to the word in a sentence.</p><div class="hfw-practice-preview"></div><button type="button" class="hfw-stage-exit" data-action="exit-stage-view" hidden>← Practice controls</button>`;
     document.body.append(dialog);
     const field=name=>dialog.querySelector(`[data-field="${name}"]`), preview=dialog.querySelector('.hfw-practice-preview');
     let view='intro',index=0;
@@ -70,12 +70,24 @@
       preview.innerHTML=render(variant()); fit(preview);
       if(active)hooks.sync();
     }
+    function setStageView(enabled, restoreFocus = true) {
+      localStage = enabled;
+      dialog.classList.toggle('hfw-local-stage', enabled);
+      preview.classList.toggle('stage-hfw-practice', enabled);
+      const exit = dialog.querySelector('[data-action="exit-stage-view"]');
+      exit.hidden = !enabled;
+      fit(preview);
+      if (enabled) exit.focus();
+      else if (restoreFocus) dialog.querySelector('[data-action="stage-view"]').focus();
+    }
     function current(){const step=hooks.substep();return steps().includes(step)?step:'';}
     dialog.addEventListener('change',()=>{index=0;update();});
     dialog.addEventListener('click',event=>{
       const b=event.target.closest('button');if(!b)return;
       if(b.dataset.view){view=b.dataset.view;epoch=(epoch+1)%1000;update();return;}
       const action=b.dataset.action, count=words(field('from').value,field('through').value).length;
+      if(action==='stage-view'){setStageView(true);return;}
+      if(action==='exit-stage-view'){setStageView(false);return;}
       if(action==='close'){dialog.close();return;}
       if(action==='project'){active=true;hooks.project(payload(variant()));return;}
       if(action==='current'){field('from').value=current();field('through').value=current();index=0;}
@@ -87,9 +99,10 @@
       if(action==='reveal')view='card';
       update();
     });
-    dialog.addEventListener('close',()=>{const wasActive=active;active=false;if(wasActive)hooks.sync();opener?.focus();});
+    dialog.addEventListener('cancel',event=>{if(localStage){event.preventDefault();setStageView(false);}});
+    dialog.addEventListener('close',()=>{setStageView(false, false);const wasActive=active;active=false;if(wasActive)hooks.sync();opener?.focus();});
     function open(button, project = false) {
-      opener=button;field('from').value=current();field('through').value=current();view=project?'wall':'intro';index=0;epoch=(epoch+1)%1000;dialog.showModal();update();
+      setStageView(false, false);opener=button;field('from').value=current();field('through').value=current();view=project?'wall':'intro';index=0;epoch=(epoch+1)%1000;dialog.showModal();update();
       if(project){active=true;hooks.project(payload(variant()));}
     }
     document.querySelectorAll('[data-hfw-practice]').forEach(button=>button.addEventListener('click',()=>open(button)));

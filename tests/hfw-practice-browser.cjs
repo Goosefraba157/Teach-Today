@@ -28,6 +28,27 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
    assert(fit,'all book-one cards fit '+JSON.stringify(size));
   }
   await student.setViewportSize({width:1280,height:720});await student.waitForTimeout(200);await student.screenshot({path:'/tmp/hfw-book-wall.png'});
+  await page.setViewportSize({width:1280,height:720});
+  const projectedBefore=await page.evaluate(()=>JSON.stringify(ttHfwPractice.stagePayload()));
+  await page.locator('[data-action="stage-view"]').click();
+  assert.equal(await page.locator('.hfw-local-stage .hfw-practice-card').count(),count);
+  assert.equal(await page.locator('.hfw-practice-controls').first().isVisible(),false);
+  assert.equal(await page.locator('[data-action="exit-stage-view"]').isVisible(),true);
+  assert.equal(await page.evaluate(()=>JSON.stringify(ttHfwPractice.stagePayload())),projectedBefore,'local Stage view leaves external projection selection unchanged');
+  for(const size of [{width:1280,height:720},{width:834,height:1194},{width:390,height:844}]){
+   await page.setViewportSize(size);await page.waitForTimeout(150);
+   assert(await page.locator('.hfw-local-stage').evaluate(el=>el.clientWidth===innerWidth&&el.clientHeight===innerHeight),'local Stage fills viewport');
+   assert(await page.locator('.hfw-local-stage').evaluate(el=>[...el.querySelectorAll('.hfw-practice-card')].every(card=>{const r=card.getBoundingClientRect();return r.bottom<=innerHeight+1&&r.right<=innerWidth+1&&card.scrollWidth<=card.clientWidth+1;})),'local Stage fits complete card wall');
+  }
+  await page.setViewportSize({width:1280,height:720});await page.waitForTimeout(150);
+  await page.screenshot({path:'/tmp/hfw-local-stage.png'});
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.hfw-practice-dialog').evaluate(el=>el.open),true,'Escape returns to practice controls first');
+  assert.equal(await page.locator('[data-action="stage-view"]').evaluate(el=>document.activeElement===el),true);
+  await page.locator('[data-action="stage-view"]').click();await page.locator('[data-action="exit-stage-view"]').click();
+  assert.equal(await page.locator('.hfw-practice-controls').first().isVisible(),true);
+  await page.setViewportSize({width:1024,height:768});
+
   await page.locator('[data-action="current"]').click();await page.locator('[data-field="order"]').selectOption('s');await page.locator('[data-view="card"]').click();
   await student.waitForFunction(()=>document.querySelectorAll('.hfw-practice-card').length===1);
   await page.locator('[data-action="cover"]').click();await student.waitForFunction(()=>document.querySelector('.hfw-practice-card strong').textContent==='?');
