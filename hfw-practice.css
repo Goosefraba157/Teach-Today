@@ -1,0 +1,20 @@
+/* Shared physical HFW cards: white stock, red print, restrained motion. */
+.hfw-practice-dialog{width:min(1120px,96vw);max-height:94vh;padding:18px;border:2px solid #fecdd3;border-radius:20px;color:#17212e;background:#fffaf9;box-sizing:border-box;overflow:auto}
+.hfw-practice-dialog::backdrop{background:#17212e99}
+.hfw-practice-toolbar,.hfw-practice-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.hfw-practice-toolbar{justify-content:space-between;font-size:22px}.hfw-practice-controls label{display:flex;gap:6px;align-items:center;font-weight:700}
+.hfw-practice-dialog button,.hfw-practice-dialog select{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #d3dce5;border-radius:10px;background:white;color:#17212e;cursor:pointer}
+.hfw-practice-dialog button:focus-visible,.hfw-practice-dialog select:focus-visible{outline:3px solid #0d9488;outline-offset:2px}
+.hfw-practice-dialog [data-action=project]{background:#0f766e;color:#fff;font-weight:800}
+.hfw-practice-sheet{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:16px;background:#fff5f5;border-radius:16px;min-width:0;width:100%;color:#17212e;text-align:center}
+.hfw-practice-heading span{font-size:12px;letter-spacing:.15em;font-weight:900;color:#b91c1c}.hfw-practice-heading h2{font-size:clamp(22px,3vw,40px);margin:4px 0;font-weight:900}.hfw-practice-heading p{font-size:14px;margin:4px 0}
+.hfw-practice-wall{display:grid;gap:6px;min-width:0;width:100%}.hfw-practice-card{box-sizing:border-box;background:#fff;color:#c51d32;border:1px solid #e1c4c8;border-bottom:4px solid #dbc4c7;border-radius:9px;box-shadow:0 3px 7px #5425330c;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:5px;min-width:0;min-height:0;font-size:var(--hfw-font,44px);font-weight:850;line-height:1.05}
+.hfw-practice-card strong{font:inherit;white-space:nowrap}.hfw-practice-card small{font-size:10px;line-height:1;color:#79545b;font-weight:600}.hfw-dense .hfw-practice-card small{display:none}.hfw-dense .hfw-practice-card{border-bottom-width:2px;border-radius:4px;padding:2px}
+.hfw-routine{font-weight:750;font-size:clamp(14px,1.6vw,23px);margin:0;color:#84444b}.hfw-teacher-cue{font-size:14px;margin:8px 0 14px;color:#5d6470}
+.hfw-intro{min-height:320px;justify-content:center;overflow:hidden}.hfw-intro-cards{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0}.hfw-intro-cards .hfw-practice-card{padding:22px;min-width:100px;font-size:clamp(22px,4vw,64px);animation:hfw-arrive .65s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--hfw-delay)}
+@keyframes hfw-arrive{from{opacity:0;transform:translateY(35px) rotate(-5deg) scale(.9)}to{opacity:1;transform:none}}
+.stage-hfw-practice{height:100vh;height:100dvh;width:100%;overflow:hidden;box-sizing:border-box;background:#fff5f5}.stage-hfw-practice .hfw-practice-sheet{height:100%;gap:8px;padding:12px;border-radius:0}.stage-hfw-practice .hfw-intro{justify-content:center}.stage-hfw-practice .hfw-intro-cards .hfw-practice-card{max-width:30vw}
+.hfw-practice-launch{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #fecdd3;background:#fff1f2;border-left:5px solid #e11d48;padding:12px 16px;border-radius:12px;margin:14px 0;color:#881337}.hfw-practice-launch button{min-height:44px;border:0;border-radius:9px;background:#be123c;color:white;font-weight:800;padding:10px 18px;cursor:pointer}.hfw-practice-launch p{margin:3px 0;font-size:14px}
+#ttHfw.word-row span{color:#c51d32;background:#fff;border-color:#e1c4c8}
+@media(prefers-reduced-motion:reduce){.hfw-intro-cards .hfw-practice-card{animation:none}}
+@media(max-width:500px){.hfw-practice-dialog{padding:10px}.hfw-practice-controls{gap:6px}.hfw-practice-controls button{font-size:13px;padding:8px}.hfw-intro-cards .hfw-practice-card{padding:12px;min-width:60px}}

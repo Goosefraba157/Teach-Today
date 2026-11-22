@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-11-21
+
+- Fixed HFW source selection: verified all 61 banks / 517 entries against both supplied sequence PDFs; excluded OCR page labels from planning, current lesson displays and exports, preserving historical evidence. Added Sections 3/5/7 HFW practice and Stage range controls, a brief reduced-motion-aware animated intro, white/red card walls, focused reading and cover/spell/reveal. Supports arbitrary ranges, all introduced and all 243 Steps 1–6 cards in alphabetical/substep order; complete ranges fit Stage through existing native curriculum selector fields. No student-data migration, Firebase or native binary change. Runtime/offline cache refreshed; all 217 automated checks, browser/visual review and installed-native sanitizer checks pass. Publication pending.
+
 ## 2026-11-10
 
 - Fixed expired cached Google Drive authorization blocking backups and Records reconnect. Drive API requests renew through the installed native bridge and retry once on 401; explicit Connect discards stale tokens and handles revoked grants, with honest authorization/verification status and no background consent prompts. Preserved independent hash-verified native Files backups and Stage local-only data authority. Added six synthetic authentication tests and refreshed runtime/offline versions. No classroom data or native binary changes. All 206 automated checks and syntax/diff checks pass. Pushed in `527819b`; Pages build succeeded and deployment `42841686791` remains in progress.

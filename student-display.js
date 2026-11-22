@@ -146,6 +146,7 @@ function renderPoster(payload) {
 
 function renderCards(payload) {
   const card = payload.cardDisplay || {};
+  if (card.kind === "hfw-practice") return `<div class="stage-hfw-practice">${TeachTodayHfwPractice.render(card.variant)}</div>`;
   if (card.kind === "prefix-poster") return `<div class="stage-prefix-poster">${TeachTodayPrefixPosters.render(card.variant)}</div>`;
   if ((card.kind === "intro-21" || card.kind === "intro-35") && card.teacherMirror) {
     return renderIntroTeacherMirror(card);
@@ -520,13 +521,8 @@ function renderSentence(payload) {
 }
 
 function renderHfw(payload) {
-  return renderShell(payload, "High-Frequency Words", `
-    <article class="hfw-stage">
-      <h2>Read. Tap. Spell. Check.</h2>
-      ${renderWords(payload.highFrequencyWords)}
-      <p class="stage-note">${escapeHtml(payload.notebookSentence || "")}</p>
-    </article>
-  `);
+  const step = payload.substep;
+  return `<div class="stage-hfw-practice">${TeachTodayHfwPractice.render(`${step}:${step}:s:wall:0:0`)}</div>`;
 }
 
 function renderSoundReference(payload) {
@@ -758,6 +754,7 @@ function render(payload) {
   setupChartPageImage();
   setupDictationPageImage();
   setupStageInk(payload);
+  TeachTodayHfwPractice.fit(root);
   fitFluencyPassage();
   const fluencyImage = root.querySelector(".stage-fluency-pdf img");
   if (fluencyImage) {
@@ -1122,3 +1119,9 @@ if ("BroadcastChannel" in window) {
 }
 
 render(readStoredPayload());
+
+window.addEventListener("resize", () => TeachTodayHfwPractice.fit(root));
+document.fonts?.ready.then(() => TeachTodayHfwPractice.fit(root));
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(() => TeachTodayHfwPractice.fit(root)).observe(root);
+}

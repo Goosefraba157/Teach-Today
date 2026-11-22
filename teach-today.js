@@ -97,6 +97,7 @@ let ttPassageStageActive = false;
 let ttStudentDisplayWindow = null;
 let ttFluencyController = null;
 let ttPrefixPosters = null;
+let ttHfwPractice = null;
 let ttDictationDateVisible = false;
 let ttStudentDisplayMode = localStorage.getItem("teachToday.studentDisplayMode") || "private";
 let ttNativeProjectionMode = "stage";
@@ -2945,7 +2946,7 @@ function ttRender() {
   ttFillSection2DisplayDeck(lesson, skill);
   ttFillSection2BDisplayDeck(lesson, skill);
   ttFillSection3Cards(lesson);
-  ttFillWordRow(ttById("ttHfw"), lesson.highFrequencyWords || []);
+  ttFillWordRow(ttById("ttHfw"), hfwWordsForSubstep(lesson.substep, lesson));
   ttFillSentences(lesson.readerSentences || []);
   ttFillPart7(lesson, skill);
   ttFillReverse(skill, lesson);
@@ -3076,6 +3077,8 @@ function ttDictationLessonReference(lesson = ttLesson, group = ttActiveGroup(), 
 }
 
 function ttStudentDisplayPayload(mode = ttStudentDisplayMode) {
+  const hfwPayload = ttHfwPractice?.stagePayload();
+  if (hfwPayload) return hfwPayload;
   const prefixPayload = ttPrefixPosters?.stagePayload();
   if (prefixPayload) return prefixPayload;
   const fluencyPayload = ttFluencyController?.stagePayload();
@@ -3089,7 +3092,7 @@ function ttStudentDisplayPayload(mode = ttStudentDisplayMode) {
     : "";
   const resolvedMode = displayMode === "follow" ? ttStudentDisplayFollowResolution(sourceSection) : displayMode;
   const poster = ttSection1PhotoForSubstep(skill.id);
-  const hfwWords = hfwWordsForSubstep(skill.id, lesson).filter(Boolean).slice(0, 12);
+  const hfwWords = hfwWordsForSubstep(skill.id, lesson).filter(Boolean);
   const passage = ttPassageById(lesson.section9Story?.passageId);
   const passageText = lesson.passage || `Use Reader ${lesson.reader}, p. ${lesson.passagePageNumber || "--"} for Section #9.`;
   return {
@@ -8608,7 +8611,11 @@ function ttPlannerSectionsHtml(group, skill, lesson) {
   const sounds = uniqueWords([].concat(vowels, consonants, welded));
   const nonsense = ttDictationBookNonsensePool(skill.id);
   const phraseRows = currentDictationPhraseRows(skill.id);
-  const section7Hfw = uniqueWords([].concat(lesson.highFrequencyWords || [], hfwWordsForSubstep(skill.id, lesson)));
+  const section7Hfw = uniqueWords([].concat(hfwWordsForSubstep(skill.id, lesson), hfwReviewWordsForSubstep(skill.id)));
+  if (Array.isArray(ttPickerSelections.section7Hfw)) {
+    const taughtHfw = new Set(window.TeachTodayHfwPractice.words("1.3", skill.id).map(item => item.word));
+    ttPickerSelections.section7Hfw = ttPickerSelections.section7Hfw.filter(word => taughtHfw.has(word));
+  }
   const dictationSentences = uniqueWords(currentDictationSentencesForLesson(lesson, skill, group));
   const readerSentences = uniqueWords(currentReaderSentencesForDictation(lesson, skill)).slice(0, 24);
   const lessonType = ttPlannerDraft.lessonType || "full";
@@ -9951,7 +9958,7 @@ function ttRenderPlannerPreview(group = ttPlannerGroup(), skill = null, lesson =
         ["Review", sectionSeven.review || []],
         ["Nonsense", sectionSeven.nonsense || []],
         ["Current", sectionSeven.current || []],
-        ["HFW", activeLesson.sectionSevenHighFrequencyWords || []]
+        ["HFW", ttVerifiedLessonHfw(activeLesson, activeLesson.substep)]
       ], prevWordSet) : ""}
       ${(!isFlash || flashSet.has("8")) ? ttPlannerPreviewBlock("8", "Dictation", [
         ["Sounds", block("sounds")],
@@ -13679,10 +13686,7 @@ function ttReplaceSimpleListWord(key, oldWord, pool = []) {
 }
 
 function ttSentenceHfwPool() {
-  const data = window.readerSentenceIndex?.[ttLesson?.substep]?.[ttLesson?.readerLevel || "AB"]
-    || window.readerSentenceIndex?.[ttLesson?.substep]?.AB
-    || {};
-  return [...new Set(Object.values(data).flatMap((page) => page.h || page.highFrequency || page.highFrequencyWords || []))];
+  return hfwWordsForSubstep(ttLesson?.substep, ttLesson);
 }
 
 function ttRefreshSection(sectionNumber) {
@@ -15194,7 +15198,7 @@ function ttWilsonLessonPlanData(group, skill, lesson, plan, savedDate) {
   const sectionSeven = ttSectionSevenSetsForLesson(lesson, skill);
   const part7Review = sectionSeven.review;
   const part7Current = sectionSeven.current;
-  const part7Hfw = lesson.sectionSevenHighFrequencyWords || lesson.sectionSevenHfwWords || hfwWordsForSubstep(skill.id, lesson);
+  const part7Hfw = ttVerifiedLessonHfw(lesson, skill.id);
   // For group 45+45 lessons, §2B (Day 2 decoding concepts) has its own review/current words.
   // The PDF template has two dedicated boxes at the top-right of page 2:
   //   '1 Review Words'   rect=[265,739,412,774]  — §2B review words
@@ -15232,14 +15236,14 @@ function ttWilsonLessonPlanData(group, skill, lesson, plan, savedDate) {
     "3 SUBSTEPS": skill.id,
     "3 WC ACTIVITY": `Review: ${ttJoinWords(section3Review)}\nCurrent: ${ttJoinWords(section3Current)}`,
     "WC 3 ADD NEW TO NOTEBOOK": section3VocabularyWord,
-    "3 WC HIGH FREQUENCY WORDS": ttJoinWords(lesson.highFrequencyWords),
+    "3 WC HIGH FREQUENCY WORDS": ttJoinWords(hfwWordsForSubstep(skill.id, lesson)),
     "4 WR Practice Page": lesson.wordlistPageNumber || "",
     "4 WR Charting Page": lesson.wordlistPageNumber || "",
     "4 WR Errors": ttWilsonChartingMisses(group, lesson),
     "4 WR Activity": `Chart ${level} ${lesson.chartHalf || "bottom"} half. Goal: 12/15 accurate; 14/15 fluency; 12/15 in 35 sec for automaticity.`,
     "5 SR Student Reader Page": lesson.sentencePageNumber || "",
     "5 SR Errors": "Mark missed words and notes during sentence reading.",
-    "5 SR Notes": `HFW: ${ttJoinWords(lesson.highFrequencyWords)}\n${ttJoinLines((lesson.readerSentences || []).slice(0, 3))}`,
+    "5 SR Notes": `HFW: ${ttJoinWords(hfwWordsForSubstep(skill.id, lesson))}\n${ttJoinLines((lesson.readerSentences || []).slice(0, 3))}`,
     "6 QD VOWELS": ttJoinWords(section6ByGroup(/sounds/i).slice(0, 5)),
     "6 QD CONSONANTS": ttJoinWords(section6ByGroup(/consonants|digraphs/i)),
     "6 QD WELDED": ttJoinWords(section6ByGroup(/welded|glued/i)),
@@ -15761,7 +15765,7 @@ function ttLessonPlanDocumentHtml(group, skill, lesson, plan, savedDate) {
       `, "#15803d")}
 
       ${ttPlanSection("5", "Sentence Reading", lesson.sentenceMeta, `
-        ${ttPlanLabel("High-frequency words")}${ttPlanChips(lesson.highFrequencyWords || [], "green")}
+        ${ttPlanLabel("High-frequency words")}${ttPlanChips(hfwWordsForSubstep(skill.id, lesson), "green")}
         <ol class="sentence-list">${(lesson.readerSentences || []).slice(0, 10).map((sentence) => `<li>${escapeHtml(sentence)}</li>`).join("") || "<li>Use assigned Reader sentence page.</li>"}</ol>
       `, "#365314")}
     </section>
@@ -18925,9 +18929,7 @@ function ttFillPart7(lesson, skill) {
   ttFillHfwStepChoices(skill.id);
   if (ttById("ttHfwStep")) ttById("ttHfwStep").value = skill.id;
   ttFillHfwDisplayWords(
-    Array.isArray(lesson.sectionSevenHighFrequencyWords)
-      ? lesson.sectionSevenHighFrequencyWords
-      : hfwWordsForSubstep(ttById("ttHfwStep")?.value || skill.id, lesson),
+    ttVerifiedLessonHfw(lesson, skill.id),
     ttById("ttHfwStep")?.value || skill.id
   );
   ttFillEncodingStudentGrid(ttById("ttEncodingBar7"), "section7", "Spelling concepts", []
@@ -19103,6 +19105,12 @@ function isUsableHfwWord(word) {
 function hfwWordsForSubstep(substep, lesson) {
   const hfw = window.wilsonHighFrequencyWords?.[substep] || [];
   return [...new Set(hfw)].filter(isUsableHfwWord);
+}
+
+function ttVerifiedLessonHfw(lesson, substep) {
+  const taught = new Set(window.TeachTodayHfwPractice.words("1.3", substep).map(item => item.word));
+  const selected = (lesson.sectionSevenHighFrequencyWords || lesson.sectionSevenHfwWords || []).filter(word => taught.has(word));
+  return selected.length ? selected : hfwWordsForSubstep(substep, lesson);
 }
 
 function hfwReviewWordsForSubstep(substep) {
@@ -19383,19 +19391,7 @@ function ttHighFrequencyItemsFromPhrases(items = []) {
   scopeMap.filter(step => isAtLeastSubstep(ttLesson?.substep || "1.1", step.id)).forEach(step => {
     hfwWordsForSubstep(step.id, ttLesson).forEach(word => hfwBank.add(String(word).toLowerCase()));
   });
-  (ttLesson?.highFrequencyWords || []).forEach((word) => hfwBank.add(String(word).toLowerCase()));
-  dictationValues("highFrequency", ttLesson?.substep, ttLesson?.readerLevel || "AB").forEach((word) => hfwBank.add(String(word).toLowerCase()));
-  const sentenceData = window.readerSentenceIndex?.[ttLesson?.substep]?.[ttLesson?.readerLevel || "AB"]
-    || window.readerSentenceIndex?.[ttLesson?.substep]?.AB
-    || window.readerSentences?.[ttLesson?.substep]?.[ttLesson?.readerLevel || "AB"]
-    || {};
-  Object.values(sentenceData || {}).forEach((page) => {
-    (page.h || page.highFrequencyWords || page.highFrequency || []).forEach((word) => hfwBank.add(String(word).toLowerCase()));
-  });
-  [
-    "a", "the", "to", "of", "is", "was", "were", "you", "your", "our", "through",
-    "throughout", "called", "another", "would", "could", "should", "their", "there"
-  ].forEach((word) => hfwBank.add(word));
+
   const phrases = items
     .filter((item) => /phrases/i.test(item.label || ""))
     .flatMap((item) => item.values || []);
@@ -21405,6 +21401,18 @@ function ttBind() {
   });
   ttById("ttRerollEncodingWords")?.addEventListener("click", () => ttRerollEncodingSectionsAction());
   ["ttHomeLessonLibrary", "ttLessonLibrary"].forEach(id => ttById(id)?.addEventListener("click", ttOpenLessonLibrary));
+  ttHfwPractice = window.TeachTodayHfwPractice?.install({
+    substep: () => ttLesson?.substep || ttActiveGroup()?.substep || "1.3",
+    sync: () => ttSyncStudentDisplay(),
+    project: payload => {
+      ttSetNativeProjectionMode("stage");
+      ttSendStudentDisplay(payload);
+      if (!ttIsNativeIpadShell()) {
+        ttStudentDisplayWindow = window.open("StudentDisplay.html", "teachTodayStudentDisplay", ttStudentDisplayWindowFeatures());
+        setTimeout(() => ttSyncStudentDisplay(), 250);
+      }
+    }
+  });
   ttPrefixPosters = window.TeachTodayPrefixPosters?.install({
     substep: () => ttLesson?.substep || ttActiveGroup()?.substep || "",
     sync: () => ttSyncStudentDisplay(),
@@ -21605,7 +21613,7 @@ function ttBind() {
   const trackSectionControl = (event, source) => {
     const card = event.target.closest?.(".teach-card[id^='section']");
     if (!card) return;
-    if (event.target.closest?.("#ttPresentDateToggle, [data-card-motion-controls], [data-prefix-posters]")) return;
+    if (event.target.closest?.("#ttPresentDateToggle, [data-card-motion-controls], [data-prefix-posters], [data-hfw-practice]")) return;
     const meaningful = event.target.closest?.("button, a, input, select, textarea, canvas, [role='button'], [contenteditable='true']");
     if (meaningful) ttRecordSectionInteraction(card.id, source);
   };
@@ -21643,7 +21651,7 @@ function ttBind() {
   ttById("ttDisplayOpen")?.addEventListener("click", () => ttOpenStudentDisplay(ttStudentDisplayMode));
   ttById("ttDisplayProjector")?.addEventListener("click", () => ttProjectStudentDisplay());
   ttById("ttDisplayPanel")?.querySelectorAll("[data-display-mode]").forEach((button) => {
-    button.addEventListener("click", () => ttSetStudentDisplayMode(button.dataset.displayMode));
+    button.addEventListener("click", () => button.dataset.displayMode === "hfw" && ttHfwPractice ? ttHfwPractice.open(button, true) : ttSetStudentDisplayMode(button.dataset.displayMode));
   });
   document.querySelectorAll("[data-native-projection-mode='mirror']").forEach((button) => {
     button.hidden = !ttIsNativeIpadShell();
@@ -21657,7 +21665,7 @@ function ttBind() {
   ttById("ttPresentDisplayOpen")?.addEventListener("click", () => ttOpenStudentDisplay(ttStudentDisplayMode));
   ttById("ttPresentDisplayProjector")?.addEventListener("click", () => ttProjectStudentDisplay());
   ttById("ttPresentDisplayTray")?.querySelectorAll("[data-display-mode]").forEach((button) => {
-    button.addEventListener("click", () => ttSetStudentDisplayMode(button.dataset.displayMode));
+    button.addEventListener("click", () => button.dataset.displayMode === "hfw" && ttHfwPractice ? ttHfwPractice.open(button, true) : ttSetStudentDisplayMode(button.dataset.displayMode));
   });
   ttById("ttExitPresent").addEventListener("click", () => {
     if (ttIntro21Open) ttCloseIntro21();

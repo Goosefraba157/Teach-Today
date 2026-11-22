@@ -1363,10 +1363,11 @@ function isChartingReaderWord(word) {
 
 function sentenceDataForPage(skill, assignment) {
   const indexed = sentencePageEntry(skill.id, assignment.level, assignment.page);
-  if (indexed) return indexed;
-  return window.readerSentences?.[skill.id]?.[assignment.level]?.[String(assignment.page)]
+  const page = indexed || window.readerSentences?.[skill.id]?.[assignment.level]?.[String(assignment.page)]
     || window.readerSentences?.[skill.id]?.AB?.[String(assignment.page)]
-    || { highFrequency: [], sentences: [] };
+    || { sentences: [] };
+  // HFW belong to the verified substep sequence, never OCR page headings.
+  return { ...page, highFrequency: [...(window.wilsonHighFrequencyWords?.[skill.id] || [])] };
 }
 
 function dictationSelection(substep, level, pageWords) {
@@ -1396,7 +1397,7 @@ function sentencePageEntry(substep, level, page) {
     || window.readerSentenceIndex?.[substep]?.AB?.[String(page)];
   if (!entry) return null;
   return {
-    highFrequency: entry.h || entry.highFrequency || [],
+    highFrequency: [...(window.wilsonHighFrequencyWords?.[substep] || [])],
     sentences: entry.s || entry.sentences || []
   };
 }

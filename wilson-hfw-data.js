@@ -1,3 +1,5 @@
+// Verified against supplied WRS HFW sequence PDFs: Steps 1–6 pp. 527–529; Steps 7–12 pp. 597–599.
+// All 61 substeps / 517 entries match, including distinct earth / Earth.
 window.wilsonHighFrequencyWords = {
   "1.3": ["the", "a", "and", "was", "is", "his", "I"],
   "1.4": ["to", "into", "do", "does", "of", "you", "your", "shall"],
