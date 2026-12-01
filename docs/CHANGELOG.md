@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-01
 
-- Corrected false unsaved-work warnings in Stage when a verified IndexedDB save was followed by a failed diagnostic write. Quota estimates no longer hold the save queue. Aborted transactions retry once in order, later attempts can reopen failed connections, and genuine storage errors still surface. Refreshed offline assets. Database format, recovery copies, backup destinations, and Firebase were preserved.
+- Corrected false unsaved-work warnings in Stage when a verified IndexedDB save was followed by a failed diagnostic write. Quota estimates no longer hold the save queue. Aborted transactions retry once in order, later attempts can reopen failed connections, and genuine storage errors still surface. Refreshed offline assets. Database format, recovery copies, backup destinations, and Firebase were preserved. All 222 checks and a synthetic browser reproduction and regression passed. Published in `4e7b988` and verified six public runtime responses, including the exact iPad entry.
 
 ## 2026-11-21
 
