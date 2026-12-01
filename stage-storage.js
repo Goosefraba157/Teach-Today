@@ -48,16 +48,34 @@
 
   function openDb() {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
+    const opening = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
+      let blocked = false;
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        if (blocked) {
+          db.close();
+          return;
+        }
+        db.onclose = () => {
+          if (dbPromise === opening) dbPromise = null;
+        };
+        resolve(db);
+      };
       request.onerror = () => reject(request.error || new Error("IndexedDB could not open"));
-      request.onblocked = () => reject(new Error("IndexedDB upgrade was blocked"));
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error("IndexedDB upgrade was blocked"));
+      };
     });
-    return dbPromise;
+    dbPromise = opening;
+    opening.catch(() => {
+      if (dbPromise === opening) dbPromise = null;
+    });
+    return opening;
   }
 
   async function get(key) {
@@ -103,19 +121,69 @@
   }
 
   async function verifiedPut(key, record) {
-    await put(key, record);
-    const readback = await get(key);
+    await retryAbortedTransaction(() => put(key, record));
+    const readback = await retryAbortedTransaction(() => get(key));
     validateRecord(readback);
     if (readback.stateText !== record.stateText) throw new Error("Stage database readback differs from the saved state");
     return readback;
   }
 
+  async function retryAbortedTransaction(operation) {
+    try {
+      return await operation();
+    } catch (error) {
+      // An aborted transaction is atomic. Retry the same operation once
+      // while it still owns its place in the write queue.
+      if (error?.name !== "AbortError") throw error;
+      return operation();
+    }
+  }
+
+  function recordVerifiedTime(savedAt) {
+    try {
+      localStorage.setItem(LAST_OK_KEY, savedAt);
+    } catch {
+      // The diagnostic marker is optional. The database record is verified.
+    }
+  }
+
+  async function estimateStorage() {
+    let timeout;
+    try {
+      if (!navigator.storage?.estimate) return null;
+      return await Promise.race([
+        navigator.storage.estimate(),
+        new Promise((resolve) => { timeout = setTimeout(() => resolve(null), 1000); })
+      ]);
+    } catch {
+      return null;
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout);
+    }
+  }
+
+  async function reportStorageUsage() {
+    const now = Date.now();
+    if (now - lastEstimateAt <= 60000) return;
+    lastEstimateAt = now;
+    const estimate = await estimateStorage();
+    if (!estimate?.quota || !Number.isFinite(estimate.usage)) return;
+    const percent = Math.round((estimate.usage / estimate.quota) * 100);
+    try {
+      localStorage.setItem("teachToday.stageStoragePercent.v1", String(percent));
+    } catch {
+      // The usage warning can still be sent without this cached percentage.
+    }
+    if (typeof root.dispatchEvent === "function") {
+      root.dispatchEvent(new CustomEvent("teachTodayStageStorageHealth", { detail: { percent, usage: estimate.usage, quota: estimate.quota } }));
+    }
+  }
+
   async function prepareBoot() {
     if (!isStage() || localStorage.getItem(ACTIVE_KEY) !== "true") return;
     try {
-      bootRecord = await get(MAIN_KEY);
+      bootRecord = await retryAbortedTransaction(() => get(MAIN_KEY));
       validateRecord(bootRecord);
-      localStorage.setItem(LAST_OK_KEY, new Date().toISOString());
     } catch (error) {
       lastError = error;
       bootRecord = null;
@@ -123,6 +191,8 @@
       // deliberately stale localStorage recovery copy.
       throw error;
     }
+    lastError = null;
+    recordVerifiedTime(new Date().toISOString());
   }
 
   function bootStateText() {
@@ -136,19 +206,8 @@
       const saved = await verifiedPut(MAIN_KEY, record);
       bootRecord = saved;
       lastError = null;
-      localStorage.setItem(LAST_OK_KEY, saved.savedAt);
-      const now = Date.now();
-      if (navigator.storage?.estimate && now - lastEstimateAt > 60000) {
-        lastEstimateAt = now;
-        const estimate = await navigator.storage.estimate().catch(() => null);
-        if (estimate?.quota && Number.isFinite(estimate.usage)) {
-          const percent = Math.round((estimate.usage / estimate.quota) * 100);
-          localStorage.setItem("teachToday.stageStoragePercent.v1", String(percent));
-          if (typeof root.dispatchEvent === "function") {
-            root.dispatchEvent(new CustomEvent("teachTodayStageStorageHealth", { detail: { percent, usage: estimate.usage, quota: estimate.quota } }));
-          }
-        }
-      }
+      recordVerifiedTime(saved.savedAt);
+      reportStorageUsage().catch(() => {});
       return saved;
     }).catch((error) => {
       lastError = error;
@@ -176,9 +235,9 @@
     const verifiedState = validateRecord(await get(MAIN_KEY));
     if (JSON.stringify(summary(verifiedState)) !== JSON.stringify(summary(state))) throw new Error("Migration record counts changed");
     localStorage.setItem(ACTIVE_KEY, "true");
-    localStorage.setItem(LAST_OK_KEY, main.savedAt);
     bootRecord = main;
     lastError = null;
+    recordVerifiedTime(main.savedAt);
     return { savedAt: main.savedAt, summary: main.summary, fingerprint: main.fingerprint };
   }
 
@@ -186,11 +245,11 @@
     const active = isStage() && localStorage.getItem(ACTIVE_KEY) === "true";
     let record = null;
     try {
-      record = active ? await get(MAIN_KEY) : null;
+      record = active ? await retryAbortedTransaction(() => get(MAIN_KEY)) : null;
       if (record) validateRecord(record);
       if (record) lastError = null;
     } catch (error) { lastError = error; }
-    const estimate = navigator.storage?.estimate ? await navigator.storage.estimate().catch(() => null) : null;
+    const estimate = await estimateStorage();
     return {
       stage: isStage(), active, verified: Boolean(record) && !lastError,
       savedAt: record?.savedAt || "", summary: record?.summary || null,

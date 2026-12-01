@@ -4491,12 +4491,19 @@ async function ttEnsureStageStorageReady() {
   return true;
 }
 
+let ttStageStorageWarningBand = "";
 window.addEventListener("teachTodayStageStorageHealth", (event) => {
   const percent = Number(event.detail?.percent);
   if (!Number.isFinite(percent) || percent < 70) return;
   const band = percent >= 85 ? "urgent" : "warning";
-  const priorBand = localStorage.getItem("teachToday.stageStorageWarningBand.v1");
-  localStorage.setItem("teachToday.stageStorageWarningBand.v1", band);
+  let priorBand = ttStageStorageWarningBand;
+  ttStageStorageWarningBand = band;
+  try {
+    priorBand ||= localStorage.getItem("teachToday.stageStorageWarningBand.v1");
+    localStorage.setItem("teachToday.stageStorageWarningBand.v1", band);
+  } catch {
+    // Keep the warning and backup available when localStorage is full.
+  }
   if (priorBand === band) return;
   ttQueueStageNativeBackup({ immediate: true, force: true }).catch(() => {});
   ttShowBackupToast(`Stage storage is ${percent}% full. A complete iPad backup is being verified; open Records to check storage.`, "warning");

@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-01
+
+- Corrected false unsaved-work warnings in Stage when a verified IndexedDB save was followed by a failed diagnostic write. Quota estimates no longer hold the save queue. Aborted transactions retry once in order, later attempts can reopen failed connections, and genuine storage errors still surface. Refreshed offline assets. Database format, recovery copies, backup destinations, and Firebase were preserved.
+
 ## 2026-11-21
 
 - Added horizontal swipe navigation to full-screen HFW Stage view: left advances, right goes back, with mouse-drag/keyboard equivalents and existing external Stage synchronization. Overview/intro starts at the first card; the deck wraps. Taps, vertical gestures, cancelled input and multi-touch cannot advance. No lesson/student record changes. All 217 automated checks and expanded actual-touch browser checks pass; runtime/offline cache refreshed. Published in `6c1e719`; Pages deployment `44984278634` succeeded and all seven checked public resources match tested bytes, including the exact iPad entry.
