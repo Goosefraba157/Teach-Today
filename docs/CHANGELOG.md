@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-06
 
-- Moved everyday HFW projection controls into the teacher’s lesson navigation. Stage → HFW toggles the cards and restores the prior display. Reopening HFW remembers the range, sort and card position in the current app session. Current substep, all introduced, sort and custom ranges are available on the iPad, alongside optional full-screen practice. The installed external display remains passive. Preserved classroom state and existing swipe practice. All 222 automated checks and synthetic browser validation pass. Publication pending.
+- Moved everyday HFW projection controls into the teacher’s lesson navigation. Stage → HFW toggles the cards and restores the prior display. Reopening HFW remembers the range, sort and card position in the current app session. Current substep, all introduced, sort and custom ranges are available on the iPad, alongside optional full-screen practice. The installed external display remains passive. Preserved classroom state and existing swipe practice. All 222 automated checks and synthetic browser validation pass. Published in `0b23885`. Nine public responses matched tested bytes, including both iPad entries.
 
 ## 2026-12-01
 
