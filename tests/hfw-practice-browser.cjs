@@ -6,21 +6,76 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
  const browser=await chromium.launch({headless:true,channel:'chrome'});
  try{
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1024,height:768},hasTouch:true});
+  await context.addInitScript(()=>localStorage.setItem('teachToday.tourDone','1'));
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/TeachToday.html?stage=1&native=ipad',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof ttHfwPractice!=='undefined'&&ttHfwPractice);
-  await page.evaluate(()=>{document.querySelector('.teach-flow').hidden=false;document.body.classList.remove('home-mode');ttLesson={...ttLesson,substep:'4.2',highFrequencyWords:['WRS','STUDENT','FOURSUBSTEP'],sectionSevenHighFrequencyWords:['WRS','because']};window.beforeHfw=JSON.stringify(appState);window.beforeLesson=JSON.stringify(ttLesson);document.querySelector('[data-hfw-practice]').click();});
-  assert.equal(await page.locator('.hfw-practice-dialog').evaluate(el=>el.open),true);
-  assert.equal(await page.locator('.hfw-intro-cards .hfw-practice-card').count(),3);
-  await page.locator('[data-view="wall"]').click();
-  assert.equal(await page.locator('.hfw-practice-preview .hfw-practice-card').count(),14);
-  const popup=page.waitForEvent('popup');await page.locator('[data-action="project"]').click();const student=await popup;student.on('pageerror',e=>errors.push(e.message));
+  await page.locator('#ttLoginContinue').click();
+  await page.locator('#ttLoginScreen.tt-hidden').waitFor({state:'attached'});
+  await page.evaluate(async()=>{
+   document.querySelector('.teach-flow').hidden=false;
+   document.querySelector('#ttHomeScreen').hidden=true;
+   document.body.classList.remove('home-mode');
+   ttActiveGroup().substep = '4.2';
+   ttLesson={...ttBuildLesson(),substep:'4.2',highFrequencyWords:['WRS','STUDENT','FOURSUBSTEP'],sectionSevenHighFrequencyWords:['WRS','because']};
+   ttRender();
+   ttSection4ExitOverride = true; // This synthetic session starts at Sentence Reading.
+   await ttTogglePresentation(true,{fullscreen:false});
+   ttStudentDisplayMode='sentence';
+   window.beforeHfw=JSON.stringify(appState);
+   window.beforeLesson=JSON.stringify(ttLesson);
+   document.querySelector('#section5').scrollIntoView();
+  });
+  const toolbar=page.locator('.hfw-stage-toolbar');
+  const dialog=page.locator('.hfw-practice-dialog');
+  const stageButton=page.locator('#ttPresentDisplayTray [data-display-mode="hfw"]');
+  await page.locator('#ttDockDisplay').click();
+  const popup=page.waitForEvent('popup');
+  await stageButton.click();
+  const student=await popup;student.on('pageerror',e=>errors.push(e.message));
   await student.waitForFunction(()=>document.querySelectorAll('.hfw-practice-card').length===14);
-  await page.locator('[data-action="book"]').click();
+  assert.equal(await stageButton.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#ttPresentDisplayTray').isVisible(),false);
+  assert(await toolbar.isVisible(),'projection shows inline toolbar');
+  assert.equal(await dialog.evaluate(el=>el.open),false,'Stage HFW never opens a teacher modal');
+  await page.bringToFront();
+  await page.locator('#section5').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
+  await page.waitForTimeout(250);
+  if(process.env.TT_HFW_SCREENSHOT_DIR){
+   const dir=process.env.TT_HFW_SCREENSHOT_DIR;
+   await page.evaluate(()=>{
+    const section=document.querySelector('#section5').getBoundingClientRect();
+    const navigation=document.querySelector('.quick-jump').getBoundingClientRect();
+    window.scrollBy({top:section.top-navigation.bottom-12,behavior:'instant'});
+   });
+   await page.screenshot({path:dir+'/hfw-teacher.png'});
+   await student.setViewportSize({width:1024,height:768});
+   await student.bringToFront();
+   await student.screenshot({path:dir+'/hfw-student.png'});
+   await page.bringToFront();
+  }
+  await toolbar.locator('[data-hfw-preset="taught"]').click();
+  await student.waitForFunction(()=>document.querySelector('.hfw-practice-heading h2')?.textContent==='1.3–4.2');
+  await toolbar.locator('[data-hfw-preset="current"]').click();
+  await student.waitForFunction(()=>document.querySelectorAll('.hfw-practice-card').length===14);
+  await toolbar.locator('summary').click();
+  await toolbar.locator('[data-hfw-field="from"]').selectOption('4.1');
+  await toolbar.locator('[data-hfw-field="through"]').selectOption('4.3');
+  await toolbar.locator('[data-hfw-field="order"]').selectOption('a');
+  await student.waitForFunction(()=>document.querySelector('.hfw-practice-heading h2')?.textContent==='4.1–4.3' && document.querySelector('.hfw-practice-heading p').textContent.includes('Alphabetical'));
+  await page.locator('#ttDockDisplay').click();
+  await stageButton.click();
+  await student.waitForFunction(()=>document.querySelector('.sentence-stage'));
+  assert.equal(await stageButton.getAttribute('aria-pressed'),'false');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('teachToday.studentDisplayMode')),'sentence');
+  await page.locator('#ttDockDisplay').click();
+  await stageButton.click();
+  await student.waitForFunction(()=>document.querySelector('.hfw-practice-heading h2')?.textContent==='4.1–4.3' && document.querySelector('.hfw-practice-heading p').textContent.includes('Alphabetical'));
+  await toolbar.locator('[data-hfw-preset="book"]').click();
   const count=await page.evaluate(()=>TeachTodayHfwPractice.words('1.3','6.4').length);
   await student.waitForFunction(count=>document.querySelectorAll('.hfw-practice-card').length===count,count);
-  await page.locator('[data-field="order"]').selectOption('a');
-  await student.waitForFunction(()=>document.querySelector('.hfw-practice-heading p').textContent.includes('Alphabetical'));
+  await toolbar.locator('[data-hfw-preview]').click();
+  assert.equal(await dialog.evaluate(el=>el.open),true);
   for(const size of [{width:1920,height:1080},{width:1280,height:720},{width:834,height:1194},{width:390,height:844}]){
    await student.setViewportSize(size);await student.bringToFront();await student.waitForTimeout(200);
    const fit=await student.evaluate(()=>[...document.querySelectorAll('.hfw-practice-card')].every(el=>{const r=el.getBoundingClientRect();return r.bottom<=innerHeight+1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1;}));
@@ -77,23 +132,48 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   await page.locator('[data-action="cover"]').click();await student.waitForFunction(()=>document.querySelector('.hfw-practice-card strong').textContent==='?');
   await page.locator('[data-action="reveal"]').click();await student.waitForFunction(()=>document.querySelector('.hfw-practice-card strong').textContent==='never');
   await student.screenshot({path:'/tmp/hfw-one-card.png'});
-  await page.locator('[data-action="close"]').click();
-  await page.waitForFunction(()=>ttHfwPractice.stagePayload()===null);
-  assert(await page.evaluate(()=>ttHfwPractice.stagePayload()===null));
-  assert(await page.evaluate(()=>document.activeElement.hasAttribute('data-hfw-practice')));
-  for(let i=1;i<3;i++){await page.evaluate(i=>document.querySelectorAll('[data-hfw-practice]')[i].click(),i);await page.keyboard.press('Escape');assert.equal(await page.locator('.hfw-practice-dialog').evaluate(el=>el.open),false);}
+  await dialog.locator('[data-action="close"]').click();
+  assert(await page.evaluate(()=>ttHfwPractice.stagePayload()),'closing optional practice keeps projection active');
+  await toolbar.locator('[data-hfw-hide]').click();
+  assert.equal(await toolbar.isVisible(),false);
+  assert(await page.evaluate(()=>ttHfwPractice.stagePayload()),'hiding controls keeps projection active');
+  for(const section of ['section3','section5','section7']){
+   await page.evaluate(id=>document.querySelector('#'+id+' [data-hfw-practice]').click(),section);
+   assert(await toolbar.isVisible());
+   assert.equal(await dialog.evaluate(el=>el.open),false);
+  }
+  await toolbar.locator('[data-hfw-toggle]').click();
+  await student.waitForFunction(()=>document.querySelector('.sentence-stage'));
   assert(await page.evaluate(()=>JSON.stringify(appState)===beforeHfw&&JSON.stringify(ttLesson)===beforeLesson),'practice does not write evidence or lesson data');
-  await page.evaluate(()=>document.querySelector('[data-display-mode="hfw"]').click());
-  assert(await page.evaluate(()=>ttHfwPractice.stagePayload()?.cardDisplay.kind==='hfw-practice'),'Stage HFW control opens range practice');
-  assert.equal(await page.locator('.hfw-practice-preview .hfw-practice-card').count(),14);
-  await page.locator('[data-action="close"]').click();
-  await page.waitForFunction(()=>ttHfwPractice.stagePayload()===null);
+
+  await page.evaluate(()=>{
+   document.documentElement.dataset.teachTodayNative='ipad';
+   window.testStageMessages=[];
+   window.webkit={messageHandlers:{
+    teachTodayStage:{postMessage:payload=>testStageMessages.push(payload)},
+    teachTodayProjectionMode:{postMessage:()=>{}}
+   }};
+   ttStudentDisplayWindow=null;
+   window.testOriginalOpen=window.open;
+   window.open=()=>{throw new Error('Native Stage must not open a browser tab');};
+  });
+  await toolbar.locator('[data-hfw-toggle]').click();
+  assert(await page.evaluate(()=>testStageMessages.at(-1).cardDisplay?.kind==='hfw-practice'));
+  await toolbar.locator('[data-hfw-preset="taught"]').click();
+  assert(await page.evaluate(()=>testStageMessages.at(-1).cardDisplay.variant.startsWith('1.3:4.2')));
+  await toolbar.locator('[data-hfw-toggle]').click();
+  assert(await page.evaluate(()=>testStageMessages.at(-1).mode==='sentence'));
+  await page.evaluate(()=>{delete window.webkit;window.open=testOriginalOpen;});
+  for(const size of [{width:834,height:1194},{width:390,height:844}]){
+   await page.setViewportSize(size);
+   assert(await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'inline controls wrap without horizontal scrolling');
+  }
 
   const hfw=await page.evaluate(()=>{const lesson={...ttLesson,substep:'4.2',highFrequencyWords:['WRS','STUDENT']};ttFillWordRow(ttById('ttHfw'),hfwWordsForSubstep(lesson.substep,lesson));return {sentenceWords:[...ttById('ttHfw').children].map(el=>el.textContent),selected:ttVerifiedLessonHfw(ttLesson,'4.2'),payload:ttStudentDisplayPayload('hfw')};});
   assert.equal(hfw.sentenceWords.length,14);assert(!hfw.sentenceWords.includes('WRS'));assert.deepEqual(hfw.selected,['because']);assert.equal(hfw.payload.highFrequencyWords.length,14);
   await page.evaluate(()=>ttHfwPractice.open(document.querySelector('[data-hfw-practice]')));
   for(const width of [390,834,1280]){await page.setViewportSize({width,height:900});await page.locator('[data-action="book"]').click();assert(await page.locator('.hfw-practice-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'teacher dialog bounds');}
   await page.setViewportSize({width:1024,height:1000});await page.locator('[data-action="current"]').click();await page.locator('[data-view="intro"]').click();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.hfw-intro-cards .hfw-practice-card').first().evaluate(el=>getComputedStyle(el).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForTimeout(1100);await page.screenshot({path:'/tmp/hfw-teacher-intro.png'});
-  assert.deepEqual(errors,[]);console.log('HFW browser checks pass: three section launchers, intro, complete range/order, Stage fit at four sizes, cover/reveal, focus/Escape, corrected saved projections, and classroom-data immutability.');
+  assert.deepEqual(errors,[]);console.log('HFW browser checks passed: inline controls, stage restore and remembered range/order, native bridge, responsive layout, swipe practice and classroom data.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

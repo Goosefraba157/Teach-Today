@@ -3076,13 +3076,13 @@ function ttDictationLessonReference(lesson = ttLesson, group = ttActiveGroup(), 
   return `Substep ${lesson?.substep || group?.substep || "—"} · Lesson ${ttPlanLessonNumber(plan, lesson, group)}${showDate ? ` · Date ${ttLessonDate(ttDateFromKey(sessionDate))}` : ""}`;
 }
 
-function ttStudentDisplayPayload(mode = ttStudentDisplayMode) {
-  const hfwPayload = ttHfwPractice?.stagePayload();
-  if (hfwPayload) return hfwPayload;
+function ttStudentDisplayPayload(mode = ttStudentDisplayMode, { includeHfw = true } = {}) {
   const prefixPayload = ttPrefixPosters?.stagePayload();
   if (prefixPayload) return prefixPayload;
   const fluencyPayload = ttFluencyController?.stagePayload();
   if (fluencyPayload) return fluencyPayload;
+  const hfwPayload = includeHfw && !ttIntro21Open ? ttHfwPractice?.stagePayload() : null;
+  if (hfwPayload) return hfwPayload;
   const group = ttActiveGroup();
   const lesson = ttLesson || ttBuildLesson();
   const skill = scopeMap.find((item) => item.id === lesson.substep) || activeStep(group);
@@ -3162,10 +3162,11 @@ function ttStudentDisplayChartPayload(lesson, skill) {
 }
 
 function ttSection4StagePayload() {
-  return ttStudentDisplayPayload("chart");
+  return ttStudentDisplayPayload("chart", { includeHfw: false });
 }
 
 function ttProjectSection4(options = {}) {
+  ttHfwPractice?.stop({ sync: false });
   ttStudentDisplayMode = "chart";
   const payload = ttSection4StagePayload();
   ttSendStudentDisplay(payload);
@@ -3696,9 +3697,10 @@ function ttRedrawPassageInk(extraStroke = null) {
 }
 
 function ttSendStudentDisplay(payload = ttStudentDisplayPayload()) {
-  const displayMode = payload.displayMode || payload.mode || "private";
+  const projectingHfw = payload.cardDisplay?.kind === "hfw-practice";
+  const displayMode = projectingHfw ? "hfw" : payload.displayMode || payload.mode || "private";
   localStorage.setItem(ttStudentDisplayStorageKey, JSON.stringify(payload));
-  localStorage.setItem("teachToday.studentDisplayMode", displayMode);
+  localStorage.setItem("teachToday.studentDisplayMode", projectingHfw ? ttStudentDisplayMode : displayMode);
   ttStudentDisplayChannel?.postMessage(payload);
   if (ttStudentDisplayWindow && !ttStudentDisplayWindow.closed) {
     ttStudentDisplayWindow.postMessage({ type: "teachTodayStudentDisplay", payload }, window.location.origin);
@@ -3748,7 +3750,7 @@ function ttSetNativeProjectionMode(mode = "stage") {
     return false;
   }
   ttNativeProjectionMode = nextMode;
-  ttUpdateStudentDisplayStatus(ttStudentDisplayMode);
+  ttUpdateStudentDisplayStatus();
   return true;
 }
 
@@ -3758,6 +3760,7 @@ function ttEnableNativeTeacherMirror() {
     "Mirror Teacher will project everything visible on this iPad, including student names, scores, notes, or open records. Continue only when the teacher screen is safe for students to see."
   );
   if (!confirmed) return;
+  ttHfwPractice?.stop({ sync: false });
   ttSetNativeProjectionMode("mirror");
 }
 
@@ -3777,11 +3780,12 @@ function ttOpenStudentDisplay(mode = ttStudentDisplayMode, options = {}) {
   localStorage.setItem("teachToday.studentDisplayMode", ttStudentDisplayMode);
   ttStudentDisplayWindow = window.open("StudentDisplay.html", "teachTodayStudentDisplay", ttStudentDisplayWindowFeatures(options.screen));
   ttStudentDisplayWindow?.focus?.();
-  setTimeout(() => ttSendStudentDisplay(payload), 250);
-  ttUpdateStudentDisplayStatus(ttStudentDisplayMode);
+  setTimeout(() => ttSendStudentDisplay(), 250);
+  ttUpdateStudentDisplayStatus();
 }
 
 function ttSetStudentDisplayMode(mode) {
+  ttHfwPractice?.stop({ sync: false });
   ttSetNativeProjectionMode("stage");
   if (ttIntro21Open && ttIntroTeacherMirror) {
     ttIntroTeacherMirror = false;
@@ -3789,7 +3793,7 @@ function ttSetStudentDisplayMode(mode) {
   }
   ttStudentDisplayMode = mode || "private";
   ttStudentDisplayFollowKey = "";
-  if (!ttStudentDisplayWindow || ttStudentDisplayWindow.closed) {
+  if (!ttIsNativeIpadShell() && (!ttStudentDisplayWindow || ttStudentDisplayWindow.closed)) {
     ttOpenStudentDisplay(ttStudentDisplayMode);
     return;
   }
@@ -3806,7 +3810,7 @@ function ttSyncStudentDisplay() {
     } catch {
       /* The native Stage bridge is optional in ordinary browsers. */
     }
-    ttUpdateStudentDisplayStatus(ttStudentDisplayMode, payload);
+    ttUpdateStudentDisplayStatus(payload.cardDisplay?.kind === "hfw-practice" ? "hfw" : ttStudentDisplayMode, payload);
   }
 }
 
@@ -3827,7 +3831,7 @@ function ttStudentDisplayFollowSignature(payload) {
 }
 
 function ttSyncFollowingStudentDisplay({ force = false } = {}) {
-  if (ttStudentDisplayMode !== "follow") return;
+  if (ttStudentDisplayMode !== "follow" || (ttHfwPractice?.stagePayload() && !ttIntro21Open)) return;
   const payload = ttStudentDisplayPayload("follow");
   const signature = ttStudentDisplayFollowSignature(payload);
   if (!force && signature === ttStudentDisplayFollowKey) return;
@@ -4133,7 +4137,7 @@ function ttSection8ReviewDialog(review, categories = {}) {
   });
 }
 
-function ttUpdateStudentDisplayStatus(mode = ttStudentDisplayMode, payload = null) {
+function ttUpdateStudentDisplayStatus(mode = ttHfwPractice?.stagePayload() && !ttIntro21Open ? "hfw" : ttStudentDisplayMode, payload = null) {
   const status = ttById("ttDisplayStatus");
   const labels = {
     follow: "Following the lesson",
@@ -4158,10 +4162,14 @@ function ttUpdateStudentDisplayStatus(mode = ttStudentDisplayMode, payload = nul
       : followStatus || labels[mode] || "Student display ready";
   }
   ttById("ttDisplayPanel")?.querySelectorAll("[data-display-mode]").forEach((button) => {
-    button.classList.toggle("active", ttNativeProjectionMode === "stage" && button.dataset.displayMode === mode);
+    const selected = ttNativeProjectionMode === "stage" && button.dataset.displayMode === mode;
+    button.classList.toggle("active", selected);
+    if (button.dataset.displayMode === "hfw") button.setAttribute("aria-pressed", String(selected));
   });
   ttById("ttPresentDisplayTray")?.querySelectorAll("[data-display-mode]").forEach((button) => {
-    button.classList.toggle("active", ttNativeProjectionMode === "stage" && button.dataset.displayMode === mode);
+    const selected = ttNativeProjectionMode === "stage" && button.dataset.displayMode === mode;
+    button.classList.toggle("active", selected);
+    if (button.dataset.displayMode === "hfw") button.setAttribute("aria-pressed", String(selected));
   });
   document.querySelectorAll("[data-native-projection-mode='mirror']").forEach((button) => {
     button.classList.toggle("active", ttNativeProjectionMode === "mirror");
@@ -6554,6 +6562,7 @@ function ttShowHomeScreen(groupId = ttPlannerGroupId || ttActiveGroup().id) {
     clearTimeout(ttLessonLaunchTimer);
     ttLessonLaunchTimer = null;
   }
+  ttHfwPractice?.stop({ hide: true });
   ttTogglePresentation(false);
   ttById("ttLessonLaunch")?.setAttribute("hidden", "");
   document.body.classList.remove("lesson-launching", "lesson-home-exit", "lesson-flow-enter", "legacy-full-lesson-mode");
@@ -21410,11 +21419,14 @@ function ttBind() {
   ["ttHomeLessonLibrary", "ttLessonLibrary"].forEach(id => ttById(id)?.addEventListener("click", ttOpenLessonLibrary));
   ttHfwPractice = window.TeachTodayHfwPractice?.install({
     substep: () => ttLesson?.substep || ttActiveGroup()?.substep || "1.3",
-    sync: () => ttSyncStudentDisplay(),
+    sync: () => {
+      ttStudentDisplayFollowKey = "";
+      ttSyncStudentDisplay();
+    },
     project: payload => {
       ttSetNativeProjectionMode("stage");
       ttSendStudentDisplay(payload);
-      if (!ttIsNativeIpadShell()) {
+      if (!ttIsNativeIpadShell() && (!ttStudentDisplayWindow || ttStudentDisplayWindow.closed)) {
         ttStudentDisplayWindow = window.open("StudentDisplay.html", "teachTodayStudentDisplay", ttStudentDisplayWindowFeatures());
         setTimeout(() => ttSyncStudentDisplay(), 250);
       }
@@ -21657,8 +21669,17 @@ function ttBind() {
   });
   ttById("ttDisplayOpen")?.addEventListener("click", () => ttOpenStudentDisplay(ttStudentDisplayMode));
   ttById("ttDisplayProjector")?.addEventListener("click", () => ttProjectStudentDisplay());
-  ttById("ttDisplayPanel")?.querySelectorAll("[data-display-mode]").forEach((button) => {
-    button.addEventListener("click", () => button.dataset.displayMode === "hfw" && ttHfwPractice ? ttHfwPractice.open(button, true) : ttSetStudentDisplayMode(button.dataset.displayMode));
+  document.querySelectorAll(":is(#ttDisplayPanel, #ttPresentDisplayTray) [data-display-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.displayMode !== "hfw" || !ttHfwPractice) {
+        ttSetStudentDisplayMode(button.dataset.displayMode);
+        return;
+      }
+      ttHfwPractice.toggle(button);
+      if (button.closest("#ttPresentDisplayTray")) ttTogglePresentDisplayTray(false);
+      else ttById("ttDisplayPanel").hidden = true;
+      document.querySelector("[data-hfw-toggle]")?.focus({ preventScroll: true });
+    });
   });
   document.querySelectorAll("[data-native-projection-mode='mirror']").forEach((button) => {
     button.hidden = !ttIsNativeIpadShell();
@@ -21666,14 +21687,11 @@ function ttBind() {
   });
   window.addEventListener("teachTodayNativeProjectionMode", (event) => {
     ttNativeProjectionMode = event.detail?.mode === "mirror" ? "mirror" : "stage";
-    ttUpdateStudentDisplayStatus(ttStudentDisplayMode);
+    ttUpdateStudentDisplayStatus();
   });
   ttById("ttDockDisplay")?.addEventListener("click", () => ttTogglePresentDisplayTray());
   ttById("ttPresentDisplayOpen")?.addEventListener("click", () => ttOpenStudentDisplay(ttStudentDisplayMode));
   ttById("ttPresentDisplayProjector")?.addEventListener("click", () => ttProjectStudentDisplay());
-  ttById("ttPresentDisplayTray")?.querySelectorAll("[data-display-mode]").forEach((button) => {
-    button.addEventListener("click", () => button.dataset.displayMode === "hfw" && ttHfwPractice ? ttHfwPractice.open(button, true) : ttSetStudentDisplayMode(button.dataset.displayMode));
-  });
   ttById("ttExitPresent").addEventListener("click", () => {
     if (ttIntro21Open) ttCloseIntro21();
     else ttTogglePresentation(false);

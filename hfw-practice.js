@@ -54,22 +54,88 @@
     });
   }
   function install(hooks) {
-    let active=false, opener, epoch=0, localStage=false, swipe=null;
+    let active=false, opener, toolbarOpener, epoch=0, localStage=false, swipe=null;
+    let scope = 'current', lastSubstep = null;
+    const navigation = document.querySelector('.teach-flow .quick-jump');
     const dialog=document.createElement('dialog');
     dialog.className='hfw-practice-dialog';dialog.setAttribute('aria-label','High-frequency word practice');
     const options='<option value="">Choose substep…</option>'+steps().map(id=>`<option>${id}</option>`).join('');
     dialog.innerHTML=`<div class="hfw-practice-toolbar"><strong>HFW practice</strong><button type="button" data-action="close" aria-label="Close HFW practice">Close</button></div><div class="hfw-practice-controls"><label>From <select data-field="from">${options}</select></label><label>Through <select data-field="through">${options}</select></label><label>Order <select data-field="order"><option value="s">By substep</option><option value="a">Alphabetical</option></select></label><button type="button" data-action="current">Current substep</button><button type="button" data-action="taught">All introduced</button><button type="button" data-action="book">Book 1 · Steps 1–6</button></div><div class="hfw-practice-controls"><button type="button" data-view="intro">Replay intro</button><button type="button" data-view="wall">All cards</button><button type="button" data-view="card">One card</button><button type="button" data-action="prev" aria-label="Previous HFW">←</button><button type="button" data-action="next" aria-label="Next HFW">→</button><button type="button" data-action="cover">Cover · spell</button><button type="button" data-action="reveal">Reveal · check</button><button type="button" data-action="stage-view">Stage view on this screen</button><button type="button" data-action="project">Show on Student Stage</button></div><p class="hfw-teacher-cue">Read the word. Notice regular and unexpected spellings. Cover, spell, then check. Return to the word in a sentence.</p><div class="hfw-practice-preview"></div><button type="button" class="hfw-stage-exit" data-action="exit-stage-view" hidden>← Practice controls</button>`;
     document.body.append(dialog);
+    const toolbar = document.createElement('div');
+    toolbar.className = 'hfw-stage-toolbar';
+    toolbar.hidden = true;
+    toolbar.setAttribute('role', 'group');
+    toolbar.setAttribute('aria-label', 'High-frequency words on Student Stage');
+    toolbar.innerHTML = `
+      <div class="hfw-stage-quick">
+        <div class="hfw-stage-title"><strong>HFW</strong><span data-hfw-summary aria-live="polite"></span></div>
+        <button type="button" data-hfw-preset="current">Current substep</button>
+        <button type="button" data-hfw-preset="taught">All introduced</button>
+        <label>Order <select data-hfw-field="order"><option value="s">By substep</option><option value="a">Alphabetical</option></select></label>
+        <button type="button" data-hfw-toggle aria-pressed="false">Show HFW</button>
+        <button type="button" data-hfw-hide aria-label="Hide HFW controls" title="Hide HFW controls">×</button>
+      </div>
+      <details class="hfw-stage-more">
+        <summary>Range &amp; practice</summary>
+        <div class="hfw-stage-quick">
+          <label>From <select data-hfw-field="from">${options}</select></label>
+          <label>Through <select data-hfw-field="through">${options}</select></label>
+          <button type="button" data-hfw-preset="book">Book 1 · Steps 1–6</button>
+          <button type="button" data-hfw-wall>All cards</button>
+          <button type="button" data-hfw-preview>Practice cards</button>
+        </div>
+      </details>`;
+    navigation?.append(toolbar);
+    const toolbarFields = [...toolbar.querySelectorAll('[data-hfw-field]')];
+    const toolbarToggle = toolbar.querySelector('[data-hfw-toggle]');
+    const dialogToggle = dialog.querySelector('[data-action="project"]');
+    const summary = toolbar.querySelector('[data-hfw-summary]');
+    if (navigation && typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        const extraHeight = toolbar.hidden ? 0 : toolbar.offsetHeight + 7;
+        navigation.parentElement.style.setProperty('--hfw-nav-extra', `${extraHeight}px`);
+      }).observe(navigation);
+    }
     const field=name=>dialog.querySelector(`[data-field="${name}"]`), preview=dialog.querySelector('.hfw-practice-preview');
-    let view='intro',index=0;
+    let view='wall',index=0;
     function variant(){return [field('from').value,field('through').value,field('order').value,view,index,epoch].join(':');}
-    function update(){
+    function refreshSubstep() {
+      const substep = current();
+      if (substep === lastSubstep) return;
+      lastSubstep = substep;
+      if (scope === 'current' || scope === 'taught') {
+        field('from').value = scope === 'taught' && substep ? '1.3' : substep;
+        field('through').value = substep;
+        index = 0;
+      }
+    }
+    function refreshToolbar() {
+      const selection = decode(variant());
+      const label = selection.from === selection.through ? selection.from : `${selection.from}–${selection.through}`;
+      summary.textContent = selection.list.length ? `${label} · ${selection.list.length} words` : 'No words in range';
+      for (const control of toolbarFields) control.value = field(control.dataset.hfwField).value;
+      toolbar.querySelectorAll('[data-hfw-preset]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.hfwPreset === scope));
+      });
+      toolbarToggle.textContent = active ? 'Return to lesson display' : 'Show HFW';
+      dialogToggle.textContent = active ? 'Return to lesson display' : 'Show on Student Stage';
+      for (const button of [toolbarToggle, dialogToggle]) {
+        button.setAttribute('aria-pressed', String(active));
+        button.disabled = !active && !selection.list.length;
+      }
+    }
+    function update({ sync = true } = {}){
+      refreshSubstep();
       if(steps().indexOf(field('from').value)>steps().indexOf(field('through').value))field('through').value=field('from').value;
       const list=words(field('from').value,field('through').value,field('order').value);
       index=Math.min(index,Math.max(0,list.length-1));
-      preview.innerHTML=render(variant()); fit(preview);
-      if (localStage) showSwipeHint();
-      if(active)hooks.sync();
+      refreshToolbar();
+      if (dialog.open) {
+        preview.innerHTML=render(variant()); fit(preview);
+        if (localStage) showSwipeHint();
+      }
+      if (active && sync) hooks.sync();
     }
     function setStageView(enabled, restoreFocus = true) {
       localStage = enabled;
@@ -113,7 +179,62 @@
       if (event.key==='ArrowLeft'||event.key==='ArrowRight') { event.preventDefault(); advance(event.key==='ArrowRight'?1:-1); }
     });
     function current(){const step=hooks.substep();return steps().includes(step)?step:'';}
-    dialog.addEventListener('change',()=>{index=0;update();});
+    function setPreset(preset) {
+      scope = preset;
+      lastSubstep = null;
+      if (scope === 'book') {
+        field('from').value = '1.3';
+        field('through').value = '6.4';
+      }
+      index = 0;
+      view = 'wall';
+      update();
+    }
+    function changeField(name) {
+      if (name !== 'order') scope = 'custom';
+      index = 0;
+      update();
+    }
+    function showToolbar(button) {
+      toolbarOpener = button || toolbarOpener;
+      toolbar.hidden = false;
+      update({ sync: false });
+    }
+    function stop({ sync = true, hide = false } = {}) {
+      const wasActive = active;
+      active = false;
+      if (hide) toolbar.hidden = true;
+      refreshToolbar();
+      if (wasActive && sync) hooks.sync();
+      return wasActive;
+    }
+    function toggle(button) {
+      showToolbar(button);
+      if (active) { stop(); return; }
+      if (!words(field('from').value, field('through').value).length) return;
+      active = true;
+      refreshToolbar();
+      hooks.project(payload(variant()));
+    }
+    dialog.addEventListener('change', event => changeField(event.target.dataset.field));
+    toolbar.addEventListener('change', event => {
+      const name = event.target.dataset.hfwField;
+      if (!name) return;
+      field(name).value = event.target.value;
+      changeField(name);
+    });
+    toolbar.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.hfwPreset) setPreset(button.dataset.hfwPreset);
+      if (button.hasAttribute('data-hfw-toggle')) toggle();
+      if (button.hasAttribute('data-hfw-preview')) open(button);
+      if (button.hasAttribute('data-hfw-wall')) { view = 'wall'; update(); }
+      if (button.hasAttribute('data-hfw-hide')) {
+        toolbar.hidden = true;
+        if (toolbarOpener?.getClientRects().length) toolbarOpener.focus();
+      }
+    });
     dialog.addEventListener('click',event=>{
       const b=event.target.closest('button');if(!b)return;
       if(b.dataset.view){view=b.dataset.view;epoch=(epoch+1)%1000;update();return;}
@@ -121,25 +242,34 @@
       if(action==='stage-view'){setStageView(true);return;}
       if(action==='exit-stage-view'){setStageView(false);return;}
       if(action==='close'){dialog.close();return;}
-      if(action==='project'){active=true;hooks.project(payload(variant()));return;}
-      if(action==='current'){field('from').value=current();field('through').value=current();index=0;}
-      if(action==='taught'){field('from').value='1.3';field('through').value=current();index=0;}
-      if(action==='book'){field('from').value='1.3';field('through').value='6.4';index=0;}
-      if(['current','taught','book'].includes(action))view='wall';
+      if(action==='project'){toggle();return;}
+      if(['current','taught','book'].includes(action)){setPreset(action);return;}
       if(action==='prev'||action==='next'){advance(action==='next'?1:-1);return;}
       if(action==='cover')view='cover';
       if(action==='reveal')view='card';
       update();
     });
     dialog.addEventListener('cancel',event=>{if(localStage){event.preventDefault();setStageView(false);}});
-    dialog.addEventListener('close',()=>{setStageView(false, false);const wasActive=active;active=false;if(wasActive)hooks.sync();opener?.focus();});
-    function open(button, project = false) {
-      setStageView(false, false);opener=button;field('from').value=current();field('through').value=current();view=project?'wall':'intro';index=0;epoch=(epoch+1)%1000;dialog.showModal();update();
-      if(project){active=true;hooks.project(payload(variant()));}
+    dialog.addEventListener('close',()=>{setStageView(false, false);opener?.focus();});
+    function open(button) {
+      opener = button;
+      if (dialog.open) return;
+      dialog.showModal();
+      update({ sync: false });
     }
-    document.querySelectorAll('[data-hfw-practice]').forEach(button=>button.addEventListener('click',()=>open(button)));
+    document.querySelectorAll('[data-hfw-practice]').forEach(button=>button.addEventListener('click',()=>{
+      showToolbar(button);
+      toolbarToggle.focus();
+    }));
     root.addEventListener('resize',()=>{if(dialog.open)fit(preview);});
-    return {open,stagePayload:()=>active?payload(variant()):null};
+    return {
+      open, toggle, stop,
+      stagePayload() {
+        if (!active) return null;
+        if (current() !== lastSubstep) update({ sync: false });
+        return payload(variant());
+      }
+    };
   }
   root.TeachTodayHfwPractice={words,render,payload,decode,fit,install};
 })(typeof window !== 'undefined'?window:globalThis);

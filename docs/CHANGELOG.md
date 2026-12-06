@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-06
+
+- Moved everyday HFW projection controls into the teacher’s lesson navigation. Stage → HFW toggles the cards and restores the prior display. Reopening HFW remembers the range, sort and card position in the current app session. Current substep, all introduced, sort and custom ranges are available on the iPad, alongside optional full-screen practice. The installed external display remains passive. Preserved classroom state and existing swipe practice. All 222 automated checks and synthetic browser validation pass. Publication pending.
+
 ## 2026-12-01
 
 - Corrected false unsaved-work warnings in Stage when a verified IndexedDB save was followed by a failed diagnostic write. Quota estimates no longer hold the save queue. Aborted transactions retry once in order, later attempts can reopen failed connections, and genuine storage errors still surface. Refreshed offline assets. Database format, recovery copies, backup destinations, and Firebase were preserved. All 222 checks and a synthetic browser reproduction and regression passed. Published in `4e7b988` and verified six public runtime responses, including the exact iPad entry.
