@@ -139,7 +139,7 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   await toolbar.locator('[data-hfw-hide]').click();
   assert.equal(await toolbar.isVisible(),false);
   assert(await page.evaluate(()=>ttHfwPractice.stagePayload()),'hiding controls keeps projection active');
-  for(const section of ['section3','section5','section7']){
+  for(const section of ['section3','section5','ttSection7Hfw']){
    await page.evaluate(id=>document.querySelector('#'+id+' [data-hfw-practice]').click(),section);
    assert(await toolbar.isVisible());
    assert.equal(await dialog.evaluate(el=>el.open),false);
@@ -165,6 +165,59 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   assert(await page.evaluate(()=>testStageMessages.at(-1).cardDisplay.variant.startsWith('1.3:4.2')));
   await toolbar.locator('[data-hfw-toggle]').click();
   assert(await page.evaluate(()=>testStageMessages.at(-1).mode==='sentence'));
+  const mini=page.locator('#ttSection7Hfw');
+  const jump=page.locator('[data-hfw-mini-jump]');
+  const current=toolbar.locator('[data-hfw-preset="current"]');
+  await current.click();
+  await toolbar.locator('[data-hfw-hide]').click();
+  assert.equal(await page.locator('#section7 #ttPart7Hfw').count(),0,'existing spelling cards moved to the mini section');
+  assert.equal(await page.locator('#section7 .next-link').getAttribute('href'),'#ttSection7Hfw');
+  assert.equal(await mini.locator('.next-link').getAttribute('href'),'#section8');
+  await jump.click();
+  await page.waitForFunction(()=>{
+   const section=document.querySelector('#ttSection7Hfw').getBoundingClientRect();
+   return section.top>=0 && section.top<220;
+  });
+  assert(await mini.isVisible());
+  assert.equal(await mini.locator('[data-section-done]').count(),0);
+  const local=mini.locator('[data-hfw-local]');
+  const messageCount=await page.evaluate(()=>testStageMessages.length);
+  await local.click();
+  assert.equal(await dialog.locator('.hfw-practice-card').count(),14,'teacher can display current cards without an external screen');
+  assert.equal(await dialog.locator('[data-action="exit-stage-view"]').textContent(),'← Back to lesson');
+  assert.equal(await page.evaluate(()=>testStageMessages.length),messageCount,'local view sends no Stage message');
+  if(process.env.TT_HFW_SCREENSHOT_DIR)await page.screenshot({path:process.env.TT_HFW_SCREENSHOT_DIR+'/local-hfw-cards.png'});
+  await dialog.locator('[data-action="exit-stage-view"]').click();
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await local.evaluate(el=>document.activeElement===el),true);
+  if(process.env.TT_HFW_SCREENSHOT_DIR)await page.screenshot({path:process.env.TT_HFW_SCREENSHOT_DIR+'/section-7-hfw.png'});
+  await mini.locator('[data-hfw-project]').click();
+  const stageVariant=await page.evaluate(()=>testStageMessages.at(-1).cardDisplay.variant);
+  await page.locator('#ttDockDisplay').click();
+  await page.locator('#ttPresentDisplayTray [data-hfw-stage-local]').click();
+  assert.deepEqual(
+   await dialog.locator('.hfw-practice-card strong').allTextContents(),
+   await page.evaluate(variant=>TeachTodayHfwPractice.decode(variant).list.map(item=>item.word),stageVariant),
+   'iPad and external screens use the same selected card list'
+  );
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>ttHfwPractice.stagePayload().cardDisplay.variant),stageVariant);
+  await mini.locator('[data-hfw-project]').click();
+  await page.evaluate(()=>{
+   document.body.classList.add('lesson-type-group','group-day-1');
+   ttInitSectionCompletion();
+  });
+  assert.equal(await jump.isVisible(),false,'7 HFW follows Section 7 visibility on Day 1');
+  assert.equal(await mini.isVisible(),false);
+  await page.evaluate(()=>{
+   document.body.classList.remove('lesson-type-group','group-day-1');
+   ttInitSectionCompletion();
+  });
+  assert(await jump.isVisible());
+  assert(await page.evaluate(()=>!('ttSection7Hfw' in (ttLesson.completedSections||{}))));
+  await page.evaluate(()=>document.querySelector('#section3 [data-hfw-practice]').click());
+
   await page.evaluate(()=>{delete window.webkit;window.open=testOriginalOpen;});
   for(const size of [{width:834,height:1194},{width:390,height:844}]){
    await page.setViewportSize(size);

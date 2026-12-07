@@ -12,12 +12,12 @@
     <link rel="apple-touch-icon" href="assets/morrocoy-logo.png">
     <link rel="icon" href="assets/morrocoy-logo.png">
     <link rel="stylesheet" href="app-nav.css?v=data-diagnostic-1">
-    <link rel="stylesheet" href="teach-today.css?v=20261030-reader-ink-2">
+    <link rel="stylesheet" href="teach-today.css?v=20261206-hfw-mini-1">
     <link rel="stylesheet" href="prefix-posters.css?v=20261105-prefix-1">
     <link rel="stylesheet" href="card-motion.css?v=20261031-card-motion-1">
     <link rel="stylesheet" href="reading-fluency.css?v=20261103-auto-3">
     <script src="app-nav.js?v=data-diagnostic-1" defer></script>
-    <link rel="stylesheet" href="hfw-practice.css?v=20261206-hfw-toolbar-1">
+    <link rel="stylesheet" href="hfw-practice.css?v=20261206-hfw-mini-1">
   </head>
   <body>
     <div class="compat-shell" aria-hidden="true">
@@ -186,6 +186,7 @@
           <button type="button" data-display-mode="cards">Cards</button>
           <button type="button" data-display-mode="hfw">HFW</button>
           <button type="button" data-hfw-stage-controls>HFW controls</button>
+          <button type="button" data-hfw-stage-local>HFW on this iPad</button>
           <button type="button" data-display-mode="chart">Chart</button>
           <button type="button" data-display-mode="sounds">Sounds</button>
           <button type="button" data-display-mode="journal">Journal</button>
@@ -336,6 +337,7 @@
         <button type="button" data-display-mode="cards">Cards</button>
         <button type="button" data-display-mode="hfw">HFW</button>
         <button type="button" data-hfw-stage-controls>HFW controls</button>
+        <button type="button" data-hfw-stage-local>HFW on this iPad</button>
         <button type="button" data-display-mode="chart">Chart</button>
         <button type="button" data-display-mode="sounds">Sounds</button>
         <button type="button" data-display-mode="journal">Journal</button>
@@ -694,6 +696,7 @@
         <a href="#section5">5</a>
         <a href="#section6">6</a>
         <a href="#section7">7</a>
+        <a href="#ttSection7Hfw" data-hfw-mini-jump aria-label="7 HFW: High-frequency words" hidden>7 HFW</a>
         <a href="#section8">8</a>
         <a href="#section9">9</a>
         <a href="#section10">10</a>
@@ -1073,17 +1076,28 @@
             <button class="section-refresh" data-refresh-section="7" type="button" title="New spelling words">↻ New set</button>
           </div>
         </div>
-        <div class="hfw-practice-launch"><div><strong>High-frequency word practice</strong><p>Read · Notice · Spell · Check</p></div><button type="button" data-hfw-practice>Start HFW practice</button></div>
         <span id="ttSection7Ref" class="section-ref-pill"></span>
         <div id="ttEncodingBar7" class="encoding-bar"></div>
         <p id="ttSpellingConcept" class="spelling-note"></p>
         <div id="ttPart7WordCards" class="section7-word-cards"></div>
-        <h3>High-frequency words</h3>
+        <p class="teaching-note">Dictate one word at a time. Students segment syllables, tap sounds in each syllable, then spell with magnetic journal tiles or write on syllable cards.</p>
+        <a class="next-link" href="#ttSection7Hfw">Next: 7 HFW</a>
+      </section>
+
+      <section id="ttSection7Hfw" class="teach-card hfw-mini-section" aria-labelledby="ttSection7HfwTitle" hidden>
+        <div class="section-head hfw-mini-head">
+          <div><span>7 HFW</span><h2 id="ttSection7HfwTitle">High-frequency words</h2></div>
+          <div class="hfw-mini-actions">
+            <button type="button" data-hfw-local>View on this iPad</button>
+            <button type="button" data-hfw-project>Show on Student Stage</button>
+            <button type="button" data-hfw-practice>Range &amp; practice</button>
+          </div>
+        </div>
         <label class="hfw-review-select">
           Review HFW from
           <select id="ttHfwStep"></select>
         </label>
-        <p class="mini-label">Tap a word to show it large for the student</p>
+        <p class="mini-label">Tap a word to show the spelling card</p>
         <div id="ttPart7Hfw" class="word-row hfw-click-row"></div>
         <div class="hfw-display-stage">
           <button id="ttHfwPrev" class="card-arrow hfw-arrow" type="button" aria-label="Previous high-frequency word">‹</button>
@@ -1094,7 +1108,6 @@
           <button id="ttHfwNext" class="card-arrow hfw-arrow" type="button" aria-label="Next high-frequency word">›</button>
         </div>
         <p id="ttHfwCount" class="card-count hfw-count">0 of 0</p>
-        <p class="teaching-note">Dictate one word at a time. Students segment syllables, tap sounds in each syllable, then spell with magnetic journal tiles or write on syllable cards.</p>
         <a class="next-link" href="#section8">Next: Section 8</a>
       </section>
 
@@ -1296,7 +1309,7 @@
     <script src="sample-blue-group-data.js"></script>
     <script src="wilson-lp-template.js"></script>
     <script src="wilson-hfw-data.js"></script>
-    <script src="hfw-practice.js?v=20261206-hfw-toolbar-2"></script>
+    <script src="hfw-practice.js?v=20261206-hfw-mini-1"></script>
     <script src="vendor/pdf-lib.min.js"></script>
     <script src="stage-storage.js?v=20261201-stage-save-1"></script>
     <script src="reading-fluency-library.js?v=20261103-pdf-2"></script>
@@ -1305,6 +1318,6 @@
     <script src="card-motion.js?v=20261031-card-motion-1"></script>
     <script src="intro-23.js?v=20261028-intro23-1"></script>
     <script src="intro-42.js?v=20261027-intro42-3"></script>
-    <script src="stage-app-bootstrap.js?v=20261022-charting-weekly-2" data-scripts="app.js?v=20261121-hfw-1|sync-safety.js?v=20261103-pdf-2|section9-passage-companions.js?v=section9-companion-7|developer-access.js|attendance-calendar.js?v=20261007-calendar-2|attendance-export.js?v=20261007-calendar-2|lesson-library.js?v=20261018-library-split-1|lesson-library-preview.js?v=20261018-library-split-1|charting-export.js?v=20261022-charting-weekly-2|charting-archive.js?v=20261022-charting-weekly-2|charting-export-ui.js?v=20261022-charting-weekly-2|lesson-progress.js?v=20261018-auto-progress-1|lesson-assessment-review.js?v=20261020-dictation-profile-1|home-sidebar.js?v=20261030-reader-ink-2|teach-today.js?v=20261206-hfw-toolbar-2|pwa-register.js|onboarding.js?v=lesson-assistant-3|add-group.js?v=20260828-roster-membership-2"></script>
+    <script src="stage-app-bootstrap.js?v=20261022-charting-weekly-2" data-scripts="app.js?v=20261121-hfw-1|sync-safety.js?v=20261103-pdf-2|section9-passage-companions.js?v=section9-companion-7|developer-access.js|attendance-calendar.js?v=20261007-calendar-2|attendance-export.js?v=20261007-calendar-2|lesson-library.js?v=20261018-library-split-1|lesson-library-preview.js?v=20261018-library-split-1|charting-export.js?v=20261022-charting-weekly-2|charting-archive.js?v=20261022-charting-weekly-2|charting-export-ui.js?v=20261022-charting-weekly-2|lesson-progress.js?v=20261018-auto-progress-1|lesson-assessment-review.js?v=20261020-dictation-profile-1|home-sidebar.js?v=20261030-reader-ink-2|teach-today.js?v=20261206-hfw-mini-1|pwa-register.js|onboarding.js?v=lesson-assistant-3|add-group.js?v=20260828-roster-membership-2"></script>
   </body>
 </html>

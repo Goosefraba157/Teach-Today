@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-06
 
+- Added **7 HFW** between Sections 7 and 8 and moved the existing Section 7 spelling cards there. It is a teaching stop with no separate saved progress. **View on this iPad** opens the same cards as Student Stage without requiring an external display. Existing projection, swipe practice, and lesson save behavior are preserved. All 223 automated checks and synthetic browser validation pass. Publication pending.
+
 - Made Stage → HFW a projection-only toggle. The teacher’s lesson stays in place. Stage → HFW controls opens range and practice controls separately. The existing projection restore and remembered selection remain. All 222 automated checks and the two-screen browser regression passed. Published in `47c45af` and verified all nine public resources, including both iPad entries.
 
 - Moved everyday HFW projection controls into the teacher’s lesson navigation. Stage → HFW toggles the cards and restores the prior display. Reopening HFW remembers the range, sort and card position in the current app session. Current substep, all introduced, sort and custom ranges are available on the iPad, alongside optional full-screen practice. The installed external display remains passive. Preserved classroom state and existing swipe practice. All 222 automated checks and synthetic browser validation pass. Published in `0b23885`. Nine public responses matched tested bytes, including both iPad entries.

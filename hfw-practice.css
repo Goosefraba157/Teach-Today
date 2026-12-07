@@ -65,3 +65,41 @@
 .hfw-stage-more[open] .hfw-stage-quick { margin-top: 5px; }
 .hfw-stage-toolbar :is(button, select, summary):focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 body.presentation-mode .teach-flow .teach-card { scroll-margin-top: calc(64px + var(--hfw-nav-extra, 0px)); }
+
+.quick-jump a[data-hfw-mini-jump] {
+  border-color: #eba7b8;
+  background: #fce1e8;
+  color: #881337;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.quick-jump a[data-hfw-mini-jump][hidden], #ttSection7Hfw[hidden] { display: none; }
+@media (min-width: 761px) {
+  .quick-jump:has([data-hfw-mini-jump]:not([hidden])) {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(58px, 1.25fr) repeat(3, minmax(0, 1fr));
+  }
+}
+#ttSection7Hfw {
+  border: 1px solid #fecdd3;
+  border-top: 4px solid #f43f5e;
+}
+.hfw-mini-head, .hfw-mini-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hfw-mini-head { justify-content: space-between; }
+.hfw-mini-head > div:first-child { display: flex; align-items: center; gap: 10px; }
+.hfw-mini-head > div:first-child > span { width: auto; padding-inline: 10px; background: #ffe4e6; color: #881337; white-space: nowrap; }
+.hfw-mini-actions button {
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #f0b7c6;
+  border-radius: 9px;
+  background: #fff;
+  color: #881337;
+  font: inherit;
+  font-weight: 750;
+}
+.hfw-mini-actions [data-hfw-local] { background: #be123c; border-color: #be123c; color: white; }

@@ -54,7 +54,7 @@
     });
   }
   function install(hooks) {
-    let active=false, opener, toolbarOpener, epoch=0, localStage=false, swipe=null;
+    let active=false, opener, toolbarOpener, epoch=0, localStage=false, directStage=false, swipe=null;
     let scope = 'current', lastSubstep = null;
     const navigation = document.querySelector('.teach-flow .quick-jump');
     const dialog=document.createElement('dialog');
@@ -74,6 +74,7 @@
         <button type="button" data-hfw-preset="taught">All introduced</button>
         <label>Order <select data-hfw-field="order"><option value="s">By substep</option><option value="a">Alphabetical</option></select></label>
         <button type="button" data-hfw-toggle aria-pressed="false">Show HFW</button>
+        <button type="button" data-hfw-local>View on this iPad</button>
         <button type="button" data-hfw-hide aria-label="Hide HFW controls" title="Hide HFW controls">×</button>
       </div>
       <details class="hfw-stage-more">
@@ -89,7 +90,7 @@
     navigation?.append(toolbar);
     const toolbarFields = [...toolbar.querySelectorAll('[data-hfw-field]')];
     const toolbarToggle = toolbar.querySelector('[data-hfw-toggle]');
-    const dialogToggle = dialog.querySelector('[data-action="project"]');
+    const projectButtons = [dialog.querySelector('[data-action="project"]'), ...document.querySelectorAll('[data-hfw-project]')];
     const summary = toolbar.querySelector('[data-hfw-summary]');
     if (navigation && typeof ResizeObserver === 'function') {
       new ResizeObserver(() => {
@@ -111,6 +112,7 @@
       }
     }
     function refreshToolbar() {
+      refreshSubstep();
       const selection = decode(variant());
       const label = selection.from === selection.through ? selection.from : `${selection.from}–${selection.through}`;
       summary.textContent = selection.list.length ? `${label} · ${selection.list.length} words` : 'No words in range';
@@ -119,8 +121,10 @@
         button.setAttribute('aria-pressed', String(button.dataset.hfwPreset === scope));
       });
       toolbarToggle.textContent = active ? 'Return to lesson display' : 'Show HFW';
-      dialogToggle.textContent = active ? 'Return to lesson display' : 'Show on Student Stage';
-      for (const button of [toolbarToggle, dialogToggle]) {
+      for (const button of projectButtons) {
+        button.textContent = active ? 'Return to lesson display' : 'Show on Student Stage';
+      }
+      for (const button of [toolbarToggle, ...projectButtons]) {
         button.setAttribute('aria-pressed', String(active));
         button.disabled = !active && !selection.list.length;
       }
@@ -144,6 +148,7 @@
       preview.classList.toggle('stage-hfw-practice', enabled);
       const exit = dialog.querySelector('[data-action="exit-stage-view"]');
       exit.hidden = !enabled;
+      exit.textContent = directStage ? '← Back to lesson' : '← Practice controls';
       fit(preview);
       if (enabled) { showSwipeHint(); exit.focus(); }
       else { const routine=preview.querySelector('.hfw-routine'); if(routine?.dataset.original) routine.textContent=routine.dataset.original; if (restoreFocus) dialog.querySelector('[data-action="stage-view"]').focus(); }
@@ -241,7 +246,11 @@
       if(b.dataset.view){view=b.dataset.view;epoch=(epoch+1)%1000;update();return;}
       const action=b.dataset.action;
       if(action==='stage-view'){setStageView(true);return;}
-      if(action==='exit-stage-view'){setStageView(false);return;}
+      if(action==='exit-stage-view'){
+        if (directStage) dialog.close();
+        else setStageView(false);
+        return;
+      }
       if(action==='close'){dialog.close();return;}
       if(action==='project'){toggle();return;}
       if(['current','taught','book'].includes(action)){setPreset(action);return;}
@@ -250,20 +259,37 @@
       if(action==='reveal')view='card';
       update();
     });
-    dialog.addEventListener('cancel',event=>{if(localStage){event.preventDefault();setStageView(false);}});
-    dialog.addEventListener('close',()=>{setStageView(false, false);opener?.focus();});
-    function open(button) {
-      opener = button;
+    dialog.addEventListener('cancel', event => {
+      if (localStage && !directStage) {
+        event.preventDefault();
+        setStageView(false);
+      }
+    });
+    dialog.addEventListener('close', () => {
+      directStage = false;
+      setStageView(false, false);
+      opener?.focus({ preventScroll: true });
+    });
+    function open(button, fullScreen = false) {
       if (dialog.open) return;
+      opener = button;
+      directStage = fullScreen;
       dialog.showModal();
       update({ sync: false });
+      if (fullScreen) setStageView(true);
     }
     document.querySelectorAll('[data-hfw-practice]').forEach(button => {
       button.addEventListener('click', () => showToolbar(button));
     });
+    document.querySelectorAll('[data-hfw-local]').forEach(button => {
+      button.addEventListener('click', () => open(button, true));
+    });
+    document.querySelectorAll('[data-hfw-project]').forEach(button => {
+      button.addEventListener('click', toggle);
+    });
     root.addEventListener('resize',()=>{if(dialog.open)fit(preview);});
     return {
-      open, showToolbar, toggle, stop,
+      open, showToolbar, toggle, stop, refreshControls: refreshToolbar,
       stagePayload() {
         if (!active) return null;
         if (current() !== lastSubstep) update({ sync: false });

@@ -3934,7 +3934,22 @@ function ttSetGroupDay(day) {
 function ttInitSectionCompletion() {
   if (document.body.classList.contains("home-mode")) return;
   const progress = window.TeachTodayLessonProgress?.summary(ttLesson).statuses || {};
-  const visible = ttPaceGuideSectionIds();
+  const miniSection = ttById("ttSection7Hfw");
+  const hideMini = !ttIsTeachingSectionVisible(ttById("section7"));
+  if (miniSection) miniSection.hidden = hideMini;
+  const miniJump = document.querySelector("[data-hfw-mini-jump]");
+  if (miniJump) miniJump.hidden = hideMini;
+  ttHfwPractice?.refreshControls();
+  const visible = ttTeachingNavigationIds();
+  const initNext = (card, sectionId) => {
+    const next = card?.querySelector(".next-link");
+    const index = visible.indexOf(sectionId);
+    if (!next || index < 0) return;
+    const target = visible[index + 1];
+    next.href = target ? `#${target}` : "#ttWrapUpPanel";
+    if (target === "ttSection7Hfw") next.textContent = "Next: 7 HFW";
+    else next.textContent = target ? `Next: Section ${ttSectionDisplayName(target)}` : "Review & finish lesson";
+  };
   document.querySelectorAll(".teach-card[id^='section']").forEach((card) => {
     const sectionId = card.id;
     let btn = card.querySelector(".section-done-btn");
@@ -3956,14 +3971,9 @@ function ttInitSectionCompletion() {
     btn.disabled = !ttSectionProgressContext();
     card.classList.toggle("section-completed", state === "done");
     card.classList.toggle("section-skipped", state === "skipped");
-    const next = card.querySelector(".next-link");
-    const index = visible.indexOf(sectionId);
-    if (next && index >= 0) {
-      const target = visible[index + 1];
-      next.href = target ? `#${target}` : "#ttWrapUpPanel";
-      next.textContent = target ? `Next: Section ${ttSectionDisplayName(target)}` : "Review & finish lesson";
-    }
+    initNext(card, sectionId);
   });
+  initNext(miniSection, "ttSection7Hfw");
   ttRenderSectionProgressSummary();
 }
 
@@ -20356,11 +20366,25 @@ function ttPaceGuideSectionIds() {
   return ttAllTeachingSectionIds().filter((id) => ttIsTeachingSectionVisible(ttById(id)));
 }
 
+// Navigation can stop at HFW without creating a new lesson progress section.
+function ttTeachingNavigationIds() {
+  return ttPaceGuideSectionIds().flatMap(id => (
+    id === "section7" && ttIsTeachingSectionVisible(ttById("ttSection7Hfw"))
+      ? [id, "ttSection7Hfw"]
+      : [id]
+  ));
+}
+
 function ttCurrentPaceSectionId() {
+  const sectionId = ttCurrentTeachingNavigationId();
+  return sectionId === "ttSection7Hfw" ? "section7" : sectionId;
+}
+
+function ttCurrentTeachingNavigationId(sectionIds = ttTeachingNavigationIds()) {
   const viewportAnchor = Math.min(window.innerHeight * 0.38, 230);
   let current = "";
   let bestDistance = Number.POSITIVE_INFINITY;
-  ttPaceGuideSectionIds().forEach((id) => {
+  sectionIds.forEach((id) => {
     const section = ttById(id);
     if (!section) return;
     const rect = section.getBoundingClientRect();
@@ -20372,7 +20396,6 @@ function ttCurrentPaceSectionId() {
       current = id;
     }
   });
-  const sectionIds = ttPaceGuideSectionIds();
   const priorSection = sectionIds.includes(ttPaceGuideState.activeSectionId)
     ? ttPaceGuideState.activeSectionId
     : "";
@@ -20385,17 +20408,18 @@ async function ttGoToTeachingSection(direction, fromSectionId = "") {
   if (ttSectionNavigationBusy || document.body.classList.contains("home-mode")) return;
   ttSectionNavigationBusy = true;
   try {
-    const sectionIds = ttPaceGuideSectionIds();
+    const sectionIds = ttTeachingNavigationIds();
     if (!sectionIds.length) return;
     if (fromSectionId && !sectionIds.includes(fromSectionId)) return;
-    const currentId = fromSectionId || ttCurrentPaceSectionId();
+    const currentId = fromSectionId || ttCurrentTeachingNavigationId(sectionIds);
+    const leavingMiniSection = currentId === "ttSection7Hfw";
     const expectedLesson = ttLesson;
     const expectedGroup = ttActiveGroup();
     const currentIndex = Math.max(0, sectionIds.indexOf(currentId));
     const targetIndex = Math.max(0, Math.min(sectionIds.length - 1, currentIndex + direction));
     const targetId = direction > 0 && currentIndex === sectionIds.length - 1 ? "ttWrapUpPanel" : sectionIds[targetIndex];
     if (currentId === targetId) return;
-    ttRecordSectionInteraction(currentId, "section-navigation");
+    if (!leavingMiniSection) ttRecordSectionInteraction(currentId, "section-navigation");
     if (currentId === "section4" && targetId !== "section4") {
       await ttFinalizeSection4Record({ automatic: true });
       if (!(await ttConfirmSection4Complete())) {
@@ -20404,12 +20428,13 @@ async function ttGoToTeachingSection(direction, fromSectionId = "") {
       }
     }
     if (ttLesson !== expectedLesson || ttActiveGroup() !== expectedGroup
-      || !ttPaceGuideSectionIds().includes(currentId)) return;
-    if (direction > 0 && !(await ttSetSectionFinished(currentId, { source: "next" }))) return;
+      || !ttTeachingNavigationIds().includes(currentId)) return;
+    if (direction > 0 && !leavingMiniSection && !(await ttSetSectionFinished(currentId, { source: "next" }))) return;
     if (ttLesson !== expectedLesson || ttActiveGroup() !== expectedGroup) return;
     if (targetId === "ttWrapUpPanel") ttRenderWrapUpPanel(expectedGroup, expectedLesson);
     ttById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    ttPaceGuideState.activeSectionId = targetId === "ttWrapUpPanel" ? currentId : targetId;
+    const paceSectionId = targetId === "ttWrapUpPanel" ? currentId : targetId;
+    ttPaceGuideState.activeSectionId = paceSectionId === "ttSection7Hfw" ? "section7" : paceSectionId;
     ttPaceGuideState.sectionStartedAt = Date.now();
     ttUpdatePaceGuide();
     ttQueueStudentDisplayFollowSync();
@@ -21609,7 +21634,7 @@ function ttBind() {
   });
   // Section done/skip tracking
   document.addEventListener("click", (e) => {
-    const next = e.target.closest(".teach-card[id^='section'] .next-link");
+    const next = e.target.closest(":is(.teach-card[id^='section'], #ttSection7Hfw) .next-link");
     if (next) {
       e.preventDefault();
       ttGoToTeachingSection(1, next.closest(".teach-card").id);
@@ -21691,6 +21716,12 @@ function ttBind() {
     button.addEventListener("click", () => {
       const menuButton = closeStageMenu(button);
       ttHfwPractice?.showToolbar(menuButton);
+    });
+  });
+  document.querySelectorAll("[data-hfw-stage-local]").forEach(button => {
+    button.addEventListener("click", () => {
+      const menuButton = closeStageMenu(button);
+      ttHfwPractice?.open(menuButton, true);
     });
   });
   document.querySelectorAll("[data-native-projection-mode='mirror']").forEach((button) => {
