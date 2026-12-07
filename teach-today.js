@@ -21669,16 +21669,28 @@ function ttBind() {
   });
   ttById("ttDisplayOpen")?.addEventListener("click", () => ttOpenStudentDisplay(ttStudentDisplayMode));
   ttById("ttDisplayProjector")?.addEventListener("click", () => ttProjectStudentDisplay());
+  const closeStageMenu = button => {
+    if (button.closest("#ttPresentDisplayTray")) {
+      ttTogglePresentDisplayTray(false);
+      return ttById("ttDockDisplay");
+    }
+    ttById("ttDisplayPanel").hidden = true;
+    return ttById("ttDisplayToggle");
+  };
   document.querySelectorAll(":is(#ttDisplayPanel, #ttPresentDisplayTray) [data-display-mode]").forEach((button) => {
     button.addEventListener("click", () => {
       if (button.dataset.displayMode !== "hfw" || !ttHfwPractice) {
         ttSetStudentDisplayMode(button.dataset.displayMode);
         return;
       }
-      ttHfwPractice.toggle(button);
-      if (button.closest("#ttPresentDisplayTray")) ttTogglePresentDisplayTray(false);
-      else ttById("ttDisplayPanel").hidden = true;
-      document.querySelector("[data-hfw-toggle]")?.focus({ preventScroll: true });
+      ttHfwPractice.toggle();
+      closeStageMenu(button)?.focus({ preventScroll: true });
+    });
+  });
+  document.querySelectorAll("[data-hfw-stage-controls]").forEach(button => {
+    button.addEventListener("click", () => {
+      const menuButton = closeStageMenu(button);
+      ttHfwPractice?.showToolbar(menuButton);
     });
   });
   document.querySelectorAll("[data-native-projection-mode='mirror']").forEach((button) => {

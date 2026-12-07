@@ -199,6 +199,7 @@
       toolbarOpener = button || toolbarOpener;
       toolbar.hidden = false;
       update({ sync: false });
+      toolbarToggle.focus();
     }
     function stop({ sync = true, hide = false } = {}) {
       const wasActive = active;
@@ -208,8 +209,8 @@
       if (wasActive && sync) hooks.sync();
       return wasActive;
     }
-    function toggle(button) {
-      showToolbar(button);
+    function toggle() {
+      refreshSubstep();
       if (active) { stop(); return; }
       if (!words(field('from').value, field('through').value).length) return;
       active = true;
@@ -257,13 +258,12 @@
       dialog.showModal();
       update({ sync: false });
     }
-    document.querySelectorAll('[data-hfw-practice]').forEach(button=>button.addEventListener('click',()=>{
-      showToolbar(button);
-      toolbarToggle.focus();
-    }));
+    document.querySelectorAll('[data-hfw-practice]').forEach(button => {
+      button.addEventListener('click', () => showToolbar(button));
+    });
     root.addEventListener('resize',()=>{if(dialog.open)fit(preview);});
     return {
-      open, toggle, stop,
+      open, showToolbar, toggle, stop,
       stagePayload() {
         if (!active) return null;
         if (current() !== lastSubstep) update({ sync: false });
