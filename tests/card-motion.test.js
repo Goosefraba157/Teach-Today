@@ -57,6 +57,33 @@ function functionSource(name) {
   return teacher.slice(start, end);
 }
 
+test('bare ive uses the shared glued card and -ive stays a suffix', () => {
+  const legacy = { mode: 'syllables', items: [{text:'l',type:'consonant'}, {text:'ive',type:'syllable'}] };
+  const {context, writes} = setup({saved:JSON.stringify({live:legacy})});
+  const app = fs.readFileSync(require.resolve('../app.js'), 'utf8');
+  vm.runInContext(app.slice(app.indexOf('const knownPrefixes = '), app.indexOf('function knownVowels(')), context);
+  vm.runInContext(app.slice(app.indexOf('function isAtLeastSubstep('), app.indexOf('function wordElementsForStep(')), context);
+  for (const name of ['section2CardOverrides', 'section2CardsForWord', 'parseSection2CardInput',
+    'section2TypeForPart', 'section2StoredCardText', 'section2ModeForItems', 'section2EditInputText',
+    'cleanCardWord', 'knownPrefixValues', 'knownSuffixValues', 'gluedSoundSet']) {
+    vm.runInContext(functionSource(name), context);
+  }
+  for (const [word, split] of [['give', 'g ive'], ['live', 'l ive']]) {
+    const cards = context.section2CardsForWord(word, '4.4');
+    assert.equal(cards.mode, 'sounds');
+    assert.equal(cards.items.map(context.section2EditInputText).join(' '), split);
+    assert.equal(cards.items.map(item => item.type).join(' '), 'consonant glued');
+  }
+  for (const part of ['ive', 'all', 'ing', 'ind']) {
+    assert.equal(context.parseSection2CardInput(part, '4.4')[0].type, 'glued');
+  }
+  const suffixSplit = 'con- -struct- -ive';
+  const items = context.parseSection2CardInput(suffixSplit, '4.4');
+  assert.equal(items.map(item => item.type).join(' '), 'prefix latin suffix');
+  assert.equal(items.map(context.section2EditInputText).join(' '), suffixSplit);
+  assert.deepEqual(writes, []);
+});
+
 test('Classic is the default; preference writes only a separate device key and handles denied storage', () => {
   const {api,writes} = setup(); assert.equal(api.style(),'classic'); assert.deepEqual(writes,[]);
   api.setStyle('animated'); assert.deepEqual(writes,[['teachToday.cardMotion.v1','animated']]);

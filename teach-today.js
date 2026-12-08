@@ -14414,7 +14414,7 @@ function section2TypeForPart(part, substep) {
   if (part.endsWith("-") && knownPrefixValues(substep).includes(clean)) return "prefix";
   if (part.startsWith("-") && knownSuffixValues(substep).includes(clean)) return "suffix";
   if (part.startsWith("-") && part.endsWith("-")) return "latin";
-  if (gluedSoundSet().has(clean)) return "glued";
+  if (part.toLowerCase() === "ive" || gluedSoundSet().has(clean)) return "glued";
   if (clean.length === 1) return "aeiou".includes(clean) ? "vowel" : "consonant";
   if (["ch", "ck", "sh", "th", "wh", "qu", "tch", "dge"].includes(clean)) return "consonant";
   return "syllable";
@@ -18673,7 +18673,17 @@ function section2CardsForWord(word, substep) {
   const clean = cleanCardWord(word);
   if (!clean) return { mode: "sounds", items: [] };
   const override = section2CardOverrides()[clean];
-  if (override?.items?.length) return { mode: override.mode || section2ModeForItems(override.items), items: override.items };
+  if (override?.items?.length) {
+    const isOldIveCard = (item) => item.type === "syllable" && item.text === "ive";
+    if (override.items.some(isOldIveCard)) {
+      const items = override.items.map((item) => isOldIveCard(item) ? { ...item, type: "glued" } : item);
+      return { mode: section2ModeForItems(items), items };
+    }
+    return { mode: override.mode || section2ModeForItems(override.items), items: override.items };
+  }
+  if (clean === "give" || clean === "live") {
+    return { mode: "sounds", items: parseSection2CardInput(`${clean[0]} ive`, substep) };
+  }
   const suffix = knownSuffixValues(substep).find((value) => clean.endsWith(value) && clean.length > value.length + 2 && hasPlausibleSuffixBase(clean, value));
   const base = suffix ? clean.slice(0, -suffix.length) : clean;
   const shouldUseSyllables = isAtLeastSubstep(substep, "3.1") && (clean.includes("-") || hasKnownPrefixOrBase(base, substep) || estimatedSyllables(base) > 1);

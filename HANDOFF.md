@@ -6,7 +6,9 @@
 ---
 
 ## Last Updated
-2026-12-06
+2026-12-08
+
+- V1 word building now uses the existing green glued-sound card for bare `ive` in Correct card split, including previously saved splits. Give and live use `g ive` and `l ive` by default. The yellow `-ive` suffix is preserved. The web runtime and offline cache are versioned as `20261208-glued-ive-1`. All 224 automated checks pass. Next step is to verify the GitHub Pages rollout, then reopen Stage online and check give, live, and constructive under Section 2.
 
 - Implemented `20261206-hfw-mini-1`. Moved Section 7’s existing HFW spelling deck into **7 HFW**, a navigation stop between Sections 7 and 8 with its own top jump button. It follows Section 7 visibility and adds no progress, attendance or assessment fields. Normal Next from Section 7 still finishes Section 7 through the existing durable save. Next from 7 HFW only navigates. **View on this iPad** opens the selected Deck or all-card Student Stage renderer directly, with existing swipe navigation and **Back to lesson**. It works without projection, and uses the same range, order and card position when an external HFW view is active. Stage → HFW remains projection only. All 223 automated checks and synthetic two-screen browser checks pass. Published in `ca8866e` via Pages run `47722040614`. All ten public responses match the tested bytes, including both exact iPad entries. Next step is to reopen Stage online and try 7 HFW → View on this iPad on the physical tablet.
 

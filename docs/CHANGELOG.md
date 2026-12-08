@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-08
+
+- Fixed V1 word building so give and live use a green glued `ive` card, matching all, ing, and ind. Existing bare `ive` splits pick up the green card when shown. Explicit `-ive` continues to use the yellow suffix card.
+
 ## 2026-12-06
 
 - Added **7 HFW** between Sections 7 and 8 and moved the existing Section 7 spelling cards there. It is a teaching stop with no separate saved progress. **View on this iPad** opens the same cards as Student Stage without requiring an external display. Existing projection, swipe practice, and lesson save behavior are preserved. All 223 automated checks and synthetic browser validation pass. Published in `ca8866e`. Ten public runtime responses matched the tested files, including both iPad entries.
