@@ -7696,6 +7696,7 @@ function ttRenderLessonAssistant(group, skill, fallbackLesson) {
   const activeSkill = planned.skill || skill;
   const recommendation = ttAssistantRecommendation(group, lesson, activeSkill);
   const readiness = ttAssistantReadiness(group, lesson);
+  const evidence = ttPlannerGroupEvidence(group);
   const summary = ttById("ttAssistantSummary");
   if (summary) {
     summary.innerHTML = [
@@ -7706,18 +7707,14 @@ function ttRenderLessonAssistant(group, skill, fallbackLesson) {
   }
   const rec = ttById("ttAssistantRecommendation");
   if (rec) {
-    const latestPlan = (group.history || []).slice().reverse().find((plan) => plan.lessons?.[0] && ["Complete", "Taught"].includes(plan.status));
-    const latestEvidence = ttPlannerEvidenceForPlan(group, latestPlan);
-    const rows = ttPlannerEvidenceRows(latestEvidence.charts);
-    const topEncoding = ttPlannerEncodingItemsHtml(latestEvidence.sections, latestPlan?.lessons?.[0]?.substep || activeSkill.id, 8);
-    rec.innerHTML = `<span>Planning brief</span><strong>${escapeHtml(recommendation.title)} · Review <mark>${escapeHtml(recommendation.review.substep)}</mark></strong><p class="assistant-review-reason">${escapeHtml(recommendation.review.detail)}</p>${rows ? `<ul class="planner-snapshot-chart-list compact">${rows}</ul>` : `<p class="planner-snapshot-empty">No charting saved in the last completed lesson.</p>`}${topEncoding ? `<div class="planner-encoding-brief"><b>Most recent Sections 6–8 misses</b>${topEncoding}</div>` : ""}${ttAssistantNotice ? `<small class="assistant-editing-notice">${escapeHtml(ttAssistantNotice)}</small>` : ""}`;
+    rec.innerHTML = `<span>Planning brief</span><strong>${escapeHtml(recommendation.title)} · Review <mark>${escapeHtml(recommendation.review.substep)}</mark></strong><p class="assistant-review-reason">${escapeHtml(recommendation.review.detail)}</p>${ttPlannerRecentEvidenceHtml(evidence, activeSkill.id)}${ttAssistantNotice ? `<small class="assistant-editing-notice">${escapeHtml(ttAssistantNotice)}</small>` : ""}`;
   }
   const ready = ttById("ttAssistantReadiness");
   if (ready) {
     ready.className = `assistant-readiness ${readiness.status.toLowerCase().replace(/\s+/g, "-")}`;
     ready.innerHTML = `<span>${escapeHtml(readiness.status)}</span><p>${escapeHtml(readiness.details)}</p>`;
   }
-  ttRenderPlannerLessonSnapshot(group, lesson, activeSkill);
+  ttRenderPlannerLessonSnapshot(group, lesson, activeSkill, evidence);
   const filters = ttById("ttPlannerFilters");
   if (filters && !filters.innerHTML) filters.innerHTML = ttPlannerFiltersHtml();
   ttBindPlannerFilters();
@@ -7735,11 +7732,82 @@ function ttRenderLessonAssistant(group, skill, fallbackLesson) {
   ttBindLessonAssistantActions();
 }
 
-function ttPlannerEvidenceForPlan(group, plan) {
-  if (!plan?.lessons?.[0]) return { charts: [], sections: [] };
+function ttPlannerRecordDay(record) {
+  const value = record.sessionDate || record.date || record.displayDate || record.dailyKey || record.savedAt || record.createdAt || record.timestamp;
+  return value ? dateKey(value) : "";
+}
+
+function ttPlannerRecordLinkedToPlan(record, plan) {
+  if (record.planId && record.planId !== plan.id && record.planId !== plan.hostPlanId) return false;
+  return record.lessonId ? plan.lessons.some((lesson) => lesson.id === record.lessonId) : Boolean(record.planId);
+}
+
+function ttPlannerGroupEvidence(group) {
+  const plans = (group.history || []).filter((plan) => plan.lessons?.length);
+  const excluded = plans.filter((plan) => plan.status === "Test" || plan.excludedFromLessonSequence);
+  const guestPlans = plans.filter((plan) => plan.combinedParticipation && plan.hostGroupId && !excluded.includes(plan));
+  const hosts = new Set(guestPlans.map((plan) => plan.hostGroupId));
+  const ownsRecord = (record, sourceGroup) => {
+    if (record.schoolYearId && group.schoolYearId && record.schoolYearId !== group.schoolYearId) return false;
+    if (excluded.some((plan) => ttPlannerRecordLinkedToPlan(record, plan))) return false;
+    const groupId = record.groupIdAtTime || record.groupId || sourceGroup?.id;
+    if (groupId === group.id) return true;
+    if (groupId) return guestPlans.some((plan) => plan.hostGroupId === groupId && ttPlannerRecordLinkedToPlan(record, plan)
+      && (record.homeGroupIdAtTime === group.id || (record.studentId && plan.participantStudentIds?.includes(record.studentId))));
+    if (plans.some((plan) => ttPlannerRecordLinkedToPlan(record, plan))) return true;
+    return Boolean(record.group && record.group === group.name
+      && (!group.schoolYearId || ttSchoolYearForChartRecord(record) === group.schoolYearId)
+      && !(appState.groups || []).some((other) => other.id !== group.id && other.name === record.group
+        && other.schoolYearId === group.schoolYearId));
+  };
+  const sources = [group, ...(appState.groups || []).filter((source) => source.id !== group.id && hosts.has(source.id))];
+  return {
+    charts: (appState.masterRecords || []).filter((record) => record && record.type !== "soundsDrill"
+      && (record.correct !== undefined || record.wordlistPage || record.chartHalf) && ownsRecord(record)),
+    sections: sources.flatMap((source) => (source.encodingObservations || [])
+      .filter((record) => ["section6", "section7", "section8"].includes(record.section) && ownsRecord(record, source))
+      .map((record) => ({ ...record, _group: source }))
+      .concat((source.dictationMisses || []).filter((record) => ownsRecord(record, source))
+        .map((record) => ({ ...record, section: "section8", item: record.item || record.word, observationKind: "missed-item", _group: source })))),
+    assessments: sources.flatMap((source) => (source.dictationAssessments || []).filter((record) => ownsRecord(record, source)))
+  };
+}
+
+function ttPlannerPlanDates(plan) {
   const lesson = plan.lessons[0];
-  const day = plan.sessions?.[ttPlanSessionDay(plan, lesson)]?.date || lesson.scheduledDate || plan.scheduledDate || plan.dailyKey || dateKey(plan.savedAt || plan.created);
-  return typeof ttAttendanceCentralEvidence === "function" ? ttAttendanceCentralEvidence(group, plan, day) : { charts: [], sections: [] };
+  const dates = [plan.lessonStartDate, lesson.lessonStartDate, lesson.day1Date, lesson.day2Date, lesson.scheduledDate,
+    plan.scheduledDate, plan.dailyKey, ...Object.values(plan.sessions || {}).map((session) => session?.date)].filter(Boolean);
+  return (dates.length ? dates : [plan.savedAt || plan.created].filter(Boolean)).map(dateKey);
+}
+
+function ttPlannerEvidenceForPlan(plan, evidence, plansByDay) {
+  const matches = (record) => {
+    if (record.planId || record.lessonId) return ttPlannerRecordLinkedToPlan(record, plan);
+    // Only infer a link for an older record when its date identifies a single plan for this group.
+    const candidates = plansByDay.get(ttPlannerRecordDay(record));
+    return !plan.combinedParticipation && candidates?.length === 1 && candidates[0] === plan;
+  };
+  return { charts: evidence.charts.filter(matches), sections: evidence.sections.filter(matches), assessments: evidence.assessments.filter(matches) };
+}
+
+function ttPlannerLatestEvidenceDay(records) {
+  return records.map(ttPlannerRecordDay).sort().at(-1) || "";
+}
+
+function ttPlannerRecentEvidenceHtml(evidence, substep) {
+  const chartDay = ttPlannerLatestEvidenceDay(evidence.charts);
+  const chartRows = ttPlannerEvidenceRows(evidence.charts.filter((record) => ttPlannerRecordDay(record) === chartDay));
+  const observations = evidence.sections.filter((record) => record.section === "section8");
+  const dictationDay = ttPlannerLatestEvidenceDay(observations.concat(evidence.assessments));
+  const dictation = ttPlannerDictationEvidenceHtml(
+    evidence.assessments.filter((record) => ttPlannerRecordDay(record) === dictationDay),
+    observations, substep, dictationDay
+  );
+  const otherMisses = evidence.sections.filter((record) => record.section !== "section8" && (record.item || record.word));
+  const otherDay = ttPlannerLatestEvidenceDay(otherMisses);
+  const otherItems = ttPlannerEncodingItemsHtml(otherMisses.filter((record) => ttPlannerRecordDay(record) === otherDay), substep);
+  const label = (day) => day ? ` · ${escapeHtml(formatSnapshotDate(`${day}T12:00:00`))}` : "";
+  return `${chartRows ? `<p class="planner-snapshot-empty">Latest charting${label(chartDay)}</p><ul class="planner-snapshot-chart-list compact">${chartRows}</ul>` : '<p class="planner-snapshot-empty">No charting saved for this group.</p>'}${dictation ? `<div class="planner-encoding-brief"><b>Latest dictation${label(dictationDay)}</b>${dictation}</div>` : '<p class="planner-snapshot-empty">No dictation saved for this group.</p>'}${otherItems ? `<div class="planner-encoding-brief"><b>Sections 6–7 misses${label(otherDay)}</b>${otherItems}</div>` : ""}`;
 }
 
 function ttPlannerScoreClass(correct) {
@@ -7753,7 +7821,7 @@ function ttPlannerTimeClass(seconds) {
 
 function ttPlannerEvidenceRows(charts = []) {
   const latestByStudent = new Map();
-  charts.slice().sort((a, b) => ttRecordTime(a) - ttRecordTime(b)).forEach((record) => latestByStudent.set(record.student || "Student", record));
+  charts.slice().sort((a, b) => ttRecordTime(a) - ttRecordTime(b)).forEach((record) => latestByStudent.set(record.studentId || record.student || "Student", record));
   return [...latestByStudent.values()].sort((a, b) => Number(b.correct || 0) - Number(a.correct || 0) || Number(a.seconds || 9999) - Number(b.seconds || 9999)).map((record) => {
     const misses = ttMissWordsFromChartRecord(record).slice(0, 5);
     return `<li><strong>${escapeHtml(record.student || "Student")}</strong><span class="planner-snapshot-misses">${misses.length ? `Missed: <b>${escapeHtml(misses.join(", "))}</b>` : "No misses"}</span><span class="planner-snapshot-score ${ttPlannerScoreClass(record.correct)}">${escapeHtml(record.correct ?? "—")}/${escapeHtml(record.total || 15)}</span><span class="planner-snapshot-time ${ttPlannerTimeClass(record.seconds)}">${escapeHtml(record.seconds || "—")}s</span></li>`;
@@ -7787,15 +7855,46 @@ function ttPlannerEncodingItemsHtml(records = [], fallbackSubstep = "", limit = 
   return [...counts.values()].sort((a, b) => b.count - a.count || a.item.localeCompare(b.item)).slice(0, limit).map((entry) => `<span class="planner-encoding-item ${ttPlannerEncodingClass(entry.record, fallbackSubstep)}">${escapeHtml(entry.item)}${entry.count > 1 ? ` <b>×${entry.count}</b>` : ""}</span>`).join("");
 }
 
-function ttPlannerPlanSnapshotCard(group, plan, label) {
+function ttPlannerDictationEvidenceHtml(assessments, observations, substep, day = null) {
+  const profile = window.TeachTodayDictationProfile;
+  const scores = new Map();
+  const misses = new Map();
+  const addMiss = (record) => {
+    const key = JSON.stringify([record.studentId || record.student, record.lessonId || record.planId || ttPlannerRecordDay(record),
+      String(record.category || "").toLowerCase(), String(record.item).toLowerCase()]);
+    misses.set(key, record);
+  };
+  const visibleObservations = day === null ? observations : observations.filter((record) => ttPlannerRecordDay(record) === day);
+  visibleObservations.filter((record) => record.item && (record.observationKind === "missed-item" || record.observationCode === "Miss"
+    || record.note === "encoding miss" || (!record.observationKind && !record.observationCode))).forEach(addMiss);
+  assessments.slice().sort((a, b) => ttRecordTime(a) - ttRecordTime(b)).forEach((record) => {
+    let summary = "";
+    for (const category of Object.keys(record.categories || {})) {
+      const score = profile?.score(record, category, observations);
+      if (!score) continue;
+      score.words.filter((word) => !word.correct).forEach((word) => addMiss({ ...record, category, item: word.target }));
+      const label = category.replace(/^\d+\s*/, "");
+      if (!summary || label.toLowerCase() === "real words") summary = `${score.correct}/${score.total} ${label}`;
+    }
+    if (summary) scores.set(record.studentId || record.student || "Student", `${record.student || "Student"} ${summary}`);
+  });
+  const items = ttPlannerEncodingItemsHtml([...misses.values()], substep, 8);
+  const results = [...scores.values()].map((score) => `<b>${escapeHtml(score)}</b>`).join("");
+  if (!items && !results && !visibleObservations.length && !assessments.length) return "";
+  return `${results}${items ? `<b>Missed</b>${items}` : !results ? "<b>Saved evidence</b>" : ""}`;
+}
+
+function ttPlannerPlanSnapshotCard(group, plan, label, evidence) {
   if (!plan?.lessons?.[0]) return "";
   const lesson = plan.lessons[0];
   const progress = ttCompletedSectionSummary(lesson);
-  const evidence = ttPlannerEvidenceForPlan(group, plan);
-  const taught = plan.sessions?.[ttPlanSessionDay(plan, lesson)]?.date || lesson.scheduledDate || plan.scheduledDate || plan.dailyKey || plan.savedAt || plan.created;
+  const sessionDate = plan.sessions?.[ttPlanSessionDay(plan, lesson)]?.date || lesson.scheduledDate || plan.scheduledDate || plan.dailyKey || plan.savedAt || plan.created;
+  const evidenceDay = ttPlannerLatestEvidenceDay([...evidence.charts, ...evidence.sections, ...evidence.assessments]);
+  const taught = evidenceDay || sessionDate;
   const sectionItems = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((section) => `<span class="${progress.done.includes(section) ? "done" : progress.skipped.includes(section) ? "skipped" : ""}">${section}</span>`).join("");
-  const encodingItems = ttPlannerEncodingItemsHtml(evidence.sections, lesson.substep, 8);
-  return `<article class="planner-snapshot-card"><header><div><span>${escapeHtml(label)}</span><strong><mark>Lesson ${escapeHtml(ttPlanLessonNumber(plan, lesson, group))}</mark> · <b class="snapshot-substep">${escapeHtml(lesson.substep || "—")}</b> · Reader <b class="snapshot-page">${escapeHtml(lesson.reader || "—")}, p. ${escapeHtml(lesson.wordlistPageNumber || lesson.wordlistPage || "—")}</b></strong></div><em>${escapeHtml(ttLongLessonDate(taught))}</em></header><div class="planner-section-progress" aria-label="Lesson section progress">${sectionItems}</div>${evidence.charts.length ? `<ul class="planner-snapshot-chart-list">${ttPlannerEvidenceRows(evidence.charts)}</ul>` : `<p class="planner-snapshot-empty">No charting was saved for this lesson.</p>`}${encodingItems ? `<div class="planner-snapshot-encoding"><strong>Sections 6–8:</strong>${encodingItems}</div>` : ""}</article>`;
+  const encodingItems = ttPlannerEncodingItemsHtml(evidence.sections.filter((record) => record.section !== "section8"), lesson.substep, 8);
+  const dictation = ttPlannerDictationEvidenceHtml(evidence.assessments, evidence.sections.filter((record) => record.section === "section8"), lesson.substep);
+  return `<article class="planner-snapshot-card"><header><div><span>${escapeHtml(label)}</span><strong><mark>Lesson ${escapeHtml(ttPlanLessonNumber(plan, lesson, group))}</mark> · <b class="snapshot-substep">${escapeHtml(lesson.substep || "—")}</b> · Reader <b class="snapshot-page">${escapeHtml(lesson.reader || "—")}, p. ${escapeHtml(lesson.wordlistPageNumber || lesson.wordlistPage || "—")}</b></strong></div><em title="${evidenceDay ? "Latest saved evidence date" : "Lesson session date"}">${escapeHtml(taught ? ttLongLessonDate(taught) : "Date not assigned")}</em></header><div class="planner-section-progress" aria-label="Lesson section progress">${sectionItems}</div>${evidence.charts.length ? `<ul class="planner-snapshot-chart-list">${ttPlannerEvidenceRows(evidence.charts)}</ul>` : `<p class="planner-snapshot-empty">No charting was saved for this lesson.</p>`}${encodingItems ? `<div class="planner-snapshot-encoding"><strong>Sections 6–7</strong>${encodingItems}</div>` : ""}${dictation ? `<div class="planner-snapshot-encoding"><strong>Dictation</strong>${dictation}</div>` : ""}</article>`;
 }
 
 function ttPlannerChartImageSrc(reader, page) {
@@ -7825,14 +7924,30 @@ function ttRenderPlannerChartPreview(group, lesson, skill) {
   }));
 }
 
-function ttRenderPlannerLessonSnapshot(group, lesson, skill) {
+function ttRenderPlannerLessonSnapshot(group, lesson, skill, evidence) {
   const host = ttById("ttPlannerLessonSnapshot");
   if (!host) return;
   const openPlan = ttActiveOpenPlan(group);
-  const completed = (group.history || []).slice().reverse().filter((plan) => plan.lessons?.[0] && ["Complete", "Taught"].includes(plan.status) && plan.id !== openPlan?.id).slice(0, 2);
+  const plans = (group.history || []).filter((plan) => plan.lessons?.length);
+  const plansByDay = new Map();
+  for (const plan of plans) {
+    for (const day of new Set(ttPlannerPlanDates(plan))) {
+      if (!plansByDay.has(day)) plansByDay.set(day, []);
+      plansByDay.get(day).push(plan);
+    }
+  }
+  const prior = plans.slice().reverse().filter((plan) => plan !== openPlan && !plan.excludedFromLessonSequence
+    && (["Complete", "Taught"].includes(plan.status) || (plan.status === "Incomplete" && plan.hasStudentData)))
+    .sort((a, b) => (Date.parse(b.lastStudentDataAt || b.savedAt || b.created) || 0) - (Date.parse(a.lastStudentDataAt || a.savedAt || a.created) || 0))
+    .slice(0, 2);
   const cards = [];
-  if (openPlan) cards.push(ttPlannerPlanSnapshotCard(group, openPlan, "Open lesson · work completed so far"));
-  completed.forEach((plan, index) => cards.push(ttPlannerPlanSnapshotCard(group, plan, index ? "Previous completed lesson" : "Last completed lesson")));
+  if (openPlan) cards.push(ttPlannerPlanSnapshotCard(group, openPlan, "Open lesson · work completed so far", ttPlannerEvidenceForPlan(openPlan, evidence, plansByDay)));
+  let completedCount = 0;
+  prior.forEach((plan) => {
+    const label = plan.status === "Incomplete" ? "Incomplete lesson · saved work"
+      : plan.status === "Taught" ? "Taught lesson" : completedCount++ ? "Previous completed lesson" : "Last completed lesson";
+    cards.push(ttPlannerPlanSnapshotCard(group, plan, label, ttPlannerEvidenceForPlan(plan, evidence, plansByDay)));
+  });
   host.innerHTML = cards.join("") || `<article class="planner-snapshot-card"><header><div><span>Recent lesson evidence</span><strong>No completed lesson yet</strong></div></header><p class="planner-snapshot-empty">This area will fill automatically after teaching.</p></article>`;
   ttRenderPlannerChartPreview(group, lesson, skill);
 }

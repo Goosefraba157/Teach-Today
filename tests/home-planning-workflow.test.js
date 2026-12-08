@@ -390,3 +390,79 @@ test("Section 3 HFW separates current-step and chosen prior-step cards", () => {
   assert.match(deck, /hfwWordsForSubstep\(currentSubstep, lesson\)/);
   assert.match(deck, /hfwWordsForSubstep\(reviewSubstep, lesson\)/);
 });
+
+test("planner shows late saved work, keeps lesson links, and isolates groups with overlapping dates", () => {
+  const scheduled = "2026-12-01";
+  const recorded = "2026-12-07T17:21:00Z";
+  const dateKey = value => String(value || "").slice(0, 10);
+  const plan = (id, number, options = {}) => ({
+    id, status: "Complete", lessonNumber: number, savedAt: scheduled, sessions: { "1": { date: scheduled } },
+    lessons: [{ id: id + "-lesson", substep: "2.3", reader: 2, wordlistPageNumber: 64 }], ...options
+  });
+  const first = plan("first", 16);
+  const second = plan("second", 17);
+  const other = plan("other", 4);
+  const groupA = {
+    id: "group-a", name: "Synthetic A", schoolYearId: "2026-2027", history: [first, second],
+    dictationAssessments: [{
+      planId: first.id, lessonId: first.lessons[0].id, student: "Sample B", studentId: "b",
+      date: recorded, categories: { "5 real words": ["lamp", "nest", "soft", "mint", "risk"] },
+      missesByCategory: { "5 real words": ["mint", "risk"] }
+    }]
+  };
+  const groupB = { id: "group-b", name: "Synthetic B", schoolYearId: groupA.schoolYearId, history: [other] };
+  const guest = {
+    id: "guest", name: "Synthetic Guest", schoolYearId: groupA.schoolYearId,
+    history: [plan("guest-link", 7, { hostPlanId: first.id, hostGroupId: groupA.id, combinedParticipation: true,
+      participantStudentIds: ["guest-student"], lessons: first.lessons })]
+  };
+  const chart = (id, name, group, options) => ({
+    id, studentId: id, student: name, groupId: group.id, group: group.name, date: recorded,
+    correct: 12, seconds: 35, ...options
+  });
+  const state = { groups: [groupA, groupB, guest], masterRecords: [
+    chart("a", "Sample A", groupA, { planId: first.id, lessonId: first.lessons[0].id }),
+    chart("guest-student", "Guest A", groupA, { planId: first.id }),
+    chart("c", "Sample A", groupB, { planId: other.id, correct: 15, date: scheduled }),
+    chart("legacy", "Legacy A", groupA, { date: scheduled }),
+    chart("legacy-b", "Legacy B", groupB, { date: scheduled }),
+    chart("wrong-link", "Conflicting link", groupA, { planId: first.id, lessonId: second.lessons[0].id, date: scheduled }),
+    chart("wrong-year", "Earlier year", groupA, { schoolYearId: "2025-2026" }),
+    chart("drill", "Sound drill", groupA, { type: "soundsDrill" })
+  ] };
+  const saved = JSON.stringify(state);
+  const host = {};
+  const context = vm.createContext({
+    appState: state, window: { TeachTodayDictationProfile: require("../dictation-profile.js") }, dateKey,
+    ttById: () => host, ttActiveOpenPlan: () => null, ttRenderPlannerChartPreview: () => {},
+    ttPlanSessionDay: () => "1", ttPlanLessonNumber: plan => plan.lessonNumber,
+    ttCompletedSectionSummary: () => ({ done: [], skipped: [] }), ttLongLessonDate: dateKey,
+    formatSnapshotDate: dateKey, ttRecordTime: record => Date.parse(record.date), escapeHtml: String,
+    ttMissWordsFromChartRecord: () => [], ttKnownWeldedValues: () => [],
+    knownLatinBaseValues: () => [], knownPrefixValues: () => [], knownSuffixValues: () => []
+  });
+  vm.runInContext(functionBody("ttPlannerRecordDay", "ttPlannerChartImageSrc"), context);
+  vm.runInContext(functionBody("ttRenderPlannerLessonSnapshot", "ttBindLessonAssistantActions"), context);
+  const evidenceA = context.ttPlannerGroupEvidence(groupA);
+  const brief = context.ttPlannerRecentEvidenceHtml(evidenceA, "2.3");
+  assert.match(brief, /Latest charting · 2026-12-07/);
+  assert.match(brief, /Sample A.*12\/15/);
+  assert.match(brief, /Latest dictation · 2026-12-07.*Sample B 3\/5 real words.*mint.*risk/);
+  assert.doesNotMatch(brief, /Earlier year|Sound drill/);
+
+  context.ttRenderPlannerLessonSnapshot(groupA, {}, {}, evidenceA);
+  const [newer, older] = host.innerHTML.split("</article>");
+  assert.match(newer, /Lesson 17.*No charting was saved/);
+  assert.doesNotMatch(newer, /Sample A|Legacy A|Conflicting link/);
+  assert.match(older, /Lesson 16.*2026-12-07.*Sample A.*Sample B 3\/5 real words/);
+  assert.doesNotMatch(older, /Legacy A|Conflicting link/);
+
+  const evidenceB = context.ttPlannerGroupEvidence(groupB);
+  context.ttRenderPlannerLessonSnapshot(groupB, {}, {}, evidenceB);
+  assert.match(host.innerHTML, /Lesson 4.*Sample A.*15\/15.*Legacy B/);
+  assert.doesNotMatch(host.innerHTML, /Sample B|Guest A/);
+  const guestBrief = context.ttPlannerRecentEvidenceHtml(context.ttPlannerGroupEvidence(guest), "2.3");
+  assert.match(guestBrief, /Guest A/);
+  assert.doesNotMatch(guestBrief, /Sample A|Sample B/);
+  assert.equal(JSON.stringify(state), saved);
+});
