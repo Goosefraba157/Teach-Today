@@ -14330,14 +14330,14 @@ function ttUseCustomSection2Word() {
   const value = input.value.trim();
   if (!value) return;
   const substep = ttLesson?.substep || ttActiveGroup().substep;
-  const clean = cleanCardWord(value);
+  const clean = cleanCardWord(value.replace(/\bvowel-y\b/gi, "y"));
   if (!clean) return;
-  if (/\s/.test(value.trim())) {
+  if (/\s|\bvowel-y\b/i.test(value)) {
     const items = parseSection2CardInput(value, substep);
     if (items.length) {
       const overrides = section2CardOverrides();
       overrides[clean] = {
-        mode: "syllables",
+        mode: section2ModeForItems(items),
         items,
         updatedAt: new Date().toISOString()
       };
@@ -14354,14 +14354,14 @@ function ttUseCustomSection2BWord() {
   const value = input.value.trim();
   if (!value) return;
   const substep = ttLesson?.substep || ttActiveGroup().substep;
-  const clean = cleanCardWord(value);
+  const clean = cleanCardWord(value.replace(/\bvowel-y\b/gi, "y"));
   if (!clean) return;
-  if (/\s/.test(value.trim())) {
+  if (/\s|\bvowel-y\b/i.test(value)) {
     const items = parseSection2CardInput(value, substep);
     if (items.length) {
       const overrides = section2CardOverrides();
       overrides[clean] = {
-        mode: "syllables",
+        mode: section2ModeForItems(items),
         items,
         updatedAt: new Date().toISOString()
       };
@@ -14502,6 +14502,7 @@ function parseSection2CardInput(value, substep) {
 function section2EditInputText(item) {
   const text = String(item?.text || "").trim();
   if (!text) return "";
+  if (item.type === "vowel" && text === "y") return "vowel-y";
   if (item.type === "prefix") return `${text.replace(/-+$/g, "")}-`;
   if (item.type === "suffix") return `-${text.replace(/^-+/g, "")}`;
   if (item.type === "latin") {
@@ -14519,19 +14520,22 @@ function section2DisplayCardText(item) {
 
 function section2StoredCardText(part, type) {
   const text = String(part || "").trim();
+  if (type === "vowel" && text.toLowerCase() === "vowel-y") return "y";
   if (type === "prefix") return text.replace(/-+$/g, "").toLowerCase();
   if (type === "suffix") return text.replace(/^-+/g, "").toLowerCase();
   return text.toLowerCase();
 }
 
 function section2TypeForPart(part, substep) {
-  const clean = part.replace(/^-|-$/g, "").toLowerCase();
+  const token = part.toLowerCase();
+  const clean = token.replace(/^-|-$/g, "");
+  if (token === "vowel-y") return "vowel";
   if (part.endsWith("-") && knownPrefixValues(substep).includes(clean)) return "prefix";
   if (part.startsWith("-") && knownSuffixValues(substep).includes(clean)) return "suffix";
   if (part.startsWith("-") && part.endsWith("-")) return "latin";
-  if (part.toLowerCase() === "ive" || gluedSoundSet().has(clean)) return "glued";
+  if (token === "ive" || token === "stle" || gluedSoundSet().has(clean)) return "glued";
   if (clean.length === 1) return "aeiou".includes(clean) ? "vowel" : "consonant";
-  if (["ch", "ck", "sh", "th", "wh", "qu", "tch", "dge"].includes(clean)) return "consonant";
+  if (["ch", "ck", "ph", "sh", "th", "wh", "qu", "tch", "dge"].includes(clean)) return "consonant";
   return "syllable";
 }
 
@@ -18789,9 +18793,9 @@ function section2CardsForWord(word, substep) {
   if (!clean) return { mode: "sounds", items: [] };
   const override = section2CardOverrides()[clean];
   if (override?.items?.length) {
-    const isOldIveCard = (item) => item.type === "syllable" && item.text === "ive";
-    if (override.items.some(isOldIveCard)) {
-      const items = override.items.map((item) => isOldIveCard(item) ? { ...item, type: "glued" } : item);
+    const isOldSoundCard = (item) => item.type === "syllable" && ["ive", "stle", "ph"].includes(item.text);
+    if (override.items.some(isOldSoundCard)) {
+      const items = override.items.map((item) => isOldSoundCard(item) ? { ...item, type: section2TypeForPart(item.text, substep) } : item);
       return { mode: section2ModeForItems(items), items };
     }
     return { mode: override.mode || section2ModeForItems(override.items), items: override.items };
@@ -18837,19 +18841,23 @@ function soundCardsForWord(word, substep = "1.1") {
   const chunks = [];
   const suffix = knownSuffixValues(substep).find((value) => word.endsWith(value) && word.length > value.length + 2 && hasPlausibleSuffixBase(word, value));
   const base = suffix ? word.slice(0, -suffix.length) : word;
-  const sounds = ["tch", "dge", "ang", "ing", "ong", "ung", "ank", "ink", "onk", "unk", "ild", "ind", "old", "olt", "ost", "all", "am", "an", "ch", "ck", "sh", "th", "wh", "qu"];
+  const stleEnding = base.endsWith("stle");
+  const soundBase = stleEnding ? base.slice(0, -4) : base;
+  const sounds = ["tch", "dge", "ang", "ing", "ong", "ung", "ank", "ink", "onk", "unk", "ild", "ind", "old", "olt", "ost", "all", "am", "an", "ch", "ck", "ph", "sh", "th", "wh", "qu"];
   let index = 0;
-  while (index < base.length) {
-    const chunk = sounds.find((sound) => base.slice(index).startsWith(sound));
+  while (index < soundBase.length) {
+    const chunk = sounds.find((sound) => soundBase.slice(index).startsWith(sound));
     if (chunk) {
-      chunks.push({ text: chunk, type: gluedSoundSet().has(chunk) ? "glued" : "consonant" });
+      chunks.push({ text: chunk, type: section2TypeForPart(chunk, substep) });
       index += chunk.length;
     } else {
-      const letter = base[index];
-      chunks.push({ text: letter, type: "aeiou".includes(letter) ? "vowel" : "consonant" });
+      const letter = soundBase[index];
+      const vowelY = letter === "y" && index > 0 && !/[aeiou]/.test(soundBase.slice(index - 1, index + 2));
+      chunks.push({ text: letter, type: vowelY || "aeiou".includes(letter) ? "vowel" : "consonant" });
       index += 1;
     }
   }
+  if (stleEnding) chunks.push({ text: "stle", type: "glued" });
   if (suffix) chunks.push({ text: suffix, type: "suffix" });
   return chunks;
 }
@@ -18897,7 +18905,10 @@ function syllableCardsForWord(word, substep) {
   } else if (compoundPartsForWord(base)) {
     compoundPartsForWord(base).forEach((part) => items.push({ text: part, type: "syllable" }));
   } else {
-    splitClosedSyllables(base).forEach((part) => items.push({ text: part, type: "syllable" }));
+    const stleEnding = base.endsWith("stle");
+    splitClosedSyllables(stleEnding ? base.slice(0, -4) : base).filter(Boolean)
+      .forEach((part) => items.push({ text: part, type: "syllable" }));
+    if (stleEnding) items.push({ text: "stle", type: "glued" });
   }
   if (suffix) items.push({ text: suffix, type: "suffix" });
   return items.length ? items : [{ text: word, type: "syllable" }];
@@ -18929,8 +18940,9 @@ function hasPlausibleSuffixBase(word, suffix) {
   const nonSuffixWords = new Set(["radish", "finish", "polish", "punish", "publish", "relish", "banish", "vanish", "famish", "lavish"]);
   if (nonSuffixWords.has(word)) return false;
   const base = word.slice(0, -suffix.length);
-  if (suffix === "s") return !/[aeious]$/.test(base);
+  if (suffix === "s") return base.endsWith("stle") || !/[aeious]$/.test(base);
   if (suffix === "es") return /(s|x|z|ch|sh)$/.test(base);
+  if (suffix === "y") return /[aeiouy]/.test(base);
   return base.length >= 2;
 }
 

@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-08
 
+- Fixed V1 word building so stle stays together on a green glued card and ph uses the yellow consonant style. Sound-card words such as sly show a salmon y. Type vowel-y in Correct card split to choose that card explicitly.
+
 - Fixed V1 planning evidence when work was saved on a different day from the scheduled lesson. The Planning Brief shows the latest charting and dictation dates independently. Lesson cards use saved lesson links across sessions. The planner shows confirmed dictation scores and saved misses. Classroom records were left intact. Published in `ef82563` and verified on the public iPad entry.
 
 - Fixed V1 word building so give and live use a green glued `ive` card, matching all, ing, and ind. Existing bare `ive` splits pick up the green card when shown. Explicit `-ive` continues to use the yellow suffix card.

@@ -57,17 +57,26 @@ function functionSource(name) {
   return teacher.slice(start, end);
 }
 
-test('bare ive uses the shared glued card and -ive stays a suffix', () => {
-  const legacy = { mode: 'syllables', items: [{text:'l',type:'consonant'}, {text:'ive',type:'syllable'}] };
-  const {context, writes} = setup({saved:JSON.stringify({live:legacy})});
+function setupWordCards(overrides = {}) {
+  const fixture = setup({saved:JSON.stringify(overrides)});
+  const {context} = fixture;
   const app = fs.readFileSync(require.resolve('../app.js'), 'utf8');
   vm.runInContext(app.slice(app.indexOf('const knownPrefixes = '), app.indexOf('function knownVowels(')), context);
   vm.runInContext(app.slice(app.indexOf('function isAtLeastSubstep('), app.indexOf('function wordElementsForStep(')), context);
   for (const name of ['section2CardOverrides', 'section2CardsForWord', 'parseSection2CardInput',
     'section2TypeForPart', 'section2StoredCardText', 'section2ModeForItems', 'section2EditInputText',
-    'cleanCardWord', 'knownPrefixValues', 'knownSuffixValues', 'gluedSoundSet']) {
+    'cleanCardWord', 'knownPrefixValues', 'knownSuffixValues', 'knownLatinBaseValues', 'gluedSoundSet',
+    'soundCardsForWord', 'syllableCardsForWord', 'hasKnownPrefixOrBase', 'hasPlausibleSuffixBase',
+    'estimatedSyllables', 'verifiedSyllableParts', 'cardTypeForVerifiedPart', 'compoundPartsForWord',
+    'prefixForWord', 'splitClosedSyllables', 'splitNearMiddle', 'isDigraphAt', 'section2DisplayCardText']) {
     vm.runInContext(functionSource(name), context);
   }
+  return fixture;
+}
+
+test('bare ive uses the shared glued card and -ive stays a suffix', () => {
+  const legacy = { mode: 'syllables', items: [{text:'l',type:'consonant'}, {text:'ive',type:'syllable'}] };
+  const {context, writes} = setupWordCards({live:legacy});
   for (const [word, split] of [['give', 'g ive'], ['live', 'l ive']]) {
     const cards = context.section2CardsForWord(word, '4.4');
     assert.equal(cards.mode, 'sounds');
@@ -82,6 +91,69 @@ test('bare ive uses the shared glued card and -ive stays a suffix', () => {
   assert.equal(items.map(item => item.type).join(' '), 'prefix latin suffix');
   assert.equal(items.map(context.section2EditInputText).join(' '), suffixSplit);
   assert.deepEqual(writes, []);
+});
+
+test('automatic sound cards keep stle and ph together and color vowel y by context', () => {
+  const {context} = setupWordCards();
+  for (const [word, step, expected] of [
+    ['bostle', '6.4', 'b:consonant o:vowel stle:glued'],
+    ['whistles', '7.3', 'wh:consonant i:vowel stle:glued s:suffix'],
+    ['forecastle', '7.3', 'fore:prefix ca:syllable stle:glued'],
+    ['Ralph', '7.3', 'r:consonant a:vowel l:consonant ph:consonant'],
+    ['sly', '5.1', 's:consonant l:consonant y:vowel'],
+    ['spry', '7.3', 's:consonant p:consonant r:consonant y:vowel'],
+    ['myth', '7.3', 'm:consonant y:vowel th:consonant'],
+    ['yes', '7.3', 'y:consonant e:vowel s:consonant'],
+    ['windy', '7.3', 'w:consonant ind:glued y:suffix']
+  ]) {
+    const {items} = context.section2CardsForWord(word, step);
+    assert.equal(items.map(({text, type}) => text + ':' + type).join(' '), expected, word);
+  }
+});
+
+test('split corrections round-trip vowel-y, keep consonant y and suffix -y, and repair old whole sound cards on display', () => {
+  const {context, writes} = setupWordCards({
+    ralph: {mode:'syllables',items:[{text:'ral',type:'syllable'}, {text:'ph',type:'syllable'}]},
+    bostle: {mode:'syllables',items:[{text:'b',type:'consonant'}, {text:'o',type:'vowel'}, {text:'stle',type:'syllable'}]}
+  });
+  for (const [split, text, type] of [
+    ['s l vowel-y', 'y', 'vowel'],
+    ['s l y', 'y', 'consonant'],
+    ['wind -y', 'y', 'suffix'],
+    ['b o stle', 'stle', 'glued'],
+    ['r a l ph', 'ph', 'consonant']
+  ]) {
+    const items = context.parseSection2CardInput(split, '7.3');
+    assert.equal(items.at(-1).type, type);
+    assert.equal(context.section2DisplayCardText(items.at(-1)), text);
+    assert.equal(items.map(context.section2EditInputText).join(' '), split);
+  }
+  assert.equal(context.section2CardsForWord('ralph', '7.3').items.at(-1).type, 'consonant');
+  const bostle = context.section2CardsForWord('bostle', '7.3');
+  assert.equal(bostle.items.at(-1).type, 'glued');
+  assert.equal(bostle.mode, 'sounds');
+  assert.deepEqual(writes, []);
+});
+
+test('custom vowel-y splits save under the displayed word on either day', () => {
+  for (const suffix of ['', 'B']) {
+    const {context, writes} = setupWordCards();
+    const input = {value:'s l vowel-y'};
+    const word = 'ttUseCustomSection2' + suffix + 'Word';
+    const show = 'ttShowSection2' + suffix + 'Word';
+    let displayed;
+    Object.assign(context, {
+      ttById: () => input,
+      ttLesson: {substep:'5.1'},
+      [show]: value => { displayed = value; }
+    });
+    vm.runInContext(functionSource(word), context);
+    context[word]();
+    assert.equal(displayed, 'sly');
+    const saved = JSON.parse(writes[0][1]);
+    assert.deepEqual(saved.sly.items.at(-1), {text:'y',type:'vowel'});
+    assert.equal(saved.sly.mode, 'sounds');
+  }
 });
 
 test('Classic is the default; preference writes only a separate device key and handles denied storage', () => {

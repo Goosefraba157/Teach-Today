@@ -319,6 +319,7 @@ This file records decisions future chats should not accidentally reverse. Curren
 - Sections 2/2B retain one canonical splitting/override engine and their original card renderer. Classic is the default; Animated decorates those same finished DOM cards without reclassifying, splitting, reordering or saving them. Keep Edit cards, custom words, deck arrows, original pen/laser and Whiteboard behavior shared. Do not add competing word-building mechanics as part of a visual update.
 - The choice is a separate device-local UI preference (`teachToday.cardMotion.v1`), never lesson/classroom JSON. Replay and Show all are presentation-only and excluded from section-activity evidence. Animation does not establish mastery, attendance or completion.
 - Student Stage relays visual layout and start epoch using existing native-whitelisted card fields. Repeated/reconnect payloads resume elapsed motion, not a fresh reveal. Preserve Classic teardown, reduced-motion final visibility and readable original text when glyphs/animation APIs fail. Current scope is ordinary Section 2/2B cards only; discovery routines and manual Whiteboard gestures retain their existing behavior.
+- **Vowel y in card edits (2026-12-08).** Use `vowel-y` in the saved split editor to show a single salmon y. Plain `y` requests the consonant card and `-y` requests the suffix when taught. Store the letter y with its existing vowel type so previews, Stage, and reopened splits use the same card.
 
 
 ## Reading fluency (2026-11-03)
