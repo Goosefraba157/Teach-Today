@@ -8174,13 +8174,20 @@ body.section4-stage-preview-open .teach-flow {
 .section1-photo-viewport[data-mode="full"] img {
   width: 100%;
   height: auto;
-  max-width: 100%;
+  max-height: min(74vh, 760px);
+  max-height: max(12rem, min(74vh, 760px, calc(100dvh - var(--section1-chrome-height) - env(safe-area-inset-bottom))));
+  object-fit: contain;
 }
 
 .section1-photo-viewport[data-mode="full"] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  /* Leave room for the section heading, photo controls, and lesson navigation. */
+  --section1-chrome-height: 334px;
+  height: auto;
+  overflow: hidden;
+}
+
+body.presentation-mode .section1-photo-viewport[data-mode="full"] {
+  --section1-chrome-height: 285px;
 }
 
 .section1-photo-viewport[data-mode="zoom"] img {
@@ -10750,7 +10757,7 @@ body.home-mode .home-screen {
 
 .s8-real-slots {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1px;
   background: color-mix(in srgb, #6366f1 12%, #e5e7eb);
   width: 100%;
@@ -10873,6 +10880,24 @@ body.home-mode .home-screen {
   font-weight: 600 !important;
 }
 
+.s8-slot-more {
+  margin: 0 10px 8px;
+}
+
+.s8-slot-more summary {
+  padding: 4px 0;
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.s8-slot-more .s8-slot-chips {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding-inline: 0;
+}
+
 .s8-slot-custom-row {
   display: flex;
   gap: 4px;
@@ -10881,6 +10906,7 @@ body.home-mode .home-screen {
 
 .s8-slot-custom-row input {
   flex: 1;
+  min-width: 0;
   height: 26px;
   padding: 0 8px;
   border: 1px solid #e2e8f0;
@@ -10915,6 +10941,7 @@ body.home-mode .home-screen {
 .s8-slots-header {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 12px 5px;

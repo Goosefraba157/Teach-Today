@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2026-12-08-sound-cards-1";
+const CACHE_NAME = "teach-today-offline-v2026-12-09-dictation-poster-1";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -133,7 +133,7 @@ const APP_SHELL = [
   "./prefix-posters.css?v=20261105-prefix-1",
   "./assets/posters/prefix-review.pdf",
   "./app.js?v=20261121-hfw-1",
-  "./teach-today.js?v=20261208-sound-cards-1",
+  "./teach-today.js?v=20261209-dictation-poster-1",
   "./student-display.js?v=20261121-hfw-1",
   "./hfw-practice.js?v=20261206-hfw-mini-1",
   "./hfw-practice.css?v=20261206-hfw-mini-1",
@@ -142,7 +142,7 @@ const APP_SHELL = [
   "./reading-fluency.js?v=20261103-auto-3",
   "./reading-fluency.css?v=20261103-auto-3",
   "./student-display.js?v=20261103-auto-3",
-  "./student-display.css?v=20261103-auto-3",
+  "./student-display.css?v=20261209-dictation-poster-1",
   "./reading-fluency-library.js",
   "./reading-fluency-library.js?v=20261103-pdf-2",
   "./reading-fluency.js",
@@ -166,7 +166,7 @@ const APP_SHELL = [
   "./home-sidebar.js",
   "./home-sidebar.js?v=20261030-reader-ink-2",
   "./teach-today.js?v=20261030-reader-ink-2",
-  "./teach-today.css?v=20261206-hfw-mini-1",
+  "./teach-today.css?v=20261209-dictation-poster-1",
   "./teach-today.css?v=20261030-reader-ink-2",
   "./assets/home-turtle/roll.webp",
   "./assets/home-navigation/lesson-binder.webp",
@@ -268,7 +268,7 @@ const APP_SHELL = [
   "./reader-sentence-index.js",
   "./dictation-content.js",
   "./dictation-index.js",
-  "./dictation-word-index.js",
+  "./dictation-word-index.js?v=20261209-dictation-poster-1",
   "./dictation-phrase-index.js",
   "./dictation-sentence-index.js",
   "./enhanced-planning-index.js",

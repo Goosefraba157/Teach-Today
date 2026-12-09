@@ -7335,10 +7335,11 @@ function ttBeginEditingOpenPlan(groupId, planId) {
   };
   ttPickerSubstepCache = {};
   ttReviewWordFilters = {};
-  ttSection8RealSlots = lesson.sectionEightRealSlots ? ttClone(lesson.sectionEightRealSlots) : ttPickerSelections.dictationReal.slice(0, 5).map((word, index) => ({
+  const savedSlots = lesson.sectionEightRealSlots || ttPickerSelections.dictationReal.slice(0, 5).map((word, index) => ({
     substep: index < 3 ? priorSubstep(skill.id) : skill.id,
     word
   }));
+  ttSection8RealSlots = ttSection8PadRealSlots(ttClone(savedSlots), skill);
   ttSection8SoundElementsManual = true;
   ttSectionReviewSubsteps = {
     ...ttDefaultSectionReviewSubsteps(skill, level),
@@ -8442,34 +8443,51 @@ function ttPlannerPreviewLesson(group) {
 
 // ── Section 8 Real Words: 5-slot individual word picker ──────────────────────
 
+function ttSection8PadRealSlots(slots, skill) {
+  return Array.from({ length: 5 }, (_, index) => slots[index] || {
+    substep: index < 3 ? priorSubstep(skill.id) : skill.id,
+    word: null
+  });
+}
+
 function ttSection8RealSlotsInit(skill, lesson = null) {
   const currentIdx = scopeMap.findIndex((s) => s.id === skill.id);
   const upTo = (subIds) => subIds.filter((id) => {
     const i = scopeMap.findIndex((s) => s.id === id);
     return i >= 0 && i <= currentIdx;
   });
-  const level = ttPlannerDraft?.level || "AB";
-
   const activeLesson = lesson || ttPlannerPreviewLesson(ttPlannerGroup());
+  const level = activeLesson?.readerLevel || ttPlannerDraft?.level || "AB";
   const prior = priorSubstep(skill.id);
-  const sectionSeven = activeLesson ? ttBuildSectionSevenWordSets(activeLesson, skill) : { review: [], nonsense: [], current: [] };
-  const sectionSevenKeys = new Set([].concat(sectionSeven.review, sectionSeven.nonsense, sectionSeven.current).map(ttWordKey));
-  const dictationReview = ttDictationBookReviewWordPool([prior], level)
-    .filter((word) => !sectionSevenKeys.has(ttWordKey(word)));
-  const dictationCurrent = (activeLesson ? ttDictationBookCurrentWordPool(activeLesson, skill) : [])
-    .filter((word) => !sectionSevenKeys.has(ttWordKey(word)));
+  const dictationReview = ttDictationBookReviewWordPool([prior], level);
+  const dictationCurrent = ttDictationBookCurrentWordPool(activeLesson, skill);
   if (dictationReview.length || dictationCurrent.length) {
-    const review = ttDeterministicTake(dictationReview, 3);
-    const used = new Set(review.map(ttWordKey));
-    const current = ttDeterministicTake(
-      dictationCurrent.filter((word) => !used.has(ttWordKey(word))),
-      2
-    );
-    const selected = fillToCount(review.concat(current), dictationReview.concat(dictationCurrent), 5);
-    ttSection8RealSlots = selected.slice(0, 5).map((word, index) => ({
-      substep: index < Math.min(3, review.length) ? prior : skill.id,
-      word
-    }));
+    const sectionSeven = ttBuildSectionSevenWordSets(activeLesson, skill);
+    const used = new Set(sectionSeven.review.concat(sectionSeven.nonsense, sectionSeven.current).map(ttWordKey));
+    const takeSlots = (substep, pool, count) => {
+      const slots = [];
+      for (const word of pool) {
+        if (slots.length >= count) break;
+        const key = ttWordKey(word);
+        if (used.has(key)) continue;
+        used.add(key);
+        slots.push({ substep, word });
+      }
+      return slots;
+    };
+    // Start with page matches, then use other Dictation Book words from the same substep.
+    const currentPool = dictationCurrent.length
+      ? dictationCurrent.concat(ttDictationBookWordsFor(skill.id, level, "real"))
+      : ttCurrentRealWordPool(activeLesson, skill);
+    const current = takeSlots(skill.id, currentPool, 2);
+    const review = takeSlots(prior, dictationReview, 5 - current.length);
+    for (let index = currentIdx - 2; index >= 0 && review.length + current.length < 5; index--) {
+      const substep = scopeMap[index].id;
+      const pool = ttDictationBookWordsFor(substep, level, "real");
+      review.push(...takeSlots(substep, pool, 5 - review.length - current.length));
+    }
+    current.push(...takeSlots(skill.id, currentPool, 5 - review.length - current.length));
+    ttSection8RealSlots = ttSection8PadRealSlots(review.concat(current), skill);
     return;
   }
   const enhanced = ttEnhancedPlanning();
@@ -8481,10 +8499,10 @@ function ttSection8RealSlotsInit(skill, lesson = null) {
       2
     );
     const words = fillToCount(review.concat(current), ttCurrentRealWordPool(activeLesson, skill), 5);
-    ttSection8RealSlots = words.slice(0, 5).map((word, index) => ({
+    ttSection8RealSlots = ttSection8PadRealSlots(words.slice(0, 5).map((word, index) => ({
       substep: index < 3 ? (enhanced.wordSourceSubstep?.(skill.id, word) || skill.id) : skill.id,
       word
-    }));
+    })), skill);
     return;
   }
 
@@ -8539,7 +8557,7 @@ function ttSection8RealSlotsInit(skill, lesson = null) {
     { substep: findSubstep(w0) || skill.id, word: w0 },
     { substep: findSubstep(w1) || skill.id, word: w1 },
     { substep: findSubstep(w2) || skill.id, word: w2 },
-    { substep: w3 ? skill.id : skill.id, word: w3 },
+    { substep: skill.id, word: w3 },
     { substep: skill.id, word: w4 },
   ];
 }
@@ -8548,16 +8566,17 @@ function ttSection8RealSlotsHtml(skill, lesson = null) {
   if (!ttSection8RealSlots.length) ttSection8RealSlotsInit(skill, lesson);
   const currentIdx = scopeMap.findIndex((s) => s.id === skill.id);
   const substepOptions = scopeMap.slice(0, currentIdx + 1).map((s) => s.id).reverse();
-  const level = ttPlannerDraft?.level || "AB";
   const activeLesson = lesson || ttPlannerPreviewLesson(ttPlannerGroup());
-  const reviewSubstep = priorSubstep(skill.id);
-  const currentPage = activeLesson?.wordlistPageNumber;
+  const level = activeLesson?.readerLevel || ttPlannerDraft?.level || "AB";
   const slotHtml = ttSection8RealSlots.map((slot, i) => {
-    const wordPool = (slot.substep === skill.id && activeLesson
-      ? ttDictationBookCurrentWordPool(activeLesson, skill)
-      : ttDictationBookWordsFor(slot.substep, level, "real"));
+    const current = slot.substep === skill.id;
+    const bookWords = ttDictationBookWordsFor(slot.substep, level, "real");
+    const wordPool = current && activeLesson ? ttDictationBookCurrentWordPool(activeLesson, skill) : bookWords;
     const selectedWord = slot.word || "";
-    const hint = slot.substep === skill.id ? (currentPage ? `current · Reader p. ${currentPage}` : "current substep") : `review · ${slot.substep}`;
+    const visibleWords = uniqueWords(wordPool.concat(selectedWord));
+    const moreWords = ttWithoutWordKeys(bookWords, new Set(visibleWords.map(ttWordKey)));
+    const chips = (words) => words.map((word) => `<button type="button" class="${selectedWord === word ? "selected" : ""}" data-slot="${i}" data-word="${escapeHtml(word)}" onclick="ttSetSection8SlotWord(this)">${escapeHtml(word)}</button>`).join("");
+    const hint = `${current ? "current" : "review"} · ${slot.substep}`;
     return `<div class="s8-real-slot" data-slot="${i}">
       <div class="s8-slot-header">
         <span class="s8-slot-num">Word #${i + 1}</span>
@@ -8568,9 +8587,11 @@ function ttSection8RealSlotsHtml(skill, lesson = null) {
         <span>From:</span>
         ${substepOptions.map((sub) => `<button type="button" class="s8-substep-btn${slot.substep === sub ? " selected" : ""}" data-slot="${i}" data-substep="${escapeHtml(sub)}" onclick="ttSetSection8SlotSubstep(this)">${escapeHtml(sub)}</button>`).join("")}
       </div>
-      <div class="s8-slot-chips">
-        ${wordPool.map((w) => `<button type="button" class="${selectedWord === w ? "selected" : ""}" data-slot="${i}" data-word="${escapeHtml(w)}" onclick="ttSetSection8SlotWord(this)">${escapeHtml(w)}</button>`).join("")}
-      </div>
+      <div class="s8-slot-chips">${chips(visibleWords)}</div>
+      ${moreWords.length ? `<details class="s8-slot-more">
+        <summary>More Dictation Book words <span>(${moreWords.length})</span></summary>
+        <div class="s8-slot-chips">${chips(moreWords)}</div>
+      </details>` : ""}
       <div class="s8-slot-custom-row">
         <input type="text" placeholder="Type custom word…" onkeydown="if(event.key==='Enter'){ttSetSection8SlotCustom(this,${i});event.preventDefault();}">
         <button type="button" onclick="ttSetSection8SlotCustom(this.previousElementSibling,${i})">+</button>
@@ -8594,12 +8615,16 @@ function ttReshuffleSection8RealSlots() {
   const lesson = ttPlannerPreviewLesson(group);
   const used = new Set();
   ttSection8RealSlots.forEach((slot) => {
-    const pool = slot.substep === skill.id
-      ? ttDictationBookCurrentWordPool(lesson, skill)
-      : ttDictationBookWordsFor(slot.substep, ttPlannerDraft.level || "AB", "real");
-    const available = pool.filter((word) => !used.has(ttWordKey(word)));
+    const bookWords = ttDictationBookWordsFor(slot.substep, lesson.readerLevel || "AB", "real");
+    const current = slot.substep === skill.id;
+    const pageWords = current ? ttDictationBookCurrentWordPool(lesson, skill) : bookWords;
+    const fallback = current && !bookWords.length ? ttCurrentRealWordPool(lesson, skill) : bookWords;
+    const available = ttWithoutWordKeys(pageWords, used);
     const fresh = available.filter((word) => ttWordKey(word) !== ttWordKey(slot.word));
-    slot.word = ttSmartPreselect(fresh.length ? fresh : available, 1)[0] || null;
+    const alternatives = ttWithoutWordKeys(fallback, used);
+    const freshAlternatives = alternatives.filter((word) => ttWordKey(word) !== ttWordKey(slot.word));
+    const pool = fresh.length ? fresh : freshAlternatives;
+    slot.word = ttSmartPreselect(pool.length ? pool : uniqueWords(available.concat(alternatives)), 1)[0] || null;
     if (slot.word) used.add(ttWordKey(slot.word));
   });
   ttSyncSection8RealSelectionState();

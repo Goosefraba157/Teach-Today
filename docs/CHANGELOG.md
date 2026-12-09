@@ -2,6 +2,11 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-09
+
+- Fixed new Section 8 plans that showed four real words when Section 7 used most of the Reader page matches. The fifth slot can use another current-substep Dictation Book word. Restored 19 verified Substep 1.6 words and added an expandable list of additional Dictation Book choices. Earlier partial plans preserve their saved selections and show an editable fifth slot.
+- Fixed Section 1 Full View in Lesson and Present and constrained the separate Student Stage poster to its display area so the digraphs at the bottom stay visible.
+
 ## 2026-12-08
 
 - Fixed V1 word building so stle stays together on a green glued card and ph uses the yellow consonant style. Sound-card words such as sly show a salmon y. Type vowel-y in Correct card split to choose that card explicitly.

@@ -46,8 +46,16 @@ const zeroMatchPages = Object.entries(enhanced.pages)
   .map(([key]) => key);
 assert.deepEqual(zeroMatchPages, ["2.4|LATIN_BASE|91", "2.5|LATIN_BASE|114"]);
 
-assert.match(htmlSource, /<script src="dictation-word-index\.js"><\/script>/);
-assert.match(workerSource, /"\.\/dictation-word-index\.js"/);
+const book16 = dictation.substeps["1.6"];
+assert.equal(book16.p[0].b, 14);
+assert.deepEqual(["AB", "A", "B"].map((level) => book16.r.filter((word) => book16.l[word].includes(level)).length), [40, 20, 20]);
+assert.equal(book16.r.length, 80);
+assert.ok(book16.r.every((word) => word.endsWith("s") && !book16.n.includes(word)));
+assert.equal(book16.l.cans[0], "AB");
+assert.equal(book16.l.bashes[0], "B");
+
+assert.match(htmlSource, /<script src="dictation-word-index\.js\?v=[a-z0-9-]+"><\/script>/);
+assert.match(workerSource, /"\.\/dictation-word-index\.js\?v=[a-z0-9-]+"/);
 assert.match(appSource, /window\.teachTodayDictationWordIndex\?\.substeps\?\.\[substep\]/);
 assert.match(teachSource, /function ttDictationBookCurrentWordPool\(lesson, skill\)/);
 assert.match(teachSource, /function ttDictationBookReviewWordPool\(substeps, level = "AB"\)/);

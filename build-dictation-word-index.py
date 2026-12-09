@@ -4,7 +4,8 @@
 The official Dictation Book PDFs are the authority for whether a word belongs
 to the dictation inventory. The reviewed Reader index supplies the spelling,
 substep, level, and real/nonsense classification used to reject OCR labels and
-page furniture.
+page furniture. Reviewed book-page additions cover words the Reader filter
+or OCR layer misses.
 """
 
 from __future__ import annotations
@@ -28,6 +29,18 @@ PDFS = (
     "Wilson WRS Dictation Book Steps 5-6 - last third of book.pdf",
     "WRS Dictation Book step 7 only .pdf",
 )
+
+
+# Substep 1.6, printed p. 14. The scan omits part of the Level B column from its text layer.
+REVIEWED_WORD_PAGES = {
+    (PDFS[0], 19): {
+        "printed_page": 14,
+        "additions": {
+            "AB": "backs bats cans docks lids pats rubs shuts tells tubs wins yells".split(),
+            "B": "bashes chums dubs jots mocks raps rots".split(),
+        },
+    },
+}
 
 
 def load_enhanced_index() -> dict:
@@ -118,7 +131,13 @@ def main() -> None:
                 if not substep or substep not in known:
                     continue
                 texts = searchable_page_text(text)
-                page_real = sorted(word for word in known[substep]["real"] if word_is_printed(word, texts))
+                page_real = {word for word in known[substep]["real"] if word_is_printed(word, texts)}
+                reviewed = REVIEWED_WORD_PAGES.get((filename, pdf_page), {})
+                for level, words in reviewed.get("additions", {}).items():
+                    for word in words:
+                        page_real.add(word)
+                        levels[substep].setdefault(word, set()).add(level)
+                page_real = sorted(page_real)
                 page_nonsense = sorted(word for word in known[substep]["nonsense"] if word_is_printed(word, texts))
                 if not page_real and not page_nonsense:
                     continue
@@ -126,7 +145,9 @@ def main() -> None:
                 entry["real"].update(page_real)
                 entry["nonsense"].update(page_nonsense)
                 printed_page_match = re.search(r"(?m)^\s*(\d{1,3})\s+(?:Wilson Reading System|©)", text)
-                printed_page = int(printed_page_match.group(1)) if printed_page_match else None
+                printed_page = reviewed.get("printed_page")
+                if printed_page is None and printed_page_match:
+                    printed_page = int(printed_page_match.group(1))
                 entry["pages"].append(
                     {
                         "f": filename,
