@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-10
 
-- Added Whole group and Individual student choices when starting or continuing a V1 lesson. Switch students or return to whole-group teaching in the same lesson. Mark present saves only the selected student for that date. The lesson stays open through switches and Section 10. Split lessons keep Full lesson, Day 1 (A), and Day 2 (B).
+- Added Whole group and Individual student choices when starting or continuing a V1 lesson. Switch students or return to whole-group teaching in the same lesson. Mark present saves only the selected student for that date. The lesson stays open through switches and Section 10. Split lessons keep Full lesson, Day 1 (A), and Day 2 (B). Published in `feeaf9a` and verified the live iPad entry and runtime assets.
 
 ## 2026-12-09
 
