@@ -105,6 +105,7 @@ let ttGroupDay = null; // "1" | "2" | null (null = show full group lesson)
 let ttPullout = null; // Teacher view only. Attendance is saved separately.
 let ttAudienceChanging = false;
 let ttPulloutAttendanceSaving = false;
+let ttStudentLessonProgressSaving = false;
 const ttStudentDisplayStorageKey = "teachToday.studentDisplayPayload.v1";
 const ttStudentDisplayChannel = "BroadcastChannel" in window ? new BroadcastChannel("teachTodayStudentDisplay.v1") : null;
 let ttStudentDisplayScreens = [];
@@ -3880,7 +3881,107 @@ function ttSetLessonAudience(group, lesson, choice) {
     ? { groupId: group.id, lessonId: lesson.id, studentId: choice.studentId, date: choice.date }
     : null;
   ttGroupDay = choice.day === "full" ? null : choice.day || null;
+  const feedback = ttById("ttPulloutLessonProgress")?.querySelector("[data-student-progress-feedback]");
+  if (feedback) feedback.textContent = "";
   ttSection4ExitOverride = false;
+}
+
+const ttStudentLessonPortions = { reading: "Reading", dictation: "Dictation" };
+
+function ttStudentLessonPortionKeys(lesson) {
+  if (lesson.lessonType !== "flash") return Object.keys(ttStudentLessonPortions);
+  const sections = (lesson.flashSections || []).map(String);
+  return Object.keys(ttStudentLessonPortions).filter(key => key === "dictation"
+    ? sections.includes("8") : sections.some(section => ["1", "2", "3", "4", "5", "9", "10"].includes(section)));
+}
+
+function ttStudentLessonProgressModel(group, lesson, plan, chartRecords) {
+  const progress = plan?.individualProgress?.[lesson.id] || {};
+  const portions = ttStudentLessonPortionKeys(lesson);
+  const matches = record => {
+    if (!plan?.id || !record.studentId || record.planId && record.planId !== plan.id) return false;
+    return record.lessonId ? record.lessonId === lesson.id : record.planId === plan.id && plan.lessons?.length === 1;
+  };
+  const charted = new Set(chartRecords.filter(record => matches(record)
+    && (record.groupId ? record.groupId === group.id : record.group === group.name)
+    && record.type !== "soundsDrill" && (record.wordlistPage || record.chartHalf || Number.isFinite(record.correct))).map(record => record.studentId));
+  const dictation = new Set([...(group.dictationMisses || []), ...(group.dictationAssessments || []),
+    ...(group.encodingObservations || []).filter(record => record.section === "section8")]
+    .filter(matches).map(record => record.studentId));
+  return studentId => {
+    const saved = progress[studentId] || {};
+    const work = { reading: charted.has(studentId), dictation: dictation.has(studentId) };
+    const parts = portions.map(key => ({ key, label: ttStudentLessonPortions[key],
+      done: saved[key] === true, hasWork: work[key] }));
+    const done = parts.filter(part => part.done);
+    if (parts.length && done.length === parts.length) return { parts, state: "complete", label: "✓ Completed" };
+    const labels = parts.flatMap(part => part.done ? [`✓ ${part.label} done`] : part.hasWork ? [`${part.label} work saved`] : []);
+    if (labels.length) return { parts, state: "partial", label: labels.join(" · ") };
+    return { parts, state: "empty", label: "No progress recorded" };
+  };
+}
+
+async function ttSaveStudentLessonProgress(group, lesson, plan, studentId, portion, done) {
+  if (ttStudentLessonProgressSaving || ttAudienceChanging || ttPulloutAttendanceSaving || ttLessonCompletionInFlight
+    || !plan || plan.combinedParticipation || !ttStudentLessonPortionKeys(lesson).includes(portion)) return false;
+  if (group.schoolYearId !== appState.activeSchoolYearId) return false;
+  const current = () => {
+    const latest = ttContinuityPlan(group.id, plan.id);
+    return latest?.group === group && latest.plan === plan && latest.lesson.id === lesson.id
+      && ttPulloutRoster(group, ttAttendanceKey()).some(entry => entry.studentId === studentId);
+  };
+  if (!current()) return false;
+  ttStudentLessonProgressSaving = true;
+  try {
+    if (!(await ttEnsureStageStorageReady()) || !current()) return false;
+    const before = plan.individualProgress;
+    const byStudent = before?.[lesson.id] || {};
+    const next = { ...before, [lesson.id]: { ...byStudent,
+      [studentId]: { ...byStudent[studentId], [portion]: done } } };
+    plan.individualProgress = next;
+    try {
+      await saveState();
+    } catch (error) {
+      if (plan.individualProgress === next) {
+        if (before) plan.individualProgress = before; else delete plan.individualProgress;
+      }
+      throw error;
+    }
+    return true;
+  } finally {
+    ttStudentLessonProgressSaving = false;
+  }
+}
+
+function ttRenderStudentProgressButtons(container, entry, progress, onChange) {
+  if (!container) return;
+  const label = container.querySelector("[data-student-progress-label]");
+  const buttons = container.querySelector("[data-student-progress-buttons]");
+  const status = container.querySelector("[data-student-progress-feedback]");
+  const focused = document.activeElement?.dataset.studentPortion;
+  container.hidden = !entry || !progress?.parts.length;
+  label.textContent = entry ? `Progress for ${entry.label}` : "";
+  buttons.innerHTML = (entry ? progress.parts : []).map(part =>
+    `<button type="button" data-student-portion="${part.key}" aria-pressed="${part.done}">${part.done ? "✓ " : ""}${part.label} done</button>`).join("");
+  if (focused && document.activeElement === document.body) buttons.querySelector(`[data-student-portion="${focused}"]`)?.focus();
+  buttons.querySelectorAll("[data-student-portion]").forEach(button => {
+    button.addEventListener("click", async () => {
+      if (ttStudentLessonProgressSaving) return;
+      const done = button.getAttribute("aria-pressed") !== "true";
+      buttons.setAttribute("aria-busy", "true");
+      status.textContent = "Saving progress…";
+      let message;
+      try {
+        message = await onChange(button.dataset.studentPortion, done)
+          ? "Progress saved." : "Progress could not be saved. Try again.";
+      } catch {
+        message = "Progress could not be saved. Try again.";
+      } finally {
+        buttons.removeAttribute("aria-busy");
+        status.textContent = message;
+      }
+    });
+  });
 }
 
 function ttShowLessonSessionPicker(group, lesson, options = {}) {
@@ -3891,7 +3992,9 @@ function ttShowLessonSessionPicker(group, lesson, options = {}) {
   const date = ttAttendanceKey();
   const roster = ttPulloutRoster(group, date);
   const split = ["group", "part1", "part2"].includes(lesson.lessonType);
-  const selectedDay = options.day || (options.switching ? "full" : "1");
+  const plan = options.plan;
+  const individualDefault = roster.length > 0;
+  const progress = () => ttStudentLessonProgressModel(group, lesson, plan, appState.masterRecords || []);
   const dialog = document.createElement("dialog");
   dialog.id = "ttLessonSessionPicker";
   dialog.className = "gdp-card lesson-session-picker";
@@ -3900,25 +4003,36 @@ function ttShowLessonSessionPicker(group, lesson, options = {}) {
     <h2 id="ttLessonSessionTitle" class="gdp-title">${options.switching ? "Switch teaching session" : "Set up teaching session"}</h2>
     ${split ? `<fieldset class="lesson-session-options"><legend>Lesson portion</legend>
       ${[["full", "Full lesson"], ["1", "Day 1 (A)"], ["2", "Day 2 (B)"]].map(([value, label]) =>
-        `<label><input type="radio" name="portion" value="${value}" ${selectedDay === value ? "checked" : ""}><span>${label}</span></label>`).join("")}
+        `<label><input type="radio" name="portion" value="${value}" ${value === "full" ? "checked" : ""}><span>${label}</span></label>`).join("")}
     </fieldset>` : ""}
     <fieldset class="lesson-session-options"><legend>Who are you teaching?</legend>
-      <label><input type="radio" name="audience" value="group" ${pullout ? "" : "checked"}><span>Whole group</span></label>
-      <label><input type="radio" name="audience" value="individual" ${pullout ? "checked" : ""} ${roster.length ? "" : "disabled"}><span>Individual student</span></label>
+      <label><input type="radio" name="audience" value="group" ${individualDefault ? "" : "checked"}><span>Whole group</span></label>
+      <label><input type="radio" name="audience" value="individual" ${individualDefault ? "checked" : ""} ${roster.length ? "" : "disabled"}><span>Individual student</span></label>
     </fieldset>
     <fieldset class="lesson-session-options" data-session-students hidden><legend>Choose a student</legend>
-      ${roster.map(({ studentId, label }, index) =>
-        `<label><input type="radio" name="student" value="${index}" ${pullout?.studentId === studentId ? "checked" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}
+      <div class="lesson-student-options">${roster.map(({ studentId, label }, index) =>
+        `<label class="lesson-student-option"><input type="radio" name="student" value="${index}" ${pullout?.studentId === studentId ? "checked" : ""}>
+          <span><strong>${escapeHtml(label)}</strong><small data-session-progress-badge></small></span></label>`).join("")}</div>
     </fieldset>
+    <div class="student-lesson-controls" data-session-progress-controls hidden>
+      <p data-student-progress-label></p><div data-student-progress-buttons></div>
+      <p class="student-lesson-feedback" data-student-progress-feedback role="status"></p>
+    </div>
     ${options.date ? `<label class="gdp-date" data-session-date>Group session date <input type="date" value="${escapeHtml(options.date)}" required></label>` : ""}
-    <p data-session-individual-note hidden>Use the same lesson for each student. Mark attendance separately while teaching.</p>
+    <p data-session-individual-note hidden>Mark reading and dictation when finished. Attendance is recorded separately.</p>
     <div class="lesson-session-actions"><button type="button" data-session-cancel>Cancel</button><button type="submit">${options.switching ? "Switch session" : "Start teaching"}</button></div>
   </form>`;
   const form = dialog.querySelector("form");
   const fields = form.elements;
+  const students = dialog.querySelector("[data-session-students]");
+  const controls = dialog.querySelector("[data-session-progress-controls]");
+  const selectedEntry = () => {
+    const selected = students.querySelector("input:checked");
+    return selected ? roster[Number(selected.value)] : null;
+  };
+  let writing = false;
   const update = () => {
     const individual = fields.audience.value === "individual";
-    const students = dialog.querySelector("[data-session-students]");
     students.hidden = !individual;
     dialog.querySelector("[data-session-individual-note]").hidden = !individual;
     const dateField = dialog.querySelector("[data-session-date]");
@@ -3926,12 +4040,32 @@ function ttShowLessonSessionPicker(group, lesson, options = {}) {
       dateField.hidden = individual;
       dateField.querySelector("input").disabled = individual;
     }
-    dialog.querySelector('[type="submit"]').disabled = individual && !students.querySelector(":checked");
+    dialog.querySelector('[type="submit"]').disabled = writing || individual && !selectedEntry();
+    const model = progress();
+    students.querySelectorAll("[data-session-progress-badge]").forEach((badge, index) => {
+      const info = model(roster[index].studentId);
+      badge.textContent = info.label;
+      badge.closest("label").dataset.progress = info.state;
+    });
+    const entry = individual && plan ? selectedEntry() : null;
+    ttRenderStudentProgressButtons(controls, entry, entry && model(entry.studentId), async (portion, done) => {
+      writing = true;
+      dialog.querySelector('[type="submit"]').disabled = true;
+      try {
+        const saved = await ttSaveStudentLessonProgress(group, lesson, plan, entry.studentId, portion, done);
+        if (saved && ttCurrentPullout(group, lesson)) ttRenderPulloutLessonProgress();
+        return saved;
+      } finally {
+        writing = false;
+        update();
+      }
+    });
   };
   update();
   ttSetNativeProjectionMode("stage");
   return new Promise(resolve => {
     const finish = choice => {
+      if (writing) return;
       dialog.close();
       dialog.remove();
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
@@ -3939,12 +4073,15 @@ function ttShowLessonSessionPicker(group, lesson, options = {}) {
     };
     dialog.addEventListener("cancel", event => { event.preventDefault(); finish(null); });
     dialog.querySelector("[data-session-cancel]").addEventListener("click", () => finish(null));
-    form.addEventListener("change", update);
+    form.addEventListener("change", () => {
+      controls.querySelector("[data-student-progress-feedback]").textContent = "";
+      update();
+    });
     form.addEventListener("submit", event => {
       event.preventDefault();
+      if (writing) return;
       const individual = fields.audience.value === "individual";
-      const selected = dialog.querySelector('[name="student"]:checked');
-      const studentId = individual && selected ? roster[Number(selected.value)]?.studentId : "";
+      const studentId = individual ? selectedEntry()?.studentId : "";
       if (individual && !studentId) return;
       finish({ studentId, day: fields.portion?.value || "full",
         date: individual ? date : dialog.querySelector('input[type="date"]')?.value || "" });
@@ -3952,6 +4089,20 @@ function ttShowLessonSessionPicker(group, lesson, options = {}) {
     document.body.appendChild(dialog);
     dialog.showModal();
     form.querySelector('input:checked')?.focus();
+  });
+}
+
+function ttRenderPulloutLessonProgress(group = ttActiveGroup(), lesson = ttLesson, plan = ttCurrentPlan()) {
+  const container = ttById("ttPulloutLessonProgress");
+  if (!container) return;
+  const pullout = ttCurrentPullout(group, lesson);
+  const open = plan && !plan.combinedParticipation && ttContinuityPlan(group.id, plan.id);
+  const entry = pullout && open && ttPulloutRoster(group, pullout.date).find(item => item.studentId === pullout.studentId);
+  const progress = entry && ttStudentLessonProgressModel(group, lesson, plan, appState.masterRecords || [])(entry.studentId);
+  ttRenderStudentProgressButtons(container, entry, progress, async (portion, done) => {
+    const saved = await ttSaveStudentLessonProgress(group, lesson, plan, entry.studentId, portion, done);
+    if (saved && pullout === ttCurrentPullout(group, lesson)) ttRenderPulloutLessonProgress(group, lesson, plan);
+    return saved;
   });
 }
 
@@ -3969,16 +4120,17 @@ function ttRenderLessonAudience(group = ttActiveGroup(), lesson = ttLesson) {
     status.hidden = !pullout;
     status.textContent = pullout ? `Teaching ${entry?.label || "selected student"} individually` : "";
   }
+  ttRenderPulloutLessonProgress(group, lesson, plan);
 }
 
 async function ttChangeLessonAudience() {
-  if (ttAudienceChanging || ttPulloutAttendanceSaving || ttLessonCompletionInFlight) return;
+  if (ttAudienceChanging || ttPulloutAttendanceSaving || ttStudentLessonProgressSaving || ttLessonCompletionInFlight) return;
   const group = ttActiveGroup();
   const lesson = ttLesson;
   const plan = ttCurrentPlan();
   if (!plan || plan.combinedParticipation || !ttContinuityPlan(group.id, plan.id)) return;
-  const choice = await ttShowLessonSessionPicker(group, lesson, { day: ttGroupDay, switching: true });
-  if (!choice || ttAudienceChanging || ttPulloutAttendanceSaving || ttLessonCompletionInFlight) return;
+  const choice = await ttShowLessonSessionPicker(group, lesson, { plan, switching: true });
+  if (!choice || ttAudienceChanging || ttPulloutAttendanceSaving || ttStudentLessonProgressSaving || ttLessonCompletionInFlight) return;
   ttAudienceChanging = true;
   try {
     if (!(await ttEnsureStageStorageReady()) || group !== ttActiveGroup() || lesson !== ttLesson
@@ -5514,7 +5666,7 @@ function ttPulloutAttendanceUpdate(session, legacy, entry, identity, roster, now
 }
 
 async function ttMarkPulloutPresent() {
-  if (ttPulloutAttendanceSaving || ttAudienceChanging || ttLessonCompletionInFlight) return;
+  if (ttPulloutAttendanceSaving || ttAudienceChanging || ttStudentLessonProgressSaving || ttLessonCompletionInFlight) return;
   const group = ttActiveGroup();
   const plan = ttCurrentPlan();
   const pullout = ttCurrentPullout(group);
@@ -7080,7 +7232,7 @@ function ttRenderHomeContinuity(enabled = true) {
   };
   ["input", "change"].forEach((eventName) => plannedDay2Input?.addEventListener(eventName, savePlannedDay2Date));
   container.querySelector('[data-continuity="resume"]')?.addEventListener("click", async () => {
-    const choice = await ttShowLessonSessionPicker(group, lesson, { day });
+    const choice = await ttShowLessonSessionPicker(group, lesson, { plan: openPlan });
     if (!choice) return;
     showActionStatus("Opening the saved lesson…");
     try {
@@ -7098,7 +7250,7 @@ function ttRenderHomeContinuity(enabled = true) {
   });
   container.querySelector('[data-continuity="day2"]')?.addEventListener("click", async () => {
     const date = container.querySelector("[data-continuity-date]")?.value || plannedDay2Date;
-    const choice = await ttShowLessonSessionPicker(group, lesson, { day: "2" });
+    const choice = await ttShowLessonSessionPicker(group, lesson, { plan: openPlan });
     if (!choice) return;
     if (!choice.studentId && choice.day === "2") choice.date = date;
     try {
@@ -21750,7 +21902,7 @@ function ttBind() {
   });
 
   ttById("ttHome")?.addEventListener("click", async () => {
-    if (ttAudienceChanging || ttPulloutAttendanceSaving) return;
+    if (ttAudienceChanging || ttPulloutAttendanceSaving || ttStudentLessonProgressSaving) return;
     if (ttCurrentPullout()) {
       try {
         await ttFinalizeSection4Record({ automatic: true });
@@ -22451,7 +22603,7 @@ function ttBind() {
   ttById("ttWrapHome")?.addEventListener("click", () => ttById("ttHome")?.click());
   ttById("ttWrapRefresh")?.addEventListener("click", () => ttRenderWrapUpPanel(ttActiveGroup(), ttLesson));
   ttById("ttCompleteLesson")?.addEventListener("click", async () => {
-    if (ttAudienceChanging || ttPulloutAttendanceSaving) return;
+    if (ttAudienceChanging || ttPulloutAttendanceSaving || ttStudentLessonProgressSaving) return;
     const pullout = ttCurrentPullout();
     if (pullout && !window.confirm("Complete this lesson for the whole group? Choose Cancel to keep it open for more students.")) return;
     if (await ttCompleteLessonWrapUp() && pullout === ttCurrentPullout() && pullout) {

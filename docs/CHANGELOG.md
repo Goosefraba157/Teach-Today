@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-11
+
+- Defaulted the teaching picker to Full lesson and Individual student. Added green, yellow, and gray progress labels by student. Reading done and Dictation done in the picker and Wrap-Up record private progress on the same open lesson.
+
 ## 2026-12-10
 
 - Added Whole group and Individual student choices when starting or continuing a V1 lesson. Switch students or return to whole-group teaching in the same lesson. Mark present saves only the selected student for that date. The lesson stays open through switches and Section 10. Split lessons keep Full lesson, Day 1 (A), and Day 2 (B). Published in `feeaf9a` and verified the live iPad entry and runtime assets.

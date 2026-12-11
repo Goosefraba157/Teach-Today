@@ -11556,6 +11556,49 @@ dialog.lesson-session-picker:not([open]) { display: none; }
 .lesson-session-options label:has(:checked) { border-color: #0f766e; background: #e7f6f3; }
 .lesson-session-options input { margin: 0; accent-color: #0f766e; }
 .lesson-session-options label:has(:disabled) { opacity: .55; cursor: default; }
+.lesson-student-options {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 8px;
+}
+.lesson-session-options .lesson-student-option {
+  min-height: 53px;
+  background: var(--student-progress-bg, #f8fafc);
+  border-color: var(--student-progress-border, #cbd5e1);
+}
+.lesson-student-option[data-progress="partial"] {
+  --student-progress-bg: #fff6db;
+  --student-progress-border: #d8ac4a;
+  --student-progress-text: #714a0d;
+}
+.lesson-student-option[data-progress="complete"] {
+  --student-progress-bg: #e3f6e9;
+  --student-progress-border: #75ad83;
+  --student-progress-text: #215733;
+}
+.lesson-session-options .lesson-student-option:has(:checked) {
+  background: var(--student-progress-bg, #e7f6f3);
+  border-color: #0f766e;
+  outline: 1px solid #0f766e;
+  outline-offset: -1px;
+}
+.lesson-student-option strong, .lesson-student-option small { display: block; overflow-wrap: anywhere; }
+.lesson-student-option strong { font-size: .92rem; }
+.lesson-student-option small { margin-top: 2px; color: var(--student-progress-text, #475569); font-size: .74rem; }
+.student-lesson-controls {
+  padding: 10px;
+  border: 1px solid #d9e4e2;
+  border-radius: 10px;
+  background: #f1f8f7;
+}
+.student-lesson-controls[hidden] { display: none; }
+.student-lesson-controls p { margin: 0; font-size: .88rem; color: #334155; }
+[data-student-progress-buttons] { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+[data-student-progress-buttons] button { min-height: 44px; padding: 6px 12px; }
+[data-student-progress-buttons] button[aria-pressed="true"] { color: #215733; background: #e3f6e9; border-color: #75ad83; }
+.student-lesson-controls .student-lesson-feedback:not(:empty) { margin-top: 5px; }
+#ttPulloutLessonProgress { margin-bottom: 10px; }
 .lesson-session-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .lesson-session-actions button {
   min-height: 44px;

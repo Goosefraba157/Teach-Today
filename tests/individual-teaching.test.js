@@ -69,7 +69,7 @@ test("a failed individual attendance write rolls back both maps and can be retri
   let saves = 0;
   const pullout = { studentId: "b", date: day };
   const context = makeContext({
-    ttPulloutAttendanceSaving: false, ttAudienceChanging: false, ttLessonCompletionInFlight: null,
+    ttPulloutAttendanceSaving: false, ttAudienceChanging: false, ttStudentLessonProgressSaving: false, ttLessonCompletionInFlight: null,
     ttActiveGroup: () => group, ttCurrentPlan: () => group.history[0], ttContinuityPlan: () => true,
     ttCurrentPullout: () => pullout, ttPulloutRoster: () => roster, ttTeachingStudentEntries: () => roster,
     ttSetNativeProjectionMode: () => {}, ttPlanLessonNumber: () => 1, ttLongLessonDate: () => day,
@@ -87,4 +87,69 @@ test("a failed individual attendance write rolls back both maps and can be retri
   await context.ttMarkPulloutPresent();
   assert.deepEqual(clone(sessions[day].attendanceByStudentId), { a: true, b: true });
   assert.deepEqual(clone(records[day]), { "Test A": true, "Test B": true });
+});
+
+function progressContext(globals = {}) {
+  const context = vm.createContext(globals);
+  const start = source.indexOf("const ttStudentLessonPortions");
+  const end = source.indexOf("function ttRenderStudentProgressButtons", start);
+  vm.runInContext(source.slice(start, end), context);
+  return context;
+}
+
+test("badges distinguish confirmed completion, linked work, and unknown progress", () => {
+  const { ttStudentLessonProgressModel } = progressContext();
+  const lesson = { id: "lesson", lessonType: "group", completedSections: { section4: "done", section8: "done" } };
+  const plan = { id: "p1", lessons: [lesson], individualProgress: {
+    lesson: { a: { reading: true, dictation: true }, b: { reading: true } },
+    sibling: { c: { reading: true, dictation: true } }
+  } };
+  const teachingGroup = { ...group, dictationMisses: [
+    { studentId: "b", lessonId: "lesson", planId: "p1" },
+    { studentId: "c", lessonId: "sibling", planId: "p1" },
+    { studentId: "c", day, student: "Test C" }
+  ] };
+  const charting = [
+    { studentId: "c", lessonId: "lesson", planId: "p1", groupId: "other", wordlistPage: 94 },
+    { studentId: "c", lessonId: "lesson", planId: "other", groupId: group.id, wordlistPage: 94 },
+    { student: "Test C", lessonId: "lesson", planId: "p1", groupId: group.id, wordlistPage: 94 },
+    { studentId: "d", lessonId: "lesson", planId: "p1", groupId: group.id, wordlistPage: 94 }
+  ];
+  const byStudent = ttStudentLessonProgressModel(teachingGroup, lesson, plan, charting);
+  assert.equal(byStudent("a").state, "complete");
+  assert.equal(byStudent("b").label, "✓ Reading done · Dictation work saved");
+  assert.equal(byStudent("c").state, "empty");
+  assert.equal(byStudent("d").label, "Reading work saved");
+  const flash = { ...lesson, lessonType: "flash", flashSections: ["1", "4"] };
+  const flashProgress = ttStudentLessonProgressModel(teachingGroup, flash, plan, charting);
+  assert.equal(flashProgress("b").state, "complete");
+});
+
+test("recording and undoing a portion saves only that student and rolls back on failure", async () => {
+  const lesson = { id: "lesson", lessonType: "full", completedSections: {} };
+  const individualProgress = { lesson: { a: { reading: true } }, previous: { b: { reading: true, dictation: true } } };
+  const plan = { id: "p1", status: "In progress", lessons: [lesson], individualProgress };
+  const teachingGroup = { ...group, history: [plan] };
+  const appState = { activeSchoolYearId: group.schoolYearId, attendanceSessions: { g1: { [day]: { status: "confirmed" } } } };
+  const beforeAttendance = clone(appState.attendanceSessions);
+  let writes = 0;
+  const context = progressContext({
+    appState, ttStudentLessonProgressSaving: false, ttAudienceChanging: false,
+    ttPulloutAttendanceSaving: false, ttLessonCompletionInFlight: null,
+    ttContinuityPlan: () => ({ group: teachingGroup, plan, lesson }),
+    ttAttendanceKey: () => day, ttPulloutRoster: () => roster, ttEnsureStageStorageReady: async () => true,
+    saveState: async () => { if (++writes === 1) throw Error("Synthetic storage failure"); }
+  });
+  const save = (id, portion, value) => context.ttSaveStudentLessonProgress(teachingGroup, lesson, plan, id, portion, value);
+  await assert.rejects(save("b", "dictation", true), /failure/);
+  assert.equal(plan.individualProgress, individualProgress);
+  assert.equal(await save("b", "dictation", true), true);
+  assert.deepEqual(clone(plan.individualProgress.lesson), { a: { reading: true }, b: { dictation: true } });
+  assert.equal(await save("b", "dictation", false), true);
+  assert.equal(plan.individualProgress.lesson.b.dictation, false);
+  assert.equal(await save("missing", "reading", true), false);
+  assert.equal(plan.status, "In progress");
+  assert.deepEqual(lesson.completedSections, {});
+  assert.deepEqual(appState.attendanceSessions, beforeAttendance);
+  assert.deepEqual(clone(plan.individualProgress.previous), individualProgress.previous);
 });
