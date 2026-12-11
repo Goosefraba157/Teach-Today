@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-11
 
-- Defaulted the teaching picker to Full lesson and Individual student. Added green, yellow, and gray progress labels by student. Reading done and Dictation done in the picker and Wrap-Up record private progress on the same open lesson.
+- Defaulted the teaching picker to Full lesson and Individual student. Added green, yellow, and gray progress labels by student. Reading done and Dictation done in the picker and Wrap-Up record private progress on the same open lesson. Published in `da3917c` and verified the public iPad entry and versioned runtime.
 
 ## 2026-12-10
 
