@@ -12,7 +12,7 @@
     <link rel="apple-touch-icon" href="assets/morrocoy-logo.png">
     <link rel="icon" href="assets/morrocoy-logo.png">
     <link rel="stylesheet" href="app-nav.css?v=data-diagnostic-1">
-    <link rel="stylesheet" href="teach-today.css?v=20261209-dictation-poster-1">
+    <link rel="stylesheet" href="teach-today.css?v=20261210-individual-teaching-1">
     <link rel="stylesheet" href="prefix-posters.css?v=20261105-prefix-1">
     <link rel="stylesheet" href="card-motion.css?v=20261031-card-motion-1">
     <link rel="stylesheet" href="reading-fluency.css?v=20261103-auto-3">
@@ -101,6 +101,7 @@
               <button id="ttAttendance" type="button" title="Confirm attendance" aria-haspopup="menu" aria-expanded="false" aria-controls="ttAttendancePanel">Attend</button>
               <div id="ttAttendancePanel" class="attendance-panel" role="menu" hidden></div>
             </span>
+            <button type="button" data-lesson-audience hidden>Who to teach</button>
             <button id="ttSaveLesson" type="button" title="Save lesson">Save</button>
           </div>
         </div>
@@ -321,6 +322,8 @@
       <button id="ttNotesToggle" type="button" title="Legacy drawing notes" hidden aria-hidden="true">Notes</button>
       <button id="ttLaserToggle" type="button" title="Temporary laser pointer" aria-pressed="false">Laser</button>
       <button id="ttLaserInputMode" type="button" title="Laser captures touch gestures for scooping" aria-pressed="true">Scoop</button>
+      <button type="button" data-lesson-audience title="Choose who to teach" hidden>Who</button>
+      <button type="button" data-pullout-attendance title="Mark the selected student present" hidden>Attend</button>
       <button id="ttDockTop" type="button" title="Top">Top</button>
       <div id="ttLaserScrollPad" class="laser-scroll-pad" role="region" tabindex="0"
         aria-label="Drag vertically to scroll the lesson while Scoop is active"
@@ -1180,7 +1183,10 @@
           <textarea id="ttWrapNote" rows="4" placeholder="What should future-you remember before the next lesson?"></textarea>
         </label>
         <div id="ttWrapRecommendation" class="wrap-recommendation"></div>
+        <p id="ttPulloutStatus" class="pullout-status" hidden></p>
         <div class="wrap-actions">
+          <button type="button" data-lesson-audience hidden>Switch student / group</button>
+          <button type="button" data-pullout-attendance hidden>Mark present</button>
           <button id="ttCompleteLesson" type="button">Complete lesson</button>
           <button id="ttWrapSavePdf" type="button">Save + PDF</button>
           <button id="ttWrapProfile" type="button">Student Profile</button>
@@ -1318,6 +1324,6 @@
     <script src="card-motion.js?v=20261031-card-motion-1"></script>
     <script src="intro-23.js?v=20261028-intro23-1"></script>
     <script src="intro-42.js?v=20261027-intro42-3"></script>
-    <script src="stage-app-bootstrap.js?v=20261022-charting-weekly-2" data-scripts="app.js?v=20261121-hfw-1|sync-safety.js?v=20261103-pdf-2|section9-passage-companions.js?v=section9-companion-7|developer-access.js|attendance-calendar.js?v=20261007-calendar-2|attendance-export.js?v=20261007-calendar-2|lesson-library.js?v=20261018-library-split-1|lesson-library-preview.js?v=20261018-library-split-1|charting-export.js?v=20261022-charting-weekly-2|charting-archive.js?v=20261022-charting-weekly-2|charting-export-ui.js?v=20261022-charting-weekly-2|lesson-progress.js?v=20261018-auto-progress-1|lesson-assessment-review.js?v=20261020-dictation-profile-1|home-sidebar.js?v=20261030-reader-ink-2|dictation-profile.js?v=20261020-dictation-profile-1|teach-today.js?v=20261209-dictation-poster-1|pwa-register.js|onboarding.js?v=lesson-assistant-3|add-group.js?v=20260828-roster-membership-2"></script>
+    <script src="stage-app-bootstrap.js?v=20261022-charting-weekly-2" data-scripts="app.js?v=20261121-hfw-1|sync-safety.js?v=20261103-pdf-2|section9-passage-companions.js?v=section9-companion-7|developer-access.js|attendance-calendar.js?v=20261210-individual-teaching-1|attendance-export.js?v=20261007-calendar-2|lesson-library.js?v=20261018-library-split-1|lesson-library-preview.js?v=20261018-library-split-1|charting-export.js?v=20261022-charting-weekly-2|charting-archive.js?v=20261022-charting-weekly-2|charting-export-ui.js?v=20261022-charting-weekly-2|lesson-progress.js?v=20261018-auto-progress-1|lesson-assessment-review.js?v=20261020-dictation-profile-1|home-sidebar.js?v=20261030-reader-ink-2|dictation-profile.js?v=20261020-dictation-profile-1|teach-today.js?v=20261210-individual-teaching-1|pwa-register.js|onboarding.js?v=lesson-assistant-3|add-group.js?v=20260828-roster-membership-2"></script>
   </body>
 </html>

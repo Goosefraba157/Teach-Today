@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-10
+
+- Added Whole group and Individual student choices when starting or continuing a V1 lesson. Switch students or return to whole-group teaching in the same lesson. Mark present saves only the selected student for that date. The lesson stays open through switches and Section 10. Split lessons keep Full lesson, Day 1 (A), and Day 2 (B).
+
 ## 2026-12-09
 
 - Fixed new Section 8 plans that showed four real words when Section 7 used most of the Reader page matches. The fifth slot can use another current-substep Dictation Book word. Restored 19 verified Substep 1.6 words and added an expandable list of additional Dictation Book choices. Earlier partial plans preserve their saved selections and show an editable fifth slot.

@@ -116,7 +116,7 @@ test("Home continuity uses direct fresh-ID actions without the iPad system confi
   const continuity = functionBody("ttRenderHomeContinuity", "ttCreateDemoGroup");
   assert.match(source, /function ttContinuityPlan\(groupId, planId\)/);
   assert.match(source, /function ttContinuityRecord\(groupId, planId\)/);
-  assert.match(source, /function ttResumeOpenPlanFromHome\(groupId, planId, sessionDate\)/);
+  assert.match(source, /function ttResumeOpenPlanFromHome\(groupId, planId, sessionDate, choice = null\)/);
   assert.match(source, /function ttCompleteOpenPlanFromHome\(groupId, planId, nextDate\)/);
   assert.match(continuity, /data-continuity-confirm-close/);
   assert.match(continuity, /ttResumeOpenPlanFromHome\(group\.id, openPlan\.id/);

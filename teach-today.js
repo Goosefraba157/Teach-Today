@@ -102,6 +102,9 @@ let ttDictationDateVisible = false;
 let ttStudentDisplayMode = localStorage.getItem("teachToday.studentDisplayMode") || "private";
 let ttNativeProjectionMode = "stage";
 let ttGroupDay = null; // "1" | "2" | null (null = show full group lesson)
+let ttPullout = null; // Teacher view only. Attendance is saved separately.
+let ttAudienceChanging = false;
+let ttPulloutAttendanceSaving = false;
 const ttStudentDisplayStorageKey = "teachToday.studentDisplayPayload.v1";
 const ttStudentDisplayChannel = "BroadcastChannel" in window ? new BroadcastChannel("teachTodayStudentDisplay.v1") : null;
 let ttStudentDisplayScreens = [];
@@ -2895,6 +2898,7 @@ function ttRender() {
   if (ttById("ttReaderLevel")) ttById("ttReaderLevel").value = lesson.readerLevel || group.readerLevel || "AB";
   ttFillStudents(group);
   ttFillFrontStudents(group);
+  ttRenderLessonAudience(group, lesson);
   ttRenderGroupSnapshot(group);
   ttRenderLessonIdentity(group, lesson);
   ttRenderLessonTabs();
@@ -3743,6 +3747,7 @@ function ttBackupCurrentStageState(options = {}) {
 
 function ttSetNativeProjectionMode(mode = "stage") {
   if (!ttIsNativeIpadShell()) return false;
+  if (mode === "mirror" && ttCurrentPullout()) return false;
   const nextMode = mode === "mirror" ? "mirror" : "stage";
   try {
     window.webkit?.messageHandlers?.teachTodayProjectionMode?.postMessage({ mode: nextMode });
@@ -3756,6 +3761,10 @@ function ttSetNativeProjectionMode(mode = "stage") {
 
 function ttEnableNativeTeacherMirror() {
   if (!ttIsNativeIpadShell()) return;
+  if (ttCurrentPullout()) {
+    ttShowBackupToast("Student Stage is active during individual teaching.", "warning");
+    return;
+  }
   const confirmed = window.confirm(
     "Mirror Teacher will project everything visible on this iPad, including student names, scores, notes, or open records. Continue only when the teacher screen is safe for students to see."
   );
@@ -3847,60 +3856,156 @@ function ttQueueStudentDisplayFollowSync() {
   });
 }
 
-function ttShowGroupDayPicker(group, callback) {
-  document.getElementById("ttGroupDayPickerModal")?.remove();
-  const last = group.lastGroupDay;
-  const lastAt = group.lastGroupDayAt ? new Date(group.lastGroupDayAt) : null;
-  let reminderText = "No previous day on record";
-  if (last && lastAt) {
-    const diff = Date.now() - lastAt.getTime();
-    const days = Math.floor(diff / 86400000);
-    const when = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-    reminderText = `Last taught: Day ${last} · ${when}`;
-  }
-  const modal = document.createElement("div");
-  modal.id = "ttGroupDayPickerModal";
-  modal.className = "gdp-backdrop";
-  modal.setAttribute("role", "dialog");
-  modal.setAttribute("aria-modal", "true");
-  modal.innerHTML = `
-    <div class="gdp-card">
-      <h2 class="gdp-title">Which day are you teaching?</h2>
-      <p class="gdp-reminder">${reminderText}</p>
-      <label class="gdp-date">Session date
-        <input type="date" value="${escapeHtml(ttLesson?.scheduledDate || ttTodayKey())}">
-      </label>
-      <div class="gdp-btns">
-        <button class="gdp-btn" data-gdp-day="1" type="button">
-          <strong>Day 1</strong>
-          <span>§1–5 + §9/10</span>
-        </button>
-        <button class="gdp-btn" data-gdp-day="2" type="button">
-          <strong>Day 2</strong>
-          <span>§1↺ · §2B · §6–8 + §9/10</span>
-        </button>
-      </div>
-      <button class="gdp-skip" type="button">Show full lesson (no filter)</button>
-    </div>`;
-  const close = (day) => {
-    const date = modal.querySelector(".gdp-date input")?.value || ttTodayKey();
-    modal.remove();
-    callback(day ? { day, date } : null);
-  };
-  modal.addEventListener("click", (e) => {
-    const dayBtn = e.target.closest("[data-gdp-day]");
-    if (dayBtn) {
-      const day = dayBtn.dataset.gdpDay;
-      group.lastGroupDay = day;
-      group.lastGroupDayAt = new Date().toISOString();
-      saveState();
-      close(day);
-      return;
+function ttCurrentPullout(group = ttActiveGroup(), lesson = ttLesson) {
+  return ttPullout?.groupId === group?.id && ttPullout?.lessonId === lesson?.id ? ttPullout : null;
+}
+
+function ttPulloutRoster(group, date) {
+  const roster = ttTeachingStudentEntries(group, date);
+  const eligible = roster.filter(entry => entry.homeGroupId === group.id && entry.studentId
+    && roster.filter(other => other.name === entry.name).length === 1);
+  const labeled = eligible.map(entry => ({ ...entry, label: ttRosterProfileById(entry.studentId)?.displayName || entry.name }));
+  return labeled.map(entry => labeled.filter(other => other.label === entry.label).length === 1
+    ? entry : { ...entry, label: entry.name });
+}
+
+function ttLiveStudents(group = ttActiveGroup(), date = ttTeachingDate(group)) {
+  const pullout = ttCurrentPullout(group);
+  if (!pullout) return ttTeachingStudents(group, date);
+  return ttPulloutRoster(group, pullout.date).filter(entry => entry.studentId === pullout.studentId).map(entry => entry.name);
+}
+
+function ttSetLessonAudience(group, lesson, choice) {
+  ttPullout = choice.studentId
+    ? { groupId: group.id, lessonId: lesson.id, studentId: choice.studentId, date: choice.date }
+    : null;
+  ttGroupDay = choice.day === "full" ? null : choice.day || null;
+  ttSection4ExitOverride = false;
+}
+
+function ttShowLessonSessionPicker(group, lesson, options = {}) {
+  const existing = ttById("ttLessonSessionPicker");
+  if (existing) return Promise.resolve(null);
+  const previousFocus = document.activeElement;
+  const pullout = ttCurrentPullout(group, lesson);
+  const date = ttAttendanceKey();
+  const roster = ttPulloutRoster(group, date);
+  const split = ["group", "part1", "part2"].includes(lesson.lessonType);
+  const selectedDay = options.day || (options.switching ? "full" : "1");
+  const dialog = document.createElement("dialog");
+  dialog.id = "ttLessonSessionPicker";
+  dialog.className = "gdp-card lesson-session-picker";
+  dialog.setAttribute("aria-labelledby", "ttLessonSessionTitle");
+  dialog.innerHTML = `<form>
+    <h2 id="ttLessonSessionTitle" class="gdp-title">${options.switching ? "Switch teaching session" : "Set up teaching session"}</h2>
+    ${split ? `<fieldset class="lesson-session-options"><legend>Lesson portion</legend>
+      ${[["full", "Full lesson"], ["1", "Day 1 (A)"], ["2", "Day 2 (B)"]].map(([value, label]) =>
+        `<label><input type="radio" name="portion" value="${value}" ${selectedDay === value ? "checked" : ""}><span>${label}</span></label>`).join("")}
+    </fieldset>` : ""}
+    <fieldset class="lesson-session-options"><legend>Who are you teaching?</legend>
+      <label><input type="radio" name="audience" value="group" ${pullout ? "" : "checked"}><span>Whole group</span></label>
+      <label><input type="radio" name="audience" value="individual" ${pullout ? "checked" : ""} ${roster.length ? "" : "disabled"}><span>Individual student</span></label>
+    </fieldset>
+    <fieldset class="lesson-session-options" data-session-students hidden><legend>Choose a student</legend>
+      ${roster.map(({ studentId, label }, index) =>
+        `<label><input type="radio" name="student" value="${index}" ${pullout?.studentId === studentId ? "checked" : ""}><span>${escapeHtml(label)}</span></label>`).join("")}
+    </fieldset>
+    ${options.date ? `<label class="gdp-date" data-session-date>Group session date <input type="date" value="${escapeHtml(options.date)}" required></label>` : ""}
+    <p data-session-individual-note hidden>Use the same lesson for each student. Mark attendance separately while teaching.</p>
+    <div class="lesson-session-actions"><button type="button" data-session-cancel>Cancel</button><button type="submit">${options.switching ? "Switch session" : "Start teaching"}</button></div>
+  </form>`;
+  const form = dialog.querySelector("form");
+  const fields = form.elements;
+  const update = () => {
+    const individual = fields.audience.value === "individual";
+    const students = dialog.querySelector("[data-session-students]");
+    students.hidden = !individual;
+    dialog.querySelector("[data-session-individual-note]").hidden = !individual;
+    const dateField = dialog.querySelector("[data-session-date]");
+    if (dateField) {
+      dateField.hidden = individual;
+      dateField.querySelector("input").disabled = individual;
     }
-    if (e.target.closest(".gdp-skip") || !e.target.closest(".gdp-card")) close(null);
+    dialog.querySelector('[type="submit"]').disabled = individual && !students.querySelector(":checked");
+  };
+  update();
+  ttSetNativeProjectionMode("stage");
+  return new Promise(resolve => {
+    const finish = choice => {
+      dialog.close();
+      dialog.remove();
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      resolve(choice);
+    };
+    dialog.addEventListener("cancel", event => { event.preventDefault(); finish(null); });
+    dialog.querySelector("[data-session-cancel]").addEventListener("click", () => finish(null));
+    form.addEventListener("change", update);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const individual = fields.audience.value === "individual";
+      const selected = dialog.querySelector('[name="student"]:checked');
+      const studentId = individual && selected ? roster[Number(selected.value)]?.studentId : "";
+      if (individual && !studentId) return;
+      finish({ studentId, day: fields.portion?.value || "full",
+        date: individual ? date : dialog.querySelector('input[type="date"]')?.value || "" });
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    form.querySelector('input:checked')?.focus();
   });
-  document.body.appendChild(modal);
-  modal.querySelector("[data-gdp-day]")?.focus();
+}
+
+function ttRenderLessonAudience(group = ttActiveGroup(), lesson = ttLesson) {
+  const pullout = ttCurrentPullout(group, lesson);
+  const plan = ttCurrentPlan();
+  const open = plan && !plan.combinedParticipation && !["Complete", "Incomplete", "Test"].includes(plan.status)
+    && group.schoolYearId === appState.activeSchoolYearId;
+  document.querySelectorAll("[data-lesson-audience]").forEach(button => { button.hidden = !open; });
+  document.querySelectorAll("[data-pullout-attendance]").forEach(button => { button.hidden = !open || !pullout; });
+  document.body.classList.toggle("individual-teaching", Boolean(pullout));
+  const status = ttById("ttPulloutStatus");
+  if (status) {
+    const entry = pullout && ttPulloutRoster(group, pullout.date).find(item => item.studentId === pullout.studentId);
+    status.hidden = !pullout;
+    status.textContent = pullout ? `Teaching ${entry?.label || "selected student"} individually` : "";
+  }
+}
+
+async function ttChangeLessonAudience() {
+  if (ttAudienceChanging || ttPulloutAttendanceSaving || ttLessonCompletionInFlight) return;
+  const group = ttActiveGroup();
+  const lesson = ttLesson;
+  const plan = ttCurrentPlan();
+  if (!plan || plan.combinedParticipation || !ttContinuityPlan(group.id, plan.id)) return;
+  const choice = await ttShowLessonSessionPicker(group, lesson, { day: ttGroupDay, switching: true });
+  if (!choice || ttAudienceChanging || ttPulloutAttendanceSaving || ttLessonCompletionInFlight) return;
+  ttAudienceChanging = true;
+  try {
+    if (!(await ttEnsureStageStorageReady()) || group !== ttActiveGroup() || lesson !== ttLesson
+      || plan !== ttCurrentPlan() || !ttContinuityPlan(group.id, plan.id)) return;
+    if (choice.studentId && !ttPulloutRoster(group, choice.date).some(entry => entry.studentId === choice.studentId)) return;
+    await ttFinalizeSection4Record({ automatic: true });
+    if (ttChartCard?.dataset.activeChartRecordId) await saveState();
+    if (group !== ttActiveGroup() || lesson !== ttLesson || plan !== ttCurrentPlan()) return;
+    if (!choice.studentId && choice.day !== "full") {
+      plan.activeDay = choice.day;
+      lesson.activeGroupDay = choice.day;
+      const date = plan.sessions?.[choice.day]?.date || (choice.day === "2" && plan.plannedDay2Date) || ttTeachingDate(group, lesson);
+      plan.sessions ||= {};
+      plan.sessions[choice.day] ||= { date, status: "In progress", startedAt: new Date().toISOString() };
+      lesson.scheduledDate = date;
+      await saveState();
+    }
+    if (ttChartCard) resetLiveCharting(ttChartCard);
+    ttSection4WasVisible = false;
+    ttSetLessonAudience(group, lesson, choice);
+    ttRender();
+    window.scrollTo({ top: 0 });
+  } catch (error) {
+    ttShowBackupToast(`Could not switch teaching sessions. ${error.message || error}`, "warning");
+  } finally {
+    ttAudienceChanging = false;
+  }
 }
 
 function ttUpdateGroupDayButtons() {
@@ -3910,6 +4015,7 @@ function ttUpdateGroupDayButtons() {
 }
 
 function ttSetGroupDay(day) {
+  if (ttAudienceChanging || ttPulloutAttendanceSaving) return;
   // Toggle: clicking the already-active day clears the selection (show full lesson)
   ttGroupDay = ttGroupDay === day ? null : day;
   document.body.classList.remove("group-day-1", "group-day-2");
@@ -3917,7 +4023,7 @@ function ttSetGroupDay(day) {
   // Update all day-toggle button states (ribbon + dock)
   ttUpdateGroupDayButtons();
   ttInitSectionCompletion();
-  if (ttLesson && ttGroupDay) {
+  if (ttLesson && ttGroupDay && !ttCurrentPullout()) {
     ttLesson.activeGroupDay = ttGroupDay;
     const plan = ttCurrentPlan();
     if (plan) {
@@ -3948,7 +4054,7 @@ function ttInitSectionCompletion() {
     const target = visible[index + 1];
     next.href = target ? `#${target}` : "#ttWrapUpPanel";
     if (target === "ttSection7Hfw") next.textContent = "Next: 7 HFW";
-    else next.textContent = target ? `Next: Section ${ttSectionDisplayName(target)}` : "Review & finish lesson";
+    else next.textContent = target ? `Next: Section ${ttSectionDisplayName(target)}` : "Lesson wrap-up";
   };
   document.querySelectorAll(".teach-card[id^='section']").forEach((card) => {
     const sectionId = card.id;
@@ -3960,6 +4066,7 @@ function ttInitSectionCompletion() {
       const head = card.querySelector(".section-head");
       if (head) head.appendChild(btn);
     }
+    btn.hidden = Boolean(ttCurrentPullout());
     const state = progress[sectionId] || ttLesson?.completedSections?.[sectionId] || "unmarked";
     btn.textContent = state === "done" ? "✓ Finished" : state === "skipped" ? "Skipped" : state === "inprogress" ? "In progress" : "Not started";
     btn.className = `section-done-btn ${state}`;
@@ -3993,6 +4100,7 @@ function ttSectionProgressContext() {
   const group = ttActiveGroup();
   const lesson = ttLesson;
   const plan = ttCurrentPlan();
+  if (ttCurrentPullout(group, lesson)) return null;
   return window.TeachTodayLessonProgress?.canTrack({ group, lesson, plan,
     activeSchoolYearId: appState.activeSchoolYearId,
     homeMode: document.body.classList.contains("home-mode") }) ? { group, lesson, plan } : null;
@@ -5109,27 +5217,33 @@ async function ttCompleteOpenPlanFromHome(groupId, planId, nextDate) {
   return true;
 }
 
-async function ttResumeOpenPlanFromHome(groupId, planId, sessionDate) {
+async function ttResumeOpenPlanFromHome(groupId, planId, sessionDate, choice = null) {
   if (!(await ttEnsureStageStorageReady())) return false;
   const current = ttContinuityPlan(groupId, planId);
   if (!current) return false;
   const { group, plan, lesson } = current;
-  const day = ttPlanSessionDay(plan, lesson);
-  const date = sessionDate || plan.sessions?.[day]?.date || lesson.scheduledDate || plan.scheduledDate || ttTodayKey();
+  const savedDay = ttPlanSessionDay(plan, lesson);
+  const day = choice?.day && choice.day !== "full" && !choice.studentId ? choice.day : savedDay;
+  const date = (!choice?.studentId && choice?.date) || (day === savedDay && sessionDate) || plan.sessions?.[day]?.date
+    || (day === "2" && plan.plannedDay2Date) || lesson.scheduledDate || plan.scheduledDate || ttTodayKey();
+  if (choice?.studentId && !ttPulloutRoster(group, choice.date).some(entry => entry.studentId === choice.studentId)) return false;
   appState.selectedGroupId = group.id;
   ttPlannerGroupId = group.id;
   group.activeLessonPlanId = plan.id;
-  plan.sessions ||= {};
-  plan.sessions[day] = {
-    ...plan.sessions[day],
-    date,
-    status: "In progress",
-    startedAt: plan.sessions[day]?.startedAt || new Date().toISOString()
-  };
-  plan.activeDay = day;
-  plan.status = "In progress";
-  lesson.scheduledDate = date;
-  lesson.activeGroupDay = day;
+  if (!choice?.studentId) {
+    plan.sessions ||= {};
+    plan.sessions[day] = {
+      ...plan.sessions[day],
+      date,
+      status: "In progress",
+      startedAt: plan.sessions[day]?.startedAt || new Date().toISOString()
+    };
+    plan.activeDay = day;
+    plan.status = "In progress";
+    lesson.scheduledDate = date;
+    lesson.activeGroupDay = day;
+  }
+  if (choice) ttSetLessonAudience(group, lesson, choice);
   const opened = ttOpenPlanInApp(plan.id, group.id);
   if (!opened || !ttLesson?.savedPlanId) return false;
   await window.TeachTodayStageStorage?.flush?.();
@@ -5316,7 +5430,7 @@ function ttFillLessonControls(group) {
 function ttFillStudents(group) {
   const select = ttById("ttStudent");
   select.innerHTML = "";
-  const students = ttTeachingStudents(group);
+  const students = ttLiveStudents(group);
   if (!students.includes(group.activeStudent)) group.activeStudent = students[0] || "";
   students.forEach((student) => {
     const option = document.createElement("option");
@@ -5330,7 +5444,7 @@ function ttFillStudents(group) {
 function ttFillFrontStudents(group) {
   const container = ttById("ttFrontStudents");
   container.innerHTML = "";
-  ttTeachingStudents(group).forEach((student) => {
+  ttLiveStudents(group).forEach((student) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `front-student${student === group.activeStudent ? " active" : ""}`;
@@ -5362,6 +5476,97 @@ function ttAttendanceSession(group = ttActiveGroup(), dayKey = ttAttendanceKey()
     };
   }
   return appState.attendanceSessions[group.id][dayKey] || null;
+}
+
+// Build a dated ledger entry without changing any of the other students' statuses.
+function ttPulloutAttendanceUpdate(session, legacy, entry, identity, roster, now) {
+  const attendance = { ...legacy, ...session?.attendance };
+  const byId = { ...session?.attendanceByStudentId };
+  const known = [byId[entry.studentId], ...entry.names.map(name => attendance[name])];
+  const links = [...(session?.planIds || []), ...(session?.combinedPlanIds || [])];
+  // A group/day ledger cannot associate different lesson plans with separate students.
+  const hasUnlinkedAttendance = !links.length && [...Object.values(attendance), ...Object.values(byId)].some(value => typeof value === "boolean");
+  if (session?.status === "no-session" || known.includes(false) || hasUnlinkedAttendance || links.some(id => id !== identity.planId)) {
+    return { conflict: true };
+  }
+  if (session?.status === "confirmed" && known.includes(true) && links.includes(identity.planId)) {
+    return { alreadyPresent: true };
+  }
+  attendance[entry.name] = true;
+  byId[entry.studentId] = true;
+  const parts = [...(session?.lessonParts || [])];
+  if (["1", "2"].includes(identity.part)) parts.push(identity.part);
+  return { session: {
+    ...session,
+    date: identity.date,
+    status: "confirmed",
+    attendance,
+    attendanceByStudentId: byId,
+    partialAttendance: roster.some(student => ![true, false].includes(byId[student.studentId] ?? attendance[student.name])),
+    planIds: [identity.planId],
+    lessonNumbers: [...new Set([...(session?.lessonNumbers || []), identity.lessonNumber])],
+    lessonParts: [...new Set(parts)].sort(),
+    createdAt: session?.createdAt || now,
+    confirmedAt: session?.confirmedAt || now,
+    updatedAt: now,
+    audit: [...(session?.audit || []), { at: now, action: "individual-present", studentId: entry.studentId, planId: identity.planId }]
+  } };
+}
+
+async function ttMarkPulloutPresent() {
+  if (ttPulloutAttendanceSaving || ttAudienceChanging || ttLessonCompletionInFlight) return;
+  const group = ttActiveGroup();
+  const plan = ttCurrentPlan();
+  const pullout = ttCurrentPullout(group);
+  if (!pullout || !plan || !ttContinuityPlan(group.id, plan.id)) return;
+  const selected = ttPulloutRoster(group, pullout.date).find(item => item.studentId === pullout.studentId);
+  if (!selected) return;
+  ttSetNativeProjectionMode("stage");
+  if (!window.confirm(`Mark ${selected.label} present for Lesson ${ttPlanLessonNumber(plan, ttLesson, group)} on ${ttLongLessonDate(pullout.date)}?`)) return;
+  ttPulloutAttendanceSaving = true;
+  try {
+    if (!(await ttEnsureStageStorageReady()) || group !== ttActiveGroup() || plan !== ttCurrentPlan()
+      || pullout !== ttCurrentPullout(group) || !ttContinuityPlan(group.id, plan.id)) return;
+    const { date } = pullout;
+    const entry = ttPulloutRoster(group, date).find(item => item.studentId === pullout.studentId);
+    if (!entry || entry.name !== selected.name) return;
+    const previous = ttAttendanceSession(group, date);
+    const sessions = appState.attendanceSessions[group.id];
+    const records = appState.attendanceRecords[group.id] ||= {};
+    const legacy = records[date];
+    const names = [entry.name, ...Object.keys(group.studentIds || {}).filter(name => group.studentIds[name] === entry.studentId)];
+    const result = ttPulloutAttendanceUpdate(previous, legacy, { ...entry, names }, {
+      date, planId: plan.id, lessonNumber: ttPlanLessonNumber(plan, ttLesson, group), part: ttGroupDay
+    }, ttTeachingStudentEntries(group, date), new Date().toISOString());
+    if (result.conflict) {
+      ttShowBackupToast("This date has conflicting attendance or a different lesson on file. Review it in Attendance before making a correction.", "warning");
+      return;
+    }
+    if (result.alreadyPresent) {
+      ttShowBackupToast("This student is already marked present for this lesson and date.", "success");
+      return;
+    }
+    const next = result.session;
+    sessions[date] = next;
+    records[date] = { ...next.attendance };
+    try {
+      await saveState();
+    } catch (error) {
+      if (sessions[date] === next) {
+        if (previous) sessions[date] = previous; else delete sessions[date];
+        if (legacy) records[date] = legacy; else delete records[date];
+      }
+      throw error;
+    }
+    ttRenderAttendancePanel(group);
+    ttRenderWrapUpPanel(group, ttLesson);
+    ttUpdateAttendanceReminder();
+    ttShowBackupToast("Individual attendance saved on this device.", "success");
+  } catch (error) {
+    ttShowBackupToast(`Attendance could not be saved. ${error.message || error}`, "warning");
+  } finally {
+    ttPulloutAttendanceSaving = false;
+  }
 }
 
 function ttTodaysAttendance(group = ttActiveGroup(), dayKey = ttAttendanceKey()) {
@@ -5396,7 +5601,7 @@ function ttUpdateAttendanceReminder() {
     && ttById("ttHomeSchoolYear").value !== appState.activeSchoolYearId;
   const { group, lessonNumber } = ttAttendanceContext();
   const session = group ? ttAttendanceSession(group) : null;
-  const resolved = (session && ["confirmed", "no-session"].includes(session.status))
+  const resolved = (session && !session.partialAttendance && ["confirmed", "no-session"].includes(session.status))
     || Boolean(group?.attendanceDayReasons?.[ttAttendanceKey()]?.reason);
   button.hidden = !group || viewingArchive || resolved;
   if (!button.hidden) {
@@ -5453,7 +5658,7 @@ function ttQueueAttendanceActivitySave() {
 
 function ttRecordSectionInteraction(sectionId, source = "control") {
   const modal = ttById("ttAttendanceSessionModal");
-  if (!sectionId || document.body.classList.contains("home-mode") || (modal && !modal.hidden)) return;
+  if (!sectionId || ttCurrentPullout() || document.body.classList.contains("home-mode") || (modal && !modal.hidden)) return;
   ttTrackLessonSectionActivity(sectionId);
   const group = ttActiveGroup();
   const activity = ttAttendanceActivity(group, ttAttendanceKey(), true);
@@ -5587,7 +5792,7 @@ function ttOpenAttendanceSessionModal(dayKey = ttAttendanceKey(), options = {}) 
     if (attendance[name] === undefined && existing?.attendanceByStudentId?.[studentId] !== undefined) attendance[name] = existing.attendanceByStudentId[studentId];
   });
   const sessionStudents = ttTeachingStudents(group, dayKey);
-  if (!existing) sessionStudents.forEach((student) => {
+  if (!existing && !ttCurrentPullout(group)) sessionStudents.forEach((student) => {
     if (attendance[student] === undefined) attendance[student] = true;
   });
   const activity = ttAttendanceActivity(group, dayKey);
@@ -5712,6 +5917,7 @@ function ttSyncCombinedAttendanceToSourceGroups(hostGroup, dayKey, hostSession, 
 }
 
 function ttConfirmAttendanceSession(group, dayKey, identity = {}) {
+  if (ttPulloutAttendanceSaving) return;
   const values = ttAttendanceModalValues();
   if (values.unmarked) {
     alert(`Mark all ${values.unmarked} remaining student${values.unmarked === 1 ? "" : "s"} present or absent before confirming.`);
@@ -5727,7 +5933,8 @@ function ttConfirmAttendanceSession(group, dayKey, identity = {}) {
     sectionActivity: ttClone(session.sectionActivity || {}),
     planIds: ttClone(session.planIds || []),
     lessonNumbers: ttClone(session.lessonNumbers || []),
-    note: session.note || ""
+    note: session.note || "",
+    ...(session.partialAttendance ? { partialAttendance: true } : {})
   };
   session.status = "confirmed";
   session.attendance = values.attendance;
@@ -5736,6 +5943,7 @@ function ttConfirmAttendanceSession(group, dayKey, identity = {}) {
     if (studentId) result[studentId] = present;
     return result;
   }, {});
+  delete session.partialAttendance;
   session.note = values.note;
   session.lessonParts = [...new Set(values.parts)].sort();
   const detectedActivity = ttAttendanceActivity(group, dayKey);
@@ -5766,6 +5974,7 @@ function ttConfirmAttendanceSession(group, dayKey, identity = {}) {
 }
 
 function ttSaveNoAttendanceSession(group, dayKey, identity = {}) {
+  if (ttPulloutAttendanceSaving) return;
   const session = ttAttendanceSession(group, dayKey, true);
   const previous = session.status === "unconfirmed" ? null : {
     status: session.status,
@@ -5775,11 +5984,13 @@ function ttSaveNoAttendanceSession(group, dayKey, identity = {}) {
     sectionActivity: ttClone(session.sectionActivity || {}),
     planIds: ttClone(session.planIds || []),
     lessonNumbers: ttClone(session.lessonNumbers || []),
-    note: session.note || ""
+    note: session.note || "",
+    ...(session.partialAttendance ? { partialAttendance: true } : {})
   };
   session.status = "no-session";
   session.attendance = {};
   session.attendanceByStudentId = {};
+  delete session.partialAttendance;
   session.note = ttById("ttAttendanceSessionNote")?.value.trim() || "";
   session.lessonParts = [];
   session.sectionActivity = {};
@@ -5810,10 +6021,14 @@ function ttRenderAttendancePanel(group) {
   if (!panel) return;
   const session = ttAttendanceSession(group);
   const attendance = session?.status === "confirmed" ? session.attendance : {};
-  panel.innerHTML = ttTeachingStudents(group).map((student) => {
+  const pullout = ttCurrentPullout(group);
+  const students = pullout ? ttLiveStudents(group) : ttTeachingStudents(group);
+  panel.innerHTML = students.map((student) => {
     const status = attendance[student] === true ? "Present" : attendance[student] === false ? "Absent" : "Not marked";
     return `<span class="attendance-chip ${status === "Present" ? "present" : status === "Absent" ? "absent" : ""}">${status} - ${escapeHtml(student)}</span>`;
-  }).join("") + `<button type="button" class="attendance-panel-edit" data-open-attendance>${session?.status === "confirmed" ? "Edit today's attendance" : "Confirm today's attendance"}</button><button type="button" class="attendance-panel-history" data-open-attendance-history>Edit previous dates</button>`;
+  }).join("") + (pullout ? '<button type="button" class="attendance-panel-edit" data-attend-individual>Mark student present</button>' : "")
+    + `<button type="button" class="attendance-panel-edit" data-open-attendance>${pullout ? "Review group attendance" : session?.status === "confirmed" ? "Edit today's attendance" : "Confirm today's attendance"}</button><button type="button" class="attendance-panel-history" data-open-attendance-history>Edit previous dates</button>`;
+  panel.querySelector("[data-attend-individual]")?.addEventListener("click", ttMarkPulloutPresent);
   panel.querySelector("[data-open-attendance]")?.addEventListener("click", () => ttOpenAttendanceSessionModal());
   panel.querySelector("[data-open-attendance-history]")?.addEventListener("click", () => ttOpenAttendanceSessionModal(ttAttendanceKey(), { history: true }));
 }
@@ -5995,7 +6210,7 @@ function ttAttendanceCentralDayHtml(day, groups) {
     const dayReason = group.attendanceDayReasons?.[dayKey];
     const reasonLabel = status === "confirmed" ? "" : dayReason?.reason || (status === "no-session" ? session?.note : district?.blackout ? district.label : "");
     const reviewClass = ttAttendanceReviewEnabled && review.missing.some((g) => g.id === group.id) ? " ac-review-day" : "";
-    return `<article class="ac-day-card ${status}${reviewClass}"><header><div><span>${escapeHtml(group.time || "Time not set")}</span><h3>${escapeHtml(group.name || "Group")}</h3></div><b>${status === "confirmed" ? "Attendance confirmed" : reasonLabel || (status === "no-session" ? "No session" : status === "review" ? "Needs review" : "Not recorded")}</b></header>
+    return `<article class="ac-day-card ${status}${reviewClass}"><header><div><span>${escapeHtml(group.time || "Time not set")}</span><h3>${escapeHtml(group.name || "Group")}</h3></div><b>${status === "confirmed" ? (session?.partialAttendance ? "Partial attendance" : "Attendance confirmed") : reasonLabel || (status === "no-session" ? "No session" : status === "review" ? "Needs review" : "Not recorded")}</b></header>
       <div class="ac-day-facts"><p><strong>Lesson</strong>${plan ? `Lesson ${escapeHtml(ttPlanLessonNumber(plan, lesson, group))} · ${escapeHtml(lesson.substep || plan.substep || "")}${page ? ` · chart p. ${escapeHtml(page)}` : ""}` : "No lesson linked"}</p><p><strong>Present</strong>${escapeHtml(present.join(", ") || "—")}</p><p><strong>Absent</strong>${escapeHtml(absent.join(", ") || "—")}</p></div>
       ${dayReason?.note && status !== "confirmed" ? `<p class="ac-day-note">${escapeHtml(dayReason.note)}</p>` : ""}${dayReason?.audit?.length ? `<details><summary>Reason history</summary>${dayReason.audit.map((entry) => `<p>${escapeHtml(formatDateTime(new Date(entry.at)))} · ${escapeHtml(entry.reason || "Cleared")}${entry.note ? ` · ${escapeHtml(entry.note)}` : ""}</p>`).join("")}</details>` : ""}${ttAttendanceCentralPerformanceHtml(group, plan, dayKey)}${session?.note ? `<p class="ac-day-note"><strong>Group-day note:</strong> ${escapeHtml(session.note)}</p>` : ""}
       <footer><button type="button" data-ac-attendance="${escapeHtml(group.id)}" data-ac-date="${dayKey}">${session ? "Edit attendance / note" : "Add attendance / note"}</button>${plan ? `<button type="button" data-ac-plan="${escapeHtml(plan.id)}" data-ac-group="${escapeHtml(group.id)}">Open lesson</button>${String(plan.status || "").toLowerCase().includes("complete") ? `<button type="button" data-ac-pdf="${escapeHtml(plan.id)}" data-ac-group="${escapeHtml(group.id)}">Open completed PDF</button>` : ""}` : ""}<button type="button" data-edit-group="${escapeHtml(group.id)}">Edit group time</button></footer></article>`;
@@ -6578,6 +6793,8 @@ function ttShowHomeScreen(groupId = ttPlannerGroupId || ttActiveGroup().id) {
   document.body.classList.remove("lesson-launching", "lesson-home-exit", "lesson-flow-enter", "legacy-full-lesson-mode");
   document.body.classList.remove("group-day-1", "group-day-2");
   ttGroupDay = null;
+  ttPullout = null;
+  document.body.classList.remove("individual-teaching");
   ttPlannerGroupId = groupId;
   const home = ttById("ttHomeScreen");
   const flow = document.querySelector(".teach-flow");
@@ -6863,9 +7080,11 @@ function ttRenderHomeContinuity(enabled = true) {
   };
   ["input", "change"].forEach((eventName) => plannedDay2Input?.addEventListener(eventName, savePlannedDay2Date));
   container.querySelector('[data-continuity="resume"]')?.addEventListener("click", async () => {
+    const choice = await ttShowLessonSessionPicker(group, lesson, { day });
+    if (!choice) return;
     showActionStatus("Opening the saved lesson…");
     try {
-      const resumed = await ttResumeOpenPlanFromHome(group.id, openPlan.id, container.querySelector("[data-continuity-session-date]")?.value || sessionDate);
+      const resumed = await ttResumeOpenPlanFromHome(group.id, openPlan.id, container.querySelector("[data-continuity-session-date]")?.value || sessionDate, choice);
       if (!resumed) showActionStatus("This lesson could not be reopened. Its saved work remains preserved.", true);
     } catch (error) {
       console.error("Teach Today could not resume the selected lesson:", error);
@@ -6877,20 +7096,18 @@ function ttRenderHomeContinuity(enabled = true) {
       showActionStatus("This lesson plan could not be opened for editing. Its saved version remains unchanged.", true);
     }
   });
-  container.querySelector('[data-continuity="day2"]')?.addEventListener("click", () => {
-    const date = container.querySelector("[data-continuity-date]")?.value || openPlan.plannedDay2Date || ttTodayKey();
-    openPlan.plannedDay2Date = date;
-    saveState();
-    ttOpenPlanInApp(openPlan.id);
-    ttLesson.activeGroupDay = "2";
-    ttLesson.scheduledDate = date;
-    openPlan.activeDay = "2";
-    openPlan.sessions ||= {};
-    openPlan.sessions["2"] = { date, status: "In progress", startedAt: new Date().toISOString() };
-    delete openPlan.plannedDay2Date;
-    ttSetGroupDay("2");
-    ttSaveCurrentLesson({ render: false, starting: true, reason: "Started Day 2" });
-    ttOpenTeachFlow({ transition: false, presentation: true });
+  container.querySelector('[data-continuity="day2"]')?.addEventListener("click", async () => {
+    const date = container.querySelector("[data-continuity-date]")?.value || plannedDay2Date;
+    const choice = await ttShowLessonSessionPicker(group, lesson, { day: "2" });
+    if (!choice) return;
+    if (!choice.studentId && choice.day === "2") choice.date = date;
+    try {
+      if (!(await ttResumeOpenPlanFromHome(group.id, openPlan.id, sessionDate, choice))) {
+        showActionStatus("This lesson could not be reopened. Its saved work remains preserved.", true);
+      }
+    } catch (error) {
+      showActionStatus(`Could not open the lesson. ${error.message || error}`, true);
+    }
   });
   container.querySelector('[data-continuity="complete-day1"]')?.addEventListener("click", async () => {
     const completedDate = container.querySelector("[data-continuity-session-date]")?.value || sessionDate;
@@ -9823,7 +10040,7 @@ function ttUsePlannerDefaults() {
   ttRenderHomeModePicker(true);
 }
 
-function ttBuildPlannerLesson(options = {}) {
+async function ttBuildPlannerLesson(options = {}) {
   const group = ttPlannerGroup();
   if (!group) return;
   const openPlan = ttActiveOpenPlan(group);
@@ -9834,7 +10051,13 @@ function ttBuildPlannerLesson(options = {}) {
     return;
   }
   const draft = ttEnsurePlannerDraft(group);
-  group.preferredLessonType = ttNormalizeLessonType(draft.lessonType || ttPreferredLessonType(group));
+  const lessonType = ttNormalizeLessonType(draft.lessonType || ttPreferredLessonType(group));
+  const choice = options.startTeaching && !editingOpenPlan
+    ? await ttShowLessonSessionPicker(group, { lessonType }, { date: ["group", "part1", "part2"].includes(lessonType) ? draft.scheduledDate || ttTodayKey() : "" })
+    : null;
+  if (options.startTeaching && !editingOpenPlan && (!choice || group !== ttPlannerGroup() || ttActiveOpenPlan(group))) return;
+  if (choice?.studentId && !ttPulloutRoster(group, choice.date).some(entry => entry.studentId === choice.studentId)) return;
+  group.preferredLessonType = lessonType;
   appState.selectedGroupId = group.id;
   group.substep = draft.substep || group.substep;
   group.readerLevel = draft.level || group.readerLevel || "AB";
@@ -9877,23 +10100,13 @@ function ttBuildPlannerLesson(options = {}) {
   }
   ttSaveDraftLesson({ status: false });
   saveState();
-  const lessonTypeForPicker = (ttLesson?.lessonType === "part1" || ttLesson?.lessonType === "part2") ? "group" : (ttLesson?.lessonType || "full");
-  if (lessonTypeForPicker === "group") {
-    ttShowGroupDayPicker(group, (choice) => {
-      const day = choice && typeof choice === "object" ? choice.day : choice;
-      const scheduledDate = choice && typeof choice === "object" ? choice.date : ttLesson.scheduledDate;
-      if (day) {
-        ttLesson.activeGroupDay = day;
-        ttLesson.scheduledDate = scheduledDate || ttLesson.scheduledDate || ttTodayKey();
-        ttSetGroupDay(day);
-      }
-      if (options.startTeaching) ttStartCurrentLesson();
-      else ttOpenTeachFlow(options.openOptions || {});
-    });
-  } else {
-    if (options.startTeaching) ttStartCurrentLesson();
-    else ttOpenTeachFlow(options.openOptions || {});
+  if (choice && !choice.studentId) {
+    if (choice.day !== "full") ttLesson.activeGroupDay = choice.day;
+    ttLesson.scheduledDate = choice.date || ttLesson.scheduledDate;
   }
+  if (choice) ttSetLessonAudience(group, ttLesson, choice);
+  if (options.startTeaching) await ttStartCurrentLesson();
+  else ttOpenTeachFlow(options.openOptions || {});
 }
 
 function ttOpenPlannerPreviewSection(sectionNumber) {
@@ -10885,7 +11098,7 @@ function ttFillEncodingStudentGrid(container, section, label, items = []) {
     <div class="encoding-student-grid"></div>
   `;
   const grid = container.querySelector(".encoding-student-grid");
-  ttTeachingStudents(group).forEach((student) => {
+  ttLiveStudents(group).forEach((student) => {
     const studentId = ttStudentIdForName(student, group);
     const belongsToStudent = (record) => record.studentId
       ? record.studentId === studentId
@@ -11062,7 +11275,7 @@ function ttSelectEncodingItem(button, section, category, value) {
 
 function ttToggleEncodingForActiveStudent(button, section, category, value) {
   const group = ttActiveGroup();
-  const student = group.activeStudent || ttTeachingStudents(group)[0];
+  const student = group.activeStudent || ttLiveStudents(group)[0];
   ttToggleEncodingObservation(button, student, section, category, "encoding miss", value);
 }
 
@@ -13355,6 +13568,7 @@ function ttRenderIntro21() {
 function ttUpdateIntroDisplayControls() {
   const mirrorButton = ttById("ttIntroMirrorToggle");
   if (mirrorButton) {
+    mirrorButton.hidden = Boolean(ttCurrentPullout());
     mirrorButton.textContent = ttIntroTeacherMirror ? "Use Stage view" : "Mirror teacher";
     mirrorButton.classList.toggle("active", ttIntroTeacherMirror);
     mirrorButton.setAttribute("aria-pressed", String(ttIntroTeacherMirror));
@@ -13362,6 +13576,7 @@ function ttUpdateIntroDisplayControls() {
 }
 
 function ttToggleIntroTeacherMirror() {
+  if (ttCurrentPullout()) return;
   ttIntroTeacherMirror = !ttIntroTeacherMirror;
   if (ttIsNativeIpadShell()) {
     ttSetNativeProjectionMode(ttIntroTeacherMirror ? "mirror" : "stage");
@@ -14712,7 +14927,7 @@ async function ttStartCurrentLesson() {
       presentation: true,
       afterOpen: () => {
         ttStartPaceGuide();
-        ttSetAttendancePanel(true, { scroll: true, focus: true });
+        if (!ttCurrentPullout()) ttSetAttendancePanel(true, { scroll: true, focus: true });
       }
     });
   } catch (error) {
@@ -18800,6 +19015,10 @@ function ttOpenPlanInApp(planId, preferredGroupId = "", visitedPlanIds = new Set
     // than stranding the teacher or changing any saved evidence.
   }
   if (!found?.plan?.lessons?.[0]) return false;
+  if (ttPullout && !ttCurrentPullout(found.group, found.plan.lessons[0])) {
+    ttPullout = null;
+    ttGroupDay = null;
+  }
   appState.selectedGroupId = found.group.id;
   ttLesson = ttClone(found.plan.lessons[0]);
   ttLesson.savedPlanId = found.plan.id;
@@ -20101,7 +20320,7 @@ function ttRenderSection4History() {
   const panel = ttById("ttSection4History");
   if (!panel) return;
   const group = ttActiveGroup();
-  const students = ttTeachingStudents(group);
+  const students = ttLiveStudents(group);
   const selectedStudent = students.includes(panel.dataset.student)
     ? panel.dataset.student
     : group.activeStudent || students[0] || "";
@@ -20307,7 +20526,7 @@ function ttRecheckSection4Words() {
 function ttFillStudentPills(group) {
   const container = ttById("ttStudentPills");
   container.innerHTML = "";
-  ttTeachingStudents(group).forEach((student) => {
+  ttLiveStudents(group).forEach((student) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `student-pill${student === group.activeStudent ? " active" : ""}`;
@@ -20396,6 +20615,7 @@ window.ttRefreshSection4StudentPills = () => {
 
 async function ttSelectStudent(student) {
   const group = ttActiveGroup();
+  if (!ttLiveStudents(group).includes(student)) return false;
   const changingStudent = student !== group.activeStudent;
   if (changingStudent) {
     await ttFinalizeSection4Record({ automatic: true });
@@ -20427,7 +20647,7 @@ async function ttSelectStudent(student) {
 
 async function ttEnsureSection4AttemptReady() {
   const group = ttActiveGroup();
-  const student = group.activeStudent || ttTeachingStudents(group)[0] || "";
+  const student = group.activeStudent || ttLiveStudents(group)[0] || "";
   if (!student || !ttChartCard) return false;
   const activeRecordId = ttChartCard.dataset.activeChartRecordId || "";
   const savedRecords = ttCurrentLessonChartRecords(student, group);
@@ -20448,7 +20668,8 @@ async function ttEnsureSection4AttemptReady() {
 function ttSection4ExpectedStudents() {
   const group = ttActiveGroup();
   const dayKey = dateKey(ttLesson?.scheduledDate || ttTeachingDate(group));
-  const students = ttTeachingStudents(group, dayKey);
+  const students = ttLiveStudents(group, dayKey);
+  if (ttCurrentPullout(group)) return students;
   const session = ttAttendanceSession(group, dayKey);
   if (session?.status !== "confirmed") return students;
   const attendance = ttTodaysAttendance(group, dayKey);
@@ -21528,7 +21749,18 @@ function ttBind() {
     if (await appStateSwitchGroup(event.target.value)) return;
   });
 
-  ttById("ttHome")?.addEventListener("click", () => {
+  ttById("ttHome")?.addEventListener("click", async () => {
+    if (ttAudienceChanging || ttPulloutAttendanceSaving) return;
+    if (ttCurrentPullout()) {
+      try {
+        await ttFinalizeSection4Record({ automatic: true });
+        if (ttChartCard?.dataset.activeChartRecordId) await saveState();
+        if (ttChartCard) resetLiveCharting(ttChartCard);
+      } catch (error) {
+        ttShowBackupToast(`Could not save charting before returning Home. ${error.message || error}`, "warning");
+        return;
+      }
+    }
     if (!document.body.classList.contains("home-mode")) ttRememberScroll();
     ttStopPaceGuide();
     ttShowHomeScreen(ttActiveGroup().id);
@@ -21757,7 +21989,12 @@ function ttBind() {
   ttById("ttAttendance").addEventListener("click", () => {
     ttToggleSmallDropdown("ttAttendance", { focus: true });
   });
-  ttById("ttAttendanceReminder")?.addEventListener("click", () => ttOpenAttendanceSessionModal());
+  ttById("ttAttendanceReminder")?.addEventListener("click", () => {
+    if (ttCurrentPullout()) ttMarkPulloutPresent();
+    else ttOpenAttendanceSessionModal();
+  });
+  document.querySelectorAll("[data-lesson-audience]").forEach(button => button.addEventListener("click", ttChangeLessonAudience));
+  document.querySelectorAll("[data-pullout-attendance]").forEach(button => button.addEventListener("click", ttMarkPulloutPresent));
   ttById("ttPresent").addEventListener("click", () => ttTogglePresentation());
   ttById("ttOpenIntro21")?.addEventListener("click", () => ttOpenIntro21("guided"));
   ttById("ttOpenIntro21Discovery")?.addEventListener("click", () => ttOpenIntro21("discovery"));
@@ -22213,13 +22450,21 @@ function ttBind() {
   ttById("ttBackTop").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
   ttById("ttWrapHome")?.addEventListener("click", () => ttById("ttHome")?.click());
   ttById("ttWrapRefresh")?.addEventListener("click", () => ttRenderWrapUpPanel(ttActiveGroup(), ttLesson));
-  ttById("ttCompleteLesson")?.addEventListener("click", () => ttCompleteLessonWrapUp());
+  ttById("ttCompleteLesson")?.addEventListener("click", async () => {
+    if (ttAudienceChanging || ttPulloutAttendanceSaving) return;
+    const pullout = ttCurrentPullout();
+    if (pullout && !window.confirm("Complete this lesson for the whole group? Choose Cancel to keep it open for more students.")) return;
+    if (await ttCompleteLessonWrapUp() && pullout === ttCurrentPullout() && pullout) {
+      ttPullout = null;
+      ttRenderLessonAudience();
+    }
+  });
   ttById("ttWrapSavePdf")?.addEventListener("click", async () => {
-    if (await ttCompleteLessonWrapUp({ scroll: false })) ttOpenPdfLessonPlan();
+    if (!ttCurrentPullout() && await ttCompleteLessonWrapUp({ scroll: false })) ttOpenPdfLessonPlan();
   });
   ttById("ttWrapProfile")?.addEventListener("click", () => ttOpenStudentProfile());
   ttById("ttWrapNextLesson")?.addEventListener("click", async () => {
-    if (await ttCompleteLessonWrapUp({ scroll: false })) ttNewLesson();
+    if (!ttCurrentPullout() && await ttCompleteLessonWrapUp({ scroll: false })) ttNewLesson();
   });
   ttById("ttWrapNote")?.addEventListener("blur", () => ttSaveWrapUpNoteDraft());
   document.querySelectorAll(".card-mode").forEach((button) => {
@@ -22355,7 +22600,7 @@ async function ttOpenStudentProfile() {
   if (ttChartCard) await Promise.resolve(saveLiveRecordIfNeeded(ttChartCard));
   await window.TeachTodayStageStorage?.flush?.();
   const group = ttActiveGroup();
-  const student = group.activeStudent || ttTeachingStudents(group)[0] || "";
+  const student = group.activeStudent || ttLiveStudents(group)[0] || "";
   if (!student) return;
   const studentId = ttStudentIdForName(student, group);
   const native = ttStageLocalOnlyMode() ? "&native=ipad" : "";

@@ -34,6 +34,7 @@
   }
   function resolved(state, group, date) {
     const session = state.attendanceSessions?.[group.id]?.[date];
+    if (session?.partialAttendance) return false;
     return ["confirmed", "no-session"].includes(session?.status) || Boolean(group.attendanceDayReasons?.[date]?.reason);
   }
   function review(state, year, date, today) {

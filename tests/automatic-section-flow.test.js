@@ -18,7 +18,7 @@ function fixture({save=async()=>{},ids=['section1','section2','section4','sectio
   const calls={scroll:[],saves:0,render:0,activity:[]};
   const ctx=vm.createContext({
     window:{TeachTodayLessonProgress:progress},appState:{groups:[group],activeSchoolYearId:'2026-2027'},
-    document:{body:{classList:{contains:()=>false}}},ttActiveGroup:()=>group,ttCurrentPlan:()=>plan,
+    document:{body:{classList:{contains:()=>false}}},ttActiveGroup:()=>group,ttCurrentPlan:()=>plan,ttCurrentPullout:()=>null,
     ttEnsureStageStorageReady:async()=>true,ttClone:clone,ttById:id=>({scrollIntoView:()=>calls.scroll.push(id)}),
     ttInitSectionCompletion:()=>{},ttRenderLessonIdentity:()=>{},ttUpdateSaveStatus:()=>{},ttShowBackupToast:()=>{},
     ttPaceGuideSectionIds:()=>ids,ttIsTeachingSectionVisible:()=>showMini,ttRecordSectionInteraction:id=>calls.activity.push(id),
