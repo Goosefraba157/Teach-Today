@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-11
 
-- Restored the confirmation-gated Mirror Teacher option during individual teaching. Stage → HFW now opens the same teacher controls as 7 HFW while toggling student projection.
+- Restored the confirmation-gated Mirror Teacher option during individual teaching. Stage → HFW now opens the same teacher controls as 7 HFW while toggling student projection. Published in `71dfc58` and verified the public iPad entries and runtime assets.
 
 - Defaulted the teaching picker to Full lesson and Individual student. Added green, yellow, and gray progress labels by student. Reading done and Dictation done in the picker and Wrap-Up record private progress on the same open lesson. Published in `da3917c` and verified the public iPad entry and versioned runtime.
 
