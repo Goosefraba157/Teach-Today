@@ -39,7 +39,8 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   await student.waitForFunction(()=>document.querySelectorAll('.hfw-practice-card').length===14);
   assert.equal(await stageButton.getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#ttPresentDisplayTray').isVisible(),false);
-  assert.equal(await toolbar.isVisible(),false,'Stage shortcut keeps the teacher toolbar hidden');
+  assert(await toolbar.isVisible(),'Stage HFW opens the same inline toolbar as the lesson section');
+  assert(await toolbar.locator('[data-hfw-toggle]').evaluate(el=>el===document.activeElement),'focus enters the opened controls');
   assert.equal(await dialog.evaluate(el=>el.open),false,'Stage HFW never opens a teacher modal');
   await page.bringToFront();
   assert.equal(await page.locator('#section5').evaluate(el=>el.getBoundingClientRect().top),lessonPosition,'Stage shortcut preserves lesson scroll position');
@@ -52,6 +53,8 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
    await page.bringToFront();
   }
   const presetBefore=await page.evaluate(()=>JSON.stringify(ttHfwPractice.stagePayload()));
+  await toolbar.locator('[data-hfw-hide]').click();
+  assert.equal(await toolbar.isVisible(),false);
   await page.locator('#ttDockDisplay').click();
   await stageSettings.click();
   assert(await toolbar.isVisible(),'separate HFW controls open the inline toolbar');
@@ -151,16 +154,39 @@ const base=process.env.TT_TEST_BASE_URL||'http://127.0.0.1:8765';
   await page.evaluate(()=>{
    document.documentElement.dataset.teachTodayNative='ipad';
    window.testStageMessages=[];
+   window.testProjectionModes=[];
    window.webkit={messageHandlers:{
     teachTodayStage:{postMessage:payload=>testStageMessages.push(payload)},
-    teachTodayProjectionMode:{postMessage:()=>{}}
+    teachTodayProjectionMode:{postMessage:({mode})=>testProjectionModes.push(mode)}
    }};
+   document.querySelectorAll('[data-native-projection-mode="mirror"]').forEach(button=>button.hidden=false);
+   ttPullout={groupId:ttActiveGroup().id,lessonId:ttLesson.id,studentId:'synthetic',date:ttAttendanceKey()};
    ttStudentDisplayWindow=null;
    window.testOriginalOpen=window.open;
    window.open=()=>{throw new Error('Native Stage must not open a browser tab');};
   });
-  await toolbar.locator('[data-hfw-toggle]').click();
+  const mirror=page.locator('#ttPresentDisplayTray [data-native-projection-mode="mirror"]');
+  await page.locator('#ttDockDisplay').click();
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/student names, scores, notes/);await dialog.dismiss();});
+  await mirror.click();
+  assert.deepEqual(await page.evaluate(()=>testProjectionModes),[],'cancelling sends no mirror request');
+  page.once('dialog',async dialog=>{await dialog.accept();});
+  await mirror.click();
+  assert.equal(await page.evaluate(()=>ttCurrentPullout()?.studentId),'synthetic');
+  assert.deepEqual(await page.evaluate(()=>testProjectionModes),['mirror'],'explicit approval works in an individual lesson');
+  assert.equal(await page.locator('#ttPresentDisplayTray').isVisible(),false);
+  await page.evaluate(()=>{ttShowLessonSessionPicker(ttActiveGroup(),ttLesson);});
+  await page.locator('#ttLessonSessionPicker [data-session-cancel]').click();
+  assert.deepEqual(await page.evaluate(()=>testProjectionModes),['mirror','stage'],'private student picker returns to safe Stage');
+  await page.locator('#ttDockDisplay').click();
+  page.once('dialog',async dialog=>{await dialog.accept();});
+  await mirror.click();
+  await page.locator('#ttDockDisplay').click();
+  await stageButton.click();
+  assert.deepEqual(await page.evaluate(()=>testProjectionModes),['mirror','stage','mirror','stage'],'HFW replaces Mirror with sanitized Stage');
+  assert(await toolbar.isVisible(),'native Stage shortcut opens the inline controls');
   assert(await page.evaluate(()=>testStageMessages.at(-1).cardDisplay?.kind==='hfw-practice'));
+  await page.evaluate(()=>{ttPullout=null;});
   await toolbar.locator('[data-hfw-preset="taught"]').click();
   assert(await page.evaluate(()=>testStageMessages.at(-1).cardDisplay.variant.startsWith('1.3:4.2')));
   await toolbar.locator('[data-hfw-toggle]').click();

@@ -3748,7 +3748,6 @@ function ttBackupCurrentStageState(options = {}) {
 
 function ttSetNativeProjectionMode(mode = "stage") {
   if (!ttIsNativeIpadShell()) return false;
-  if (mode === "mirror" && ttCurrentPullout()) return false;
   const nextMode = mode === "mirror" ? "mirror" : "stage";
   try {
     window.webkit?.messageHandlers?.teachTodayProjectionMode?.postMessage({ mode: nextMode });
@@ -3761,17 +3760,13 @@ function ttSetNativeProjectionMode(mode = "stage") {
 }
 
 function ttEnableNativeTeacherMirror() {
-  if (!ttIsNativeIpadShell()) return;
-  if (ttCurrentPullout()) {
-    ttShowBackupToast("Student Stage is active during individual teaching.", "warning");
-    return;
-  }
+  if (!ttIsNativeIpadShell()) return false;
   const confirmed = window.confirm(
     "Mirror Teacher will project everything visible on this iPad, including student names, scores, notes, or open records. Continue only when the teacher screen is safe for students to see."
   );
-  if (!confirmed) return;
+  if (!confirmed) return false;
   ttHfwPractice?.stop({ sync: false });
-  ttSetNativeProjectionMode("mirror");
+  return ttSetNativeProjectionMode("mirror");
 }
 
 function ttStudentDisplayWindowFeatures(screen = null) {
@@ -5935,6 +5930,7 @@ function ttOpenAttendanceSessionModal(dayKey = ttAttendanceKey(), options = {}) 
     : null;
   const { group, plan, lesson, lessonNumber, planId } = ttAttendanceContext(requestedGroup || undefined);
   if (!group || !body) return;
+  if (ttNativeProjectionMode === "mirror") ttSetNativeProjectionMode("stage");
   const existing = ttAttendanceSession(group, dayKey);
   const legacyAttendance = appState.attendanceRecords?.[group.id]?.[dayKey] || {};
   const isToday = dayKey === ttAttendanceKey();
@@ -6619,7 +6615,10 @@ function ttSetAttendancePanel(open = true, options = {}) {
   const panel = ttById("ttAttendancePanel");
   const button = ttById("ttAttendance");
   if (!panel) return;
-  if (open) ttCloseSmallDropdownMenus("ttAttendance");
+  if (open) {
+    if (ttNativeProjectionMode === "mirror") ttSetNativeProjectionMode("stage");
+    ttCloseSmallDropdownMenus("ttAttendance");
+  }
   panel.hidden = !open;
   button?.classList.toggle("active", open);
   button?.setAttribute("aria-expanded", String(open));
@@ -6939,6 +6938,7 @@ function ttShowHomeScreen(groupId = ttPlannerGroupId || ttActiveGroup().id) {
     clearTimeout(ttLessonLaunchTimer);
     ttLessonLaunchTimer = null;
   }
+  if (ttNativeProjectionMode === "mirror") ttSetNativeProjectionMode("stage");
   ttHfwPractice?.stop({ hide: true });
   ttTogglePresentation(false);
   ttById("ttLessonLaunch")?.setAttribute("hidden", "");
@@ -22260,7 +22260,7 @@ function ttBind() {
         return;
       }
       ttHfwPractice.toggle();
-      closeStageMenu(button)?.focus({ preventScroll: true });
+      ttHfwPractice.showToolbar(closeStageMenu(button));
     });
   });
   document.querySelectorAll("[data-hfw-stage-controls]").forEach(button => {
@@ -22277,7 +22277,9 @@ function ttBind() {
   });
   document.querySelectorAll("[data-native-projection-mode='mirror']").forEach((button) => {
     button.hidden = !ttIsNativeIpadShell();
-    button.addEventListener("click", () => ttEnableNativeTeacherMirror());
+    button.addEventListener("click", () => {
+      if (ttEnableNativeTeacherMirror()) closeStageMenu(button)?.focus({ preventScroll: true });
+    });
   });
   window.addEventListener("teachTodayNativeProjectionMode", (event) => {
     ttNativeProjectionMode = event.detail?.mode === "mirror" ? "mirror" : "stage";

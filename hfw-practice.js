@@ -204,7 +204,7 @@
       toolbarOpener = button || toolbarOpener;
       toolbar.hidden = false;
       update({ sync: false });
-      toolbarToggle.focus();
+      toolbarToggle.focus({ preventScroll: true });
     }
     function stop({ sync = true, hide = false } = {}) {
       const wasActive = active;
