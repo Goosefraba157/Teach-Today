@@ -6,7 +6,9 @@
 ---
 
 ## Last Updated
-2026-12-11
+2026-12-14
+
+- Renewed the Xcode development signing for Teach Today Stage and installed the signed build over the existing app on the paired iPad. Verified launch and a new native checkpoint with exactly the same application state as the pre-install checkpoint. The profile expires December 21, 2026 at 7:02 AM Central. This was a native signing renewal with no source, hosted runtime, or Firebase changes. Exact next step: continue using the installed Stage app and renew its Xcode signing before that expiration if still using the development build.
 
 - V1 release `20261211-stage-controls-1` restores explicitly confirmed Mirror Teacher from Stage options during individual teaching. Opening the student picker, attendance, or Home returns to sanitized Stage. Stage → HFW toggles student projection and opens the same inline controls as 7 HFW. Turning HFW off restores the previous sanitized Stage mode and retains the card range and order. All 233 automated checks and the synthetic two-screen browser/bridge regression pass. No classroom data, Firebase, or native binary changes. Published in `71dfc58` via Pages run `48929938705`. All ten checked public responses match the tested files, including both installed iPad entries. Exact next step: reopen Stage online and test Mirror Teacher and HFW from Present on the physical iPad.
 

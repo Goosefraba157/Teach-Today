@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-14
+
+- Renewed Xcode development signing for Teach Today Stage. Installed the signed build in place on the paired iPad, verified launch, and confirmed that the pre- and post-install checkpoints contained identical application state.
+
 ## 2026-12-11
 
 - Restored the confirmation-gated Mirror Teacher option during individual teaching. Stage → HFW now opens the same teacher controls as 7 HFW while toggling student projection. Published in `71dfc58` and verified the public iPad entries and runtime assets.
