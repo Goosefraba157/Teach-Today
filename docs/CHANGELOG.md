@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-15
+
+- Fixed Stage lesson startup waiting on a slow iPad Files backup when lesson storage was healthy. Added **Save Draft** in Customize, restored saved choices for the selected group, and made Start Planned Lesson verify the save before opening Present. Verified touch launch, reload, and a failed-save retry with synthetic data.
+
 ## 2026-12-14
 
 - Renewed Xcode development signing for Teach Today Stage. Installed the signed build in place on the paired iPad, verified launch, and confirmed that the pre- and post-install checkpoints contained identical application state.

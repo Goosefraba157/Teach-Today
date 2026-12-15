@@ -73,10 +73,10 @@ test("lesson planning uses one permanent start date with visible schedule warnin
   assert.match(source, /class="home-lesson-date-long">\$\{escapeHtml\(ttLongLessonDate\(scheduledDate\)\)\}/);
   assert.match(source, /This date stays with the lesson on later teaching days and on its PDFs/);
   const edit = functionBody("ttBeginEditingOpenPlan", "ttDefaultSectionReviewSubsteps");
-  assert.match(edit, /const scheduledDate = ttLessonStartDateKey\(plan, lesson\)/);
+  assert.match(edit, /scheduledDate: plan \? ttLessonStartDateKey\(plan, lesson\)/);
   const build = functionBody("ttBuildPlannerLesson", "ttOpenPlannerPreviewSection");
   assert.match(build, /const originalStartDate = editingOpenPlan \? ttLessonStartDateKey\(openPlan, originalLesson\) : ""/);
-  assert.match(build, /ttLesson\.lessonStartDate = originalStartDate \|\| draft\.scheduledDate/);
+  assert.match(build, /lesson\.lessonStartDate = originalStartDate \|\| scheduledDate/);
   const pdf = functionBody("ttWilsonLessonPlanData", "ttWilsonSection9PlanData");
   assert.match(pdf, /ttDateFromKey\(ttLessonStartDateKey\(plan, lesson\)\)/);
   const lastLesson = functionBody("ttPlannerLastLessonText", "ttFillPlannerCoreSelects");
@@ -226,6 +226,44 @@ test("the one preview action starts the exact planned snapshot", () => {
   assert.match(plannedSnapshot, /const lesson = ttPlannerPreviewLesson\(group\)/);
   assert.match(plannedSnapshot, /ttApplyPlannerSelectionsToLesson\(group, skill\)/);
   assert.match(plannedSnapshot, /const planned = ttClone\(ttLesson\)/);
+});
+
+test("healthy Stage storage remains ready while its full-storage backup is pending", async () => {
+  const warnings = [];
+  let backups = 0;
+  const context = vm.createContext({
+    ttStageLocalOnlyMode: () => true,
+    window: { TeachTodayStageStorage: { health: async () => ({ active: true, verified: true, usage: 75, quota: 100 }) } },
+    ttQueueStageNativeBackup: () => { backups++; return new Promise(() => {}); },
+    ttShowBackupToast: message => warnings.push(message)
+  });
+  const check = functionBody("ttEnsureStageStorageReady", "ttNormalizeTeachTodayState").split("let ttStageStorageWarningBand")[0];
+  vm.runInContext(`async ${check}`, context);
+  assert.equal(await context.ttEnsureStageStorageReady(), true);
+  assert.equal(backups, 1);
+  assert.match(warnings[0], /backup is running in the background/);
+});
+
+test("planner draft saves preserve the prior verified draft when a write fails", async () => {
+  const group = { id: "demo" };
+  const previous = { draftId: "existing-draft", sectionTwoCurrentWords: ["list"] };
+  const drafts = { [group.id]: previous };
+  const intended = { sectionTwoCurrentWords: ["lift", "last"] };
+  let writes = 0;
+  const context = vm.createContext({
+    appState: { lessonDrafts: drafts },
+    ttDraftKey: item => item.id,
+    ttClone: structuredClone,
+    saveState: async () => { if (++writes === 1) throw Error("Synthetic storage failure"); }
+  });
+  vm.runInContext(`async ${functionBody("ttPersistPlannerDraft", "ttOpenPlannerPreviewSection")}`, context);
+  await assert.rejects(context.ttPersistPlannerDraft(group, intended), /Synthetic storage failure/);
+  assert.equal(drafts[group.id], previous);
+  await context.ttPersistPlannerDraft(group, intended);
+  assert.equal(drafts[group.id].draftId, previous.draftId);
+  assert.deepEqual(drafts[group.id].sectionTwoCurrentWords, intended.sectionTwoCurrentWords);
+  assert.notEqual(drafts[group.id], intended);
+  assert.equal(group.history, undefined);
 });
 
 test("new lessons never overwrite a completed or incomplete same-day plan", () => {

@@ -3508,6 +3508,35 @@ body.lesson-flow-enter .teach-flow {
   filter: brightness(1.05);
 }
 
+.preview-save-btn {
+  width: 100%;
+  min-height: 34px;
+  margin-top: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.preview-open-btn:disabled,
+.preview-save-btn:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.preview-action-status {
+  margin: 6px 0 0;
+  color: #334155;
+  font-size: 12px;
+}
+
+.preview-action-status:empty {
+  margin: 0;
+}
+
 .planner-preview-paper section {
   display: grid;
   gap: 4px;

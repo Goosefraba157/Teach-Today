@@ -6,7 +6,9 @@
 ---
 
 ## Last Updated
-2026-12-14
+2026-12-15
+
+- Prepared V1 release `20261215-planner-save-1`. Reproduced a Stage lesson launch waiting on a stalled Files backup when IndexedDB was healthy and usage was above the warning threshold. The backup now runs in the background. Customize has an explicit Save Draft action and restores that group's saved selections on reopen. Starting verifies the draft and official lesson before opening Present. All 235 automated checks and a synthetic Stage tablet browser test passed, including touch launch, failed draft save/retry, and reload. No record migration or native rebuild is required. Exact next step: verify the GitHub Pages rollout, then have the teacher capture any visible unsaved choices before reopening Stage online and checking the draft or Continue Lesson. Physical iPad verification is pending.
 
 - Renewed the Xcode development signing for Teach Today Stage and installed the signed build over the existing app on the paired iPad. Verified launch and a new native checkpoint with exactly the same application state as the pre-install checkpoint. The profile expires December 21, 2026 at 7:02 AM Central. This was a native signing renewal with no source, hosted runtime, or Firebase changes. Exact next step: continue using the installed Stage app and renew its Xcode signing before that expiration if still using the development build.
 
