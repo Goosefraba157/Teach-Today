@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-15
 
-- Fixed Stage lesson startup waiting on a slow iPad Files backup when lesson storage was healthy. Added **Save Draft** in Customize, restored saved choices for the selected group, and made Start Planned Lesson verify the save before opening Present. Verified touch launch, reload, and a failed-save retry with synthetic data.
+- Fixed Stage lesson startup waiting on a slow iPad Files backup when lesson storage was healthy. Added **Save Draft** in Customize, restored saved choices for the selected group, and made Start Planned Lesson verify the save before opening Present. Verified touch launch, reload, and a failed-save retry with synthetic data. Published in `0c25c0d` and verified both public iPad entries and the versioned runtime.
 
 ## 2026-12-14
 
