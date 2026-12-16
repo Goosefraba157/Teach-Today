@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-16
 
-- Made Stage draft saving independent of backup and upgrade checks. Added a same-device copy to recover pending draft choices, bounded database waits, and kept verified iPad Files backups successful when optional diagnostic writes fail.
+- Made Stage draft saving independent of backup and upgrade checks. Added a same-device copy to recover pending draft choices, bounded database waits, and kept verified iPad Files backups successful when optional diagnostic writes fail. Published in `dd53161` and verified both live iPad entries and the versioned runtime.
 
 ## 2026-12-15
 
