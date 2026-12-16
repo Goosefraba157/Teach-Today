@@ -11,16 +11,23 @@ function makeIndexedDb() {
   const faults = { writes: [], reads: [], opens: [] };
   const attempts = { writes: 0, reads: 0, opens: 0 };
   const db = {
+    close() {},
     objectStoreNames: { contains: () => true },
     createObjectStore() {},
     transaction() {
       const transaction = {
+        abort() { queueMicrotask(() => transaction.onabort?.()); },
         objectStore() {
           return {
             put(value, key) {
               attempts.writes++;
               queueMicrotask(() => {
                 const error = faults.writes.shift();
+                if (error === "stall") return;
+                if (error === "lost-completion") {
+                  values.set(key, structuredClone(value));
+                  return;
+                }
                 if (error) {
                   transaction.error = error;
                   transaction.onabort?.();
@@ -29,12 +36,14 @@ function makeIndexedDb() {
                 values.set(key, structuredClone(value));
                 transaction.oncomplete?.();
               });
+              return { result: key };
             },
             get(key) {
               attempts.reads++;
               const request = {};
               queueMicrotask(() => {
                 const error = faults.reads.shift();
+                if (error === "stall") return;
                 if (error) {
                   transaction.error = error;
                   transaction.onabort?.();
@@ -42,6 +51,7 @@ function makeIndexedDb() {
                 }
                 request.result = values.has(key) ? structuredClone(values.get(key)) : undefined;
                 request.onsuccess?.();
+                transaction.oncomplete?.();
               });
               return request;
             }
@@ -98,6 +108,7 @@ function context(options = {}) {
     CustomEvent: class {
       constructor(type, { detail }) { Object.assign(this, { type, detail }); }
     },
+    DOMException,
     URLSearchParams,
     JSON,
     Date,
@@ -211,7 +222,8 @@ test("a stalled quota check cannot hold up the save queue or storage verificatio
   let estimateFinished = false;
   const { api, values } = context({
     estimate: () => new Promise(() => {}),
-    setTimeout(callback) {
+    setTimeout(callback, ms) {
+      if (ms !== 1000) return setTimeout(callback, ms);
       return setTimeout(() => {
         estimateFinished = true;
         callback();
@@ -266,4 +278,36 @@ test("an IndexedDB open failure does not poison later attempts", async () => {
   await api.save(fixture("recovered"));
   await api.prepareBoot();
   assert.equal(api.bootStateText(), JSON.stringify(fixture("recovered")));
+});
+
+test("stalled database reads and writes time out and leave later writes in order", async () => {
+  const { api, local, faults, values, attempts } = context({
+    setTimeout: (callback, ms) => setTimeout(callback, ms === 10000 ? 15 : ms)
+  });
+  await api.migrate(fixture(), JSON.stringify(fixture()));
+  assert.equal(local.get("teachToday.stageIndexedDbActive.v1"), "true");
+  faults.reads.push("stall");
+  const health = await api.health();
+  assert.equal(health.verified, false);
+  assert.match(health.error, /read did not finish/);
+  const before = attempts.writes;
+  faults.writes.push("stall");
+  const stalled = api.save(fixture("unfinished"));
+  const resumed = api.save(fixture("latest"));
+  await assert.rejects(stalled, /write did not finish/);
+  await resumed;
+  assert.equal(attempts.writes - before, 2);
+  assert.equal(values.get("main").stateText, JSON.stringify(fixture("latest")));
+});
+
+test("a lost transaction completion can be confirmed by its exact readback", async () => {
+  const { api, faults, attempts } = context({
+    setTimeout: (callback, ms) => setTimeout(callback, ms === 10000 ? 15 : ms)
+  });
+  await api.migrate(fixture(), JSON.stringify(fixture()));
+  const before = attempts.writes;
+  faults.writes.push("lost-completion");
+  await api.save(fixture("committed"));
+  assert.equal(api.bootStateText(), JSON.stringify(fixture("committed")));
+  assert.equal(attempts.writes - before, 1);
 });

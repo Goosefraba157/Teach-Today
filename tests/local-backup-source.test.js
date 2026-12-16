@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "teach-today.js"), "utf8");
 
@@ -33,4 +34,24 @@ test("Google Drive backup is downloaded and hash-verified after upload", () => {
   assert.match(verify, /content hash differs/);
   assert.match(save, /ttVerifyDriveBackup\(dailyFile, digest, names\.daily\)/);
   assert.match(save, /ttVerifyDriveBackup\(weeklyFile, digest, names\.weekly\)/);
+});
+
+test("a verified native checkpoint resolves even if its diagnostic markers cannot be stored", async () => {
+  const events = new EventTarget();
+  events.webkit = { messageHandlers: { teachTodayBackup: {
+    postMessage(message) {
+      queueMicrotask(() => events.dispatchEvent(new CustomEvent("teachTodayNativeBackupResult", {
+        detail: { requestId: message.requestId, ok: true }
+      })));
+    }
+  } } };
+  const names = { daily: "teach-today-daily-2026-12-16.json", weekly: "teach-today-weekly-2026-12-14.json" };
+  const context = vm.createContext({
+    window: events, crypto: { randomUUID: () => "test-request" }, setTimeout, clearTimeout,
+    ttNativeBackupAvailable: () => true,
+    localStorage: { setItem() { throw new DOMException("Full", "QuotaExceededError"); } }
+  });
+  vm.runInContext(functionBody("ttSaveIndependentNativeBackup", "ttEnsureIndependentBackups").replace(/async\s*$/, ""), context);
+  const result = await context.ttSaveIndependentNativeBackup("synthetic", "digest", names, "test-revision");
+  assert.equal(result.ok, true);
 });

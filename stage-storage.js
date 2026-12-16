@@ -8,6 +8,7 @@
   const RECOVERY_KEY = "pre-indexeddb-localstorage";
   const ACTIVE_KEY = "teachToday.stageIndexedDbActive.v1";
   const LAST_OK_KEY = "teachToday.stageIndexedDbLastVerifiedAt.v1";
+  const DATABASE_TIMEOUT_MS = 10000;
   let dbPromise = null;
   let bootRecord = null;
   let writeQueue = Promise.resolve();
@@ -50,13 +51,19 @@
     if (dbPromise) return dbPromise;
     const opening = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
-      let blocked = false;
+      let abandoned = false;
+      const timer = setTimeout(() => {
+        abandoned = true;
+        reject(new Error("Stage database did not open in time"));
+      }, DATABASE_TIMEOUT_MS);
       request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+        if (abandoned) request.transaction.abort();
+        else if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
       };
       request.onsuccess = () => {
+        clearTimeout(timer);
         const db = request.result;
-        if (blocked) {
+        if (abandoned) {
           db.close();
           return;
         }
@@ -65,9 +72,13 @@
         };
         resolve(db);
       };
-      request.onerror = () => reject(request.error || new Error("IndexedDB could not open"));
+      request.onerror = () => {
+        clearTimeout(timer);
+        reject(request.error || new Error("IndexedDB could not open"));
+      };
       request.onblocked = () => {
-        blocked = true;
+        clearTimeout(timer);
+        abandoned = true;
         reject(new Error("IndexedDB upgrade was blocked"));
       };
     });
@@ -78,26 +89,41 @@
     return opening;
   }
 
-  async function get(key) {
-    const db = await openDb();
+  async function runTransaction(mode, action) {
+    const opening = openDb();
+    const db = await opening;
     return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE, "readonly");
-      const request = transaction.objectStore(STORE).get(key);
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => reject(request.error || transaction.error);
-      transaction.onabort = () => reject(transaction.error || new Error("IndexedDB read aborted"));
+      const transaction = db.transaction(STORE, mode);
+      const request = action(transaction.objectStore(STORE));
+      const timer = setTimeout(() => {
+        // If still active, abort the original transaction before advancing the
+        // write queue. An already finished transaction cannot be aborted.
+        try { transaction.abort(); } catch { /* Already finished. */ }
+        db.close();
+        if (dbPromise === opening) dbPromise = null;
+        const error = new Error(`Stage database ${mode === "readonly" ? "read" : "write"} did not finish in time`);
+        error.name = "TimeoutError";
+        reject(error);
+      }, DATABASE_TIMEOUT_MS);
+      const receive = () => {
+        clearTimeout(timer);
+        resolve(request.result ?? null);
+      };
+      if (mode === "readonly") request.onsuccess = receive;
+      else transaction.oncomplete = receive;
+      transaction.onabort = () => {
+        clearTimeout(timer);
+        reject(transaction.error || new DOMException("Stage database transaction aborted", "AbortError"));
+      };
     });
   }
 
-  async function put(key, value) {
-    const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE, "readwrite");
-      transaction.objectStore(STORE).put(value, key);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error || new Error("IndexedDB write failed"));
-      transaction.onabort = () => reject(transaction.error || new Error("IndexedDB write aborted"));
-    });
+  function get(key) {
+    return runTransaction("readonly", store => store.get(key));
+  }
+
+  function put(key, value) {
+    return runTransaction("readwrite", store => store.put(value, key));
   }
 
   function recordFor(state, reason) {
@@ -121,8 +147,17 @@
   }
 
   async function verifiedPut(key, record) {
-    await retryAbortedTransaction(() => put(key, record));
+    let writeTimeout;
+    try {
+      await retryAbortedTransaction(() => put(key, record));
+    } catch (error) {
+      if (error?.name !== "TimeoutError") throw error;
+      // A terminal transaction may have committed before its callback arrived.
+      // Read back once before deciding whether the original write succeeded.
+      writeTimeout = error;
+    }
     const readback = await retryAbortedTransaction(() => get(key));
+    if (writeTimeout && readback?.stateText !== record.stateText) throw writeTimeout;
     validateRecord(readback);
     if (readback.stateText !== record.stateText) throw new Error("Stage database readback differs from the saved state");
     return readback;

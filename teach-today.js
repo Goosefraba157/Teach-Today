@@ -4725,7 +4725,17 @@ function ttUpgradeStageStorage(options = {}) {
   ttStageStorageUpgradePromise = (async () => {
     if (button) button.disabled = true;
     if (status) status.textContent = "Creating and verifying a complete iPad Files checkpoint before upgrading…";
-    await ttBackupCurrentStageState({ force: true, manual: true, nativeOnly: true, requireNative: true });
+    let checkpointTimeout;
+    try {
+      await Promise.race([
+        ttBackupCurrentStageState({ force: true, manual: true, nativeOnly: true, requireNative: true }),
+        new Promise((_, reject) => {
+          checkpointTimeout = setTimeout(() => reject(new Error("The iPad Files checkpoint could not be verified in time")), 30000);
+        })
+      ]);
+    } finally {
+      clearTimeout(checkpointTimeout);
+    }
     if (status) status.textContent = "Copying the complete Stage database and verifying its contents…";
     const result = await window.TeachTodayStageStorage.migrate(appState, localStorage.getItem("dyslexiaInstructionEngine.v2"));
     await saveState();
@@ -7626,8 +7636,16 @@ function ttSyncRecommendedSentenceForWordlist(group, skill) {
 function ttEnsurePlannerDraft(group, { fresh = false } = {}) {
   if (!group) return {};
   if (ttPlannerDraft.groupId === group.id) return ttPlannerDraft;
-  const saved = !fresh && appState.lessonDrafts?.[group.id];
-  if (saved?.substep) return ttLoadPlannerSelections(group, saved);
+  if (!fresh) {
+    const saved = appState.lessonDrafts?.[group.id];
+    const pending = ttReadPlannerRecovery(group);
+    if (pending && Date.parse(pending.draftSavedAt) > (Date.parse(saved?.draftSavedAt) || 0)) {
+      const restored = ttLoadPlannerSelections(group, pending);
+      restored.recoveredDraft = true;
+      return restored;
+    }
+    if (saved?.substep) return ttLoadPlannerSelections(group, saved);
+  }
   const skill = scopeMap.find((item) => item.id === group.substep) || activeStep(group);
   const level = group.readerLevel || "AB";
   const wordlistPage = pageAssignment(group, skill, "wordlist", 0, level).page || "";
@@ -10228,12 +10246,15 @@ async function ttBuildPlannerLesson(options = {}) {
     if (status && ttPlannerGroup() === group) status.textContent = message;
   };
   setStatus(options.saveDraft ? "Saving draft…" : "Getting the lesson ready…");
+  const waiting = setTimeout(() => setStatus("Still waiting for device storage. Keep the planner open."), 12000);
   try {
     const saved = await ttRunPlannerAction(group, options);
     setStatus(saved && options.saveDraft ? "Draft saved on this device." : "");
   } catch (error) {
     const message = options.saveDraft
-      ? "Draft could not be saved. Keep this screen open and try Save Draft again."
+      ? ttReadPlannerRecovery(group)
+        ? "Draft recovery copy kept on this iPad. Try Save Draft again to verify the lesson save."
+        : "Draft save could not be verified. Keep this screen open and try Save Draft again."
       : "The lesson could not open. Check Records and try again.";
     if (options.startTeaching && ttPlannerGroup() === group && !ttPlannerEditingPlanId && ttActiveOpenPlan(group)) {
       // If the draft was saved and the start was interrupted, the same in-memory
@@ -10244,6 +10265,7 @@ async function ttBuildPlannerLesson(options = {}) {
     ttShowBackupToast(message, "warning");
     console.warn("Teach Today planner action failed:", error);
   } finally {
+    clearTimeout(waiting);
     ttPlannerActionPending = false;
     buttons()?.forEach(button => { button.disabled = false; });
   }
@@ -10265,7 +10287,6 @@ async function ttRunPlannerAction(group, options) {
     ? await ttShowLessonSessionPicker(group, planned.lesson, { date: ["group", "part1", "part2"].includes(lessonType) ? scheduledDate : "" })
     : null;
   if (options.startTeaching && !editingOpenPlan && !choice) return false;
-  if (!(await ttEnsureStageStorageReady())) return false;
   const plannerIsCurrent = () => group === ttPlannerGroup() && draft === ttPlannerDraft && ttActiveOpenPlan(group) === openPlan;
   if (!plannerIsCurrent()) return false;
   if (choice?.studentId && !ttPulloutRoster(group, choice.date).some(entry => entry.studentId === choice.studentId)) {
@@ -10289,10 +10310,13 @@ async function ttRunPlannerAction(group, options) {
     await ttPersistPlannerDraft(group, lesson);
     if (!plannerIsCurrent()) return false;
     if (options.saveDraft) {
+      delete draft.recoveredDraft;
       ttRenderHomeScreen();
       return true;
     }
   }
+  if ((editingOpenPlan || options.startTeaching) && !(await ttEnsureStageStorageReady())) return false;
+  if (!plannerIsCurrent()) return false;
   group.preferredLessonType = lessonType;
   appState.selectedGroupId = group.id;
   group.substep = lesson.substep;
@@ -10327,6 +10351,19 @@ async function ttPersistPlannerDraft(group, lesson) {
   lesson.draftId = previous?.draftId || `teach-draft-${Date.now()}`;
   lesson.draftSavedAt = new Date().toISOString();
   const snapshot = ttClone(lesson);
+  const recoveryKey = ttPlannerRecoveryKey(group);
+  let recovery = "";
+  if (ttStageLocalOnlyMode()) {
+    try {
+      recovery = JSON.stringify({ schoolYearId: group.schoolYearId, lesson: snapshot });
+      localStorage.setItem(recoveryKey, recovery);
+    } catch {
+      recovery = "";
+    }
+  }
+  // Keep the app's state write on whichever store is authoritative when an
+  // existing migration finishes. Saving a draft does not start a migration.
+  if (ttStageStorageUpgradePromise) await ttStageStorageUpgradePromise.catch(() => {});
   appState.lessonDrafts[key] = snapshot;
   try {
     await saveState();
@@ -10337,6 +10374,28 @@ async function ttPersistPlannerDraft(group, lesson) {
     }
     throw error;
   }
+  try {
+    if (recovery && localStorage.getItem(recoveryKey) === recovery) localStorage.removeItem(recoveryKey);
+  } catch {
+    // Once the main save is verified, this duplicate can safely remain.
+  }
+}
+
+function ttPlannerRecoveryKey(group) {
+  return `teachToday.plannerPending.v1.${group.id}`;
+}
+
+function ttReadPlannerRecovery(group) {
+  if (!ttStageLocalOnlyMode()) return null;
+  try {
+    const entry = JSON.parse(localStorage.getItem(ttPlannerRecoveryKey(group)) || "null");
+    const lesson = entry?.lesson;
+    if (entry?.schoolYearId === group.schoolYearId && lesson?.groupId === group.id
+      && lesson.substep && Date.parse(lesson.draftSavedAt)) return lesson;
+  } catch {
+    // An unavailable copy does not change the saved lesson database.
+  }
+  return null;
 }
 
 function ttOpenPlannerPreviewSection(sectionNumber) {
@@ -10550,7 +10609,7 @@ function ttRenderPlannerPreview(group = ttPlannerGroup(), skill = null, lesson =
         <em>Reader ${escapeHtml(activeLesson.reader)}, wordlist p. ${escapeHtml(activeLesson.wordlistPageNumber || "--")} · sentences p. ${escapeHtml(activeLesson.sentencePageNumber || "--")}</em>
         <button id="ttPlannerOpen" class="preview-open-btn" type="button"${ttPlannerActionPending ? " disabled" : ""}>Start Planned Lesson</button>
         ${ttPlannerDraft.editingPlanId ? "" : `<button class="preview-save-btn" type="button"${ttPlannerActionPending ? " disabled" : ""}>Save Draft</button>`}
-        <p id="ttPlannerActionStatus" class="preview-action-status" role="status"></p>
+        <p id="ttPlannerActionStatus" class="preview-action-status" role="status">${ttPlannerDraft.recoveredDraft ? "Recovered a draft copy. Tap Save Draft to verify it." : ""}</p>
       </header>
       ${ttPlannerPreviewBlock("2", "Teach & Review", [
         ["Review", sec2ReviewWords],
@@ -16624,9 +16683,13 @@ function ttShowBackupToast(message, tone = "warning") {
 
 function ttSetIndependentBackupStatus(message, options = {}) {
   const now = new Date().toISOString();
-  localStorage.setItem(ttIndependentBackupStatusKey, message);
-  localStorage.setItem("teachToday.lastIndependentBackupCheckAt", now);
-  if (options.success) localStorage.setItem("teachToday.lastIndependentBackupAt", now);
+  try {
+    localStorage.setItem(ttIndependentBackupStatusKey, message);
+    localStorage.setItem("teachToday.lastIndependentBackupCheckAt", now);
+    if (options.success) localStorage.setItem("teachToday.lastIndependentBackupAt", now);
+  } catch {
+    // Backup timestamps can be unavailable even when the file was verified.
+  }
   ttRenderDataCenter();
   if (options.notify) ttShowBackupToast(message, options.success ? "success" : "warning");
 }
@@ -17187,34 +17250,47 @@ function ttSaveIndependentNativeBackup(content, digest, names, revisionId) {
       return;
     }
     const requestId = crypto.randomUUID?.() || `backup-${Date.now()}`;
-    const timeout = setTimeout(() => {
+    const cleanup = () => {
+      clearTimeout(timeout);
       window.removeEventListener("teachTodayNativeBackupResult", onResult);
+    };
+    const timeout = setTimeout(() => {
+      cleanup();
       reject(new Error("The iPad Files backup did not finish."));
     }, 20000);
     function onResult(event) {
       if (event.detail?.requestId !== requestId) return;
-      clearTimeout(timeout);
-      window.removeEventListener("teachTodayNativeBackupResult", onResult);
+      cleanup();
       if (!event.detail.ok) {
         reject(new Error(event.detail.error || "The iPad Files backup failed."));
         return;
       }
       const verifiedAt = new Date().toISOString();
-      localStorage.setItem("teachToday.lastIndependentNativeRevision", revisionId);
-      localStorage.setItem("teachToday.lastIndependentNativeAt", verifiedAt);
-      localStorage.setItem("teachToday.lastIndependentNativeDate", names.daily.slice("teach-today-daily-".length, -".json".length));
-      localStorage.setItem("teachToday.lastIndependentNativeDailyPath", event.detail.dailyPath || `Backups/Daily/${names.daily}`);
-      localStorage.setItem("teachToday.lastIndependentNativeSha256", digest);
+      try {
+        localStorage.setItem("teachToday.lastIndependentNativeRevision", revisionId);
+        localStorage.setItem("teachToday.lastIndependentNativeAt", verifiedAt);
+        localStorage.setItem("teachToday.lastIndependentNativeDate", names.daily.slice("teach-today-daily-".length, -".json".length));
+        localStorage.setItem("teachToday.lastIndependentNativeDailyPath", event.detail.dailyPath || `Backups/Daily/${names.daily}`);
+        localStorage.setItem("teachToday.lastIndependentNativeSha256", digest);
+      } catch {
+        // The native bridge has already verified the file. Storage pressure
+        // on these optional markers cannot leave its caller waiting forever.
+      }
       resolve(event.detail);
     }
     window.addEventListener("teachTodayNativeBackupResult", onResult);
-    window.webkit.messageHandlers.teachTodayBackup.postMessage({
-      requestId,
-      content,
-      sha256: digest,
-      dailyName: names.daily,
-      weeklyName: names.weekly
-    });
+    try {
+      window.webkit.messageHandlers.teachTodayBackup.postMessage({
+        requestId,
+        content,
+        sha256: digest,
+        dailyName: names.daily,
+        weeklyName: names.weekly
+      });
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
@@ -17269,7 +17345,11 @@ async function ttEnsureIndependentBackups(_unusedSource, options = {}) {
       const nativeDetail = needsNative
         ? ` Daily file verified ${formatDateTime(verifiedAt)} (${names.daily}).`
         : "";
-      localStorage.setItem("teachToday.lastIndependentBackupSha256", digest);
+      try {
+        localStorage.setItem("teachToday.lastIndependentBackupSha256", digest);
+      } catch {
+        // The verified Files and Drive copies do not depend on this marker.
+      }
       ttSetIndependentBackupStatus(`Exact local snapshot verified in ${destinations}: ${ttBackupSummaryText(artifact.evidenceSummary)}.${nativeDetail}`, { success: true, notify: options.manual });
     }
   })();

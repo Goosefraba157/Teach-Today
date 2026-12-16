@@ -6,7 +6,9 @@
 ---
 
 ## Last Updated
-2026-12-15
+2026-12-16
+
+- Prepared V1 release `20261216-stage-draft-recovery-1`. Save Draft no longer starts a Stage storage upgrade or waits for a Files/Drive backup. Stage captures a same-device recovery copy before a draft write and restores it in Customize if it is newer than the verified draft. Database opens, reads and writes now have deadlines with ordered writes and exact readback. Verified native backup acknowledgments settle even if local diagnostic metadata cannot be written. All 238 automated checks and synthetic Stage browser tests passed, including a stalled transaction, exact recovery after reload, and touch launch. The teacher saw a verified December 16 iPad Files backup alongside a separate Drive load failure. The backup's lesson contents are unconfirmed and the paired iPad was unavailable. Exact next step: verify Pages deployment, then check the selected group's original draft from the teacher's private checkpoint or capture the live preview before refreshing. No data was restored or migrated.
 
 - Published V1 release `20261215-planner-save-1` in `0c25c0d` via GitHub Pages run `49627418131`. Reproduced a Stage lesson launch waiting on a stalled Files backup when IndexedDB was healthy and usage was above the warning threshold. The backup now runs in the background. Customize has an explicit Save Draft action and restores that group's saved selections on reopen. Starting verifies the draft and official lesson before opening Present. All 235 automated checks and a synthetic Stage tablet browser test passed, including touch launch, failed draft save/retry, and reload. Eight public responses matched the tested files, including both exact native iPad entries. No record migration or native rebuild is required. Exact next step: capture any visible unsaved choices before reopening Stage online. Choose the same group and check for its saved draft or Continue Lesson. Physical iPad verification is pending.
 

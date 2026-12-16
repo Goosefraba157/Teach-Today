@@ -244,26 +244,37 @@ test("healthy Stage storage remains ready while its full-storage backup is pendi
   assert.match(warnings[0], /backup is running in the background/);
 });
 
-test("planner draft saves preserve the prior verified draft when a write fails", async () => {
-  const group = { id: "demo" };
+test("planner draft saves preserve both the previous verified draft and a recovery copy after a failed write", async () => {
+  const group = { id: "demo", schoolYearId: "2026-2027" };
   const previous = { draftId: "existing-draft", sectionTwoCurrentWords: ["list"] };
   const drafts = { [group.id]: previous };
-  const intended = { sectionTwoCurrentWords: ["lift", "last"] };
+  const intended = { groupId: group.id, substep: "2.5", sectionTwoCurrentWords: ["lift", "last"] };
+  const copy = new Map();
   let writes = 0;
   const context = vm.createContext({
     appState: { lessonDrafts: drafts },
     ttDraftKey: item => item.id,
     ttClone: structuredClone,
+    ttStageLocalOnlyMode: () => true,
+    ttStageStorageUpgradePromise: null,
+    localStorage: {
+      getItem: key => copy.get(key),
+      setItem: (key, value) => copy.set(key, value),
+      removeItem: key => copy.delete(key)
+    },
     saveState: async () => { if (++writes === 1) throw Error("Synthetic storage failure"); }
   });
   vm.runInContext(`async ${functionBody("ttPersistPlannerDraft", "ttOpenPlannerPreviewSection")}`, context);
   await assert.rejects(context.ttPersistPlannerDraft(group, intended), /Synthetic storage failure/);
   assert.equal(drafts[group.id], previous);
+  assert.deepEqual(Array.from(context.ttReadPlannerRecovery(group).sectionTwoCurrentWords), intended.sectionTwoCurrentWords);
+  assert.equal(context.ttReadPlannerRecovery({ ...group, schoolYearId: "2025-2026" }), null);
   await context.ttPersistPlannerDraft(group, intended);
   assert.equal(drafts[group.id].draftId, previous.draftId);
   assert.deepEqual(drafts[group.id].sectionTwoCurrentWords, intended.sectionTwoCurrentWords);
   assert.notEqual(drafts[group.id], intended);
   assert.equal(group.history, undefined);
+  assert.equal(context.ttReadPlannerRecovery(group), null);
 });
 
 test("new lessons never overwrite a completed or incomplete same-day plan", () => {
