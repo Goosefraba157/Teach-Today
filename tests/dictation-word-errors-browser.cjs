@@ -16,6 +16,7 @@ const blocks = [
     const context = await browser.newContext({serviceWorkers:'block',viewport:{width:1194,height:834},hasTouch:true});
     await context.addInitScript(() => {
       localStorage.setItem('teachToday.tourDone','1');
+      localStorage.setItem('teachToday.loginDone','1');
       window.syntheticNativeBackups = [];
       window.webkit = {messageHandlers:{
         teachTodayProjectionMode:{postMessage(){}},teachTodayStage:{postMessage(){}},
@@ -36,7 +37,7 @@ const blocks = [
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base+'/TeachToday.html?stage=1&native=ipad',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => typeof ttFillDictation === 'function' && typeof TeachTodayDictationWordErrors !== 'undefined');
-    await page.locator('#ttLoginContinue').click();
+    await page.locator('#ttLoginScreen.tt-hidden').waitFor({state:'attached'});
     await page.evaluate(async blocks => {
       document.querySelector('.teach-flow').hidden = false;
       document.querySelector('#ttHomeScreen').hidden = true;
