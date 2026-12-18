@@ -8625,6 +8625,160 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   }
 }
 
+/* Section 8's optional, compact spelling cards. */
+.tt-detail-mode-toggle {
+  margin-left: auto;
+  min-height: 34px;
+  padding: 3px 9px;
+  border: 1px solid #b7d7d5;
+  border-radius: 9px;
+  background: #f0fdfa;
+  color: #11645f;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tt-detail-mode-toggle[aria-pressed="true"] {
+  background: #ccfbf1;
+  border-color: #0d9488;
+}
+
+.encoding-student-grid.tt-dictation-pilot-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 266px), 1fr));
+  align-items: start;
+}
+
+.tt-dictation-pilot-grid .encoding-student-column {
+  min-width: 0;
+  align-content: start;
+}
+
+.tt-dictation-detail-list {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tt-dictation-detail-list h4 {
+  margin: 5px 0 1px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.tt-detail-toolbar,
+.tt-detail-word-row,
+.tt-detail-cards,
+.tt-detail-row-actions,
+.tt-detail-choice-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tt-detail-toolbar {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.tt-detail-status {
+  flex: 1;
+  min-width: 90px;
+  color: #176c64;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tt-detail-word {
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 2px;
+  min-width: 0;
+}
+
+.tt-detail-word[data-active="true"] {
+  border-color: #0d9488;
+  background: #f0fdfa;
+}
+
+.tt-detail-word-row { justify-content: space-between; flex-wrap: wrap; }
+.tt-detail-cards { align-items: stretch; flex: 1 1 auto; flex-wrap: wrap; }
+.tt-detail-cards > small { align-self: center; color: var(--muted); font-size: 11px; }
+.tt-detail-row-actions { margin-left: auto; flex: 0 0 auto; gap: 2px; }
+
+.tt-dictation-detail-list button.tt-detail-tile,
+.tt-dictation-detail-list button.tt-detail-control {
+  min-height: 34px;
+  min-width: 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #172033;
+  padding: 2px 3px;
+  line-height: 1.15;
+  touch-action: manipulation;
+  font-weight: 700;
+}
+
+.tt-dictation-detail-list button.tt-detail-tile {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  gap: 2px;
+}
+
+.tt-detail-letter { font: 700 19px/1.1 Georgia, serif; }
+.tt-dictation-detail-list .tt-detail-cards:has(> .tt-detail-tile:nth-child(6)) button.tt-detail-tile,
+.tt-dictation-detail-list .tt-detail-picker button.tt-detail-tile { min-width: 28px; padding-inline: 2px; }
+.tt-detail-chevron { position: absolute; right: 3px; top: 2px; font-size: 10px; }
+.tt-detail-tile:has(.tt-detail-chevron) { padding-inline: 9px 12px; }
+.tt-dictation-detail-list button.tt-detail-consonant { background: #fde68a; border-color: #e9ce75; }
+.tt-dictation-detail-list button.tt-detail-vowel { background: #efc5bd; border-color: #d9a49a; }
+.tt-dictation-detail-list button.tt-detail-glued { background: #c6dfb7; border-color: #9bbd92; }
+.tt-dictation-detail-list button.tt-detail-prefix,
+.tt-dictation-detail-list button.tt-detail-suffix { background: #ffdc00; border-color: #d5b600; }
+.tt-dictation-detail-list button.tt-detail-syllable,
+.tt-dictation-detail-list button.tt-detail-latin { border-color: #9ca3af; }
+.tt-dictation-detail-list button.tt-detail-tile[data-marked="true"] { border-color: #b4534b; }
+.tt-dictation-detail-list button.tt-detail-tile[aria-pressed="true"],
+.tt-dictation-detail-list button.tt-detail-tile[aria-expanded="true"] { outline: 2px solid #6256c4; outline-offset: -2px; }
+.tt-detail-annotation { color: #982e2e; font-size: 11px; font-weight: 800; }
+.tt-detail-nested { display: flex; gap: 3px 6px; flex-wrap: wrap; justify-content: center; }
+.tt-detail-nested > span { white-space: nowrap; }
+.tt-detail-omitted { color: #982e2e; text-decoration: line-through; text-decoration-thickness: 2px; }
+
+.tt-dictation-detail-list button.tt-detail-control { font-size: 11px; }
+.tt-dictation-detail-list .tt-detail-row-actions button { padding: 2px 3px; font-size: 10px; }
+.tt-detail-row-actions button[data-action="sequence"] { display: grid; place-content: center; gap: 0; line-height: 1; min-width: 32px; }
+.tt-detail-row-actions button[data-action="sequence"] [aria-hidden] { font-size: 13px; }
+.tt-dictation-detail-list button.tt-detail-control[data-marked="true"],
+.tt-dictation-detail-list button.tt-detail-control[aria-pressed="true"] {
+  background: #ccfbf1;
+  color: #11645f;
+  border-color: #0d9488;
+}
+.tt-dictation-detail-list button:disabled { opacity: .5; }
+.tt-dictation-detail-list button[hidden] { display: none; }
+
+.tt-detail-picker {
+  display: grid;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 2px;
+  border-top: 1px solid #b7d7d5;
+}
+.tt-detail-choice-row { flex-wrap: wrap; }
+.tt-detail-picker-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.tt-detail-choice-row button[data-action="close"] { margin-left: auto; }
+.tt-detail-row-label { font-size: 11px; color: #475569; font-weight: 800; }
+.tt-detail-bank { display: grid; gap: 5px; border-top: 1px solid #cbd5e1; padding-top: 4px; }
+.tt-detail-bank > div { display: grid; gap: 2px; }
+
 #section7 .spelling-note {
   margin: 0 0 10px;
   font-size: 18px;

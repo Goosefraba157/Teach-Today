@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-17
+
+- Added optional Section 8 real/nonsense spelling cards with compact three- or four-student landscape columns, omissions, substitutions, short/long vowel symbols, grouped card expansion, ordering and undo. Quick marks remain the default; existing records, scores, correction maps and backup pipelines retain their established format with optional `spellingDetails` on the same word-miss record. All 242 checks and isolated synthetic touch/Stage save/reload/backup checks passed.
+
 ## 2026-12-16
 
 - Made Stage draft saving independent of backup and upgrade checks. Added a same-device copy to recover pending draft choices, bounded database waits, and kept verified iPad Files backups successful when optional diagnostic writes fail. Published in `dd53161` and verified both live iPad entries and the versioned runtime.

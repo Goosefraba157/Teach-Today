@@ -11386,6 +11386,10 @@ function ttFillEncodingStudentGrid(container, section, label, items = []) {
   }
   const visibleItems = ttNormalizeEncodingItems(items).slice(0, 32);
   const lessonId = ttLesson?.id || "";
+  const wordPilot = section === "section8" && label === "Real words and nonsense words"
+    && visibleItems.every(item => window.TeachTodayDictationWordErrors?.isWordCategory(item.category))
+    ? window.TeachTodayDictationWordErrors : null;
+  const detailed = Boolean(wordPilot?.enabled() && lessonId);
   container.innerHTML = `
     <div class="encoding-row">
       <strong>${escapeHtml(label)} data</strong>
@@ -11394,6 +11398,19 @@ function ttFillEncodingStudentGrid(container, section, label, items = []) {
     <div class="encoding-student-grid"></div>
   `;
   const grid = container.querySelector(".encoding-student-grid");
+  if (wordPilot && lessonId) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tt-detail-mode-toggle";
+    toggle.textContent = detailed ? "Use quick marks" : "Detailed cards (pilot)";
+    toggle.setAttribute("aria-pressed", String(detailed));
+    toggle.addEventListener("click", () => {
+      wordPilot.setEnabled(!detailed);
+      ttFillEncodingStudentGrid(container, section, label, items);
+    });
+    container.querySelector(".encoding-row").appendChild(toggle);
+    grid.classList.toggle("tt-dictation-pilot-grid", detailed);
+  }
   ttLiveStudents(group).forEach((student) => {
     const studentId = ttStudentIdForName(student, group);
     const belongsToStudent = (record) => record.studentId
@@ -11439,6 +11456,11 @@ function ttFillEncodingStudentGrid(container, section, label, items = []) {
       });
     });
     const itemRow = column.querySelector(".encoding-item-row");
+    if (detailed) {
+      ttMountDictationWordErrors(itemRow, group, student, studentId, lessonId, visibleItems);
+      grid.appendChild(column);
+      return;
+    }
     ttGroupEncodingItems(visibleItems).forEach((itemGroup) => {
       const groupBlock = document.createElement("div");
       groupBlock.className = "encoding-item-group";
@@ -11478,6 +11500,91 @@ function ttFillEncodingStudentGrid(container, section, label, items = []) {
       itemRow.appendChild(groupBlock);
     });
     grid.appendChild(column);
+  });
+}
+
+function ttMountDictationWordErrors(container, group, student, studentId, lessonId, items) {
+  const pilot = window.TeachTodayDictationWordErrors;
+  const substep = ttLesson?.substep || group.substep;
+  const read = item => {
+    const matches = (group.encodingObservations || []).filter(record =>
+      record.lessonId === lessonId
+      && (record.studentId ? record.studentId === studentId : record.student === student)
+      && record.section === "section8" && record.category === item.category
+      && record.note === "encoding miss" && record.item === item.value);
+    return { record: matches.length === 1 ? matches[0] : null, ambiguous: matches.length > 1 };
+  };
+  const detail = record => record?.spellingDetails === undefined ? undefined : JSON.stringify(record.spellingDetails);
+  const setDetail = (record, serialized) => {
+    if (serialized === undefined) delete record.spellingDetails;
+    else record.spellingDetails = JSON.parse(serialized);
+  };
+  const checkContext = item => {
+    if (!container.isConnected || ttActiveGroup() !== group || ttLesson?.id !== lessonId
+      || !pilot.isWordCategory(item.category) || ttStudentIdForName(student, group) !== studentId) {
+      throw new Error("Reopen the lesson to continue marking.");
+    }
+  };
+  const persist = () => {
+    try { return saveState(); } catch (error) { return Promise.reject(error); }
+  };
+  container._ttDictationWordDetails = pilot.mount(container, {
+    items, read,
+    cardsFor: word => section2CardsForWord(word, substep),
+    splitSounds: word => soundCardsForWord(word, substep),
+    retry: persist,
+    write(item, previous, next) {
+      checkContext(item);
+      const current = read(item);
+      if (current.ambiguous || current.record !== previous.record) throw new Error("This mark changed. Reopen the lesson.");
+      group.encodingObservations ||= [];
+      const before = current.record;
+      const receipt = { before, beforeDetail: detail(before), index: group.encodingObservations.indexOf(before) };
+      let persistence;
+      if (!next.missed) {
+        if (before) group.encodingObservations.splice(receipt.index, 1);
+        persistence = persist();
+      } else if (before) {
+        setDetail(before, next.spellingDetails === undefined ? undefined : JSON.stringify(next.spellingDetails));
+        persistence = persist();
+      } else {
+        const result = ttSaveEncodingObservation(student, "section8", item.category, "encoding miss", item.value,
+          { spellingDetails: next.spellingDetails, returnPersistence: true });
+        receipt.addedReview = result.reviewEntry;
+        persistence = result.persistence;
+      }
+      receipt.after = read(item).record;
+      receipt.afterDetail = detail(receipt.after);
+      const suggested = new Set(ttEnhancedPlanning()?.difficultyTags?.(substep, item.value, { nonsense: /nonsense/i.test(item.category) }) || []);
+      container.closest(".encoding-student-column")?.querySelectorAll(".encoding-code-row-skill button").forEach(button => {
+        button.classList.toggle("suggested", suggested.has(button.textContent));
+      });
+      return { receipt, persistence };
+    },
+    combineUndo(first, last) {
+      if (first.after !== last.before || first.afterDetail !== last.beforeDetail) return last;
+      return { ...first, after: last.after, afterDetail: last.afterDetail };
+    },
+    undo(item, receipt) {
+      checkContext(item);
+      const current = read(item);
+      if (current.ambiguous || current.record !== receipt.after || detail(current.record) !== receipt.afterDetail) {
+        throw new Error("This mark changed. Reopen the lesson.");
+      }
+      if (receipt.after && receipt.after !== receipt.before) {
+        group.encodingObservations.splice(group.encodingObservations.indexOf(receipt.after), 1);
+      }
+      if (receipt.before) {
+        setDetail(receipt.before, receipt.beforeDetail);
+        if (!group.encodingObservations.includes(receipt.before)) group.encodingObservations.splice(receipt.index, 0, receipt.before);
+      }
+      if (receipt.addedReview) {
+        const index = (group.markedReviewWords || []).indexOf(receipt.addedReview);
+        if (index >= 0) group.markedReviewWords.splice(index, 1);
+      }
+      ttRenderMarkedWords();
+      return persist();
+    }
   });
 }
 
@@ -11573,6 +11680,9 @@ function ttToggleEncodingForActiveStudent(button, section, category, value) {
   const group = ttActiveGroup();
   const student = group.activeStudent || ttLiveStudents(group)[0];
   ttToggleEncodingObservation(button, student, section, category, "encoding miss", value);
+  if (section === "section8" && window.TeachTodayDictationWordErrors?.isWordCategory(category)) {
+    document.querySelectorAll(".tt-dictation-detail-list").forEach(list => list._ttDictationWordDetails?.refresh());
+  }
 }
 
 function ttToggleEncodingObservation(button, student, section, category, note, item = "") {
@@ -11643,7 +11753,7 @@ function ttSaveEncodingSelected(container, student) {
   document.querySelectorAll(".encoding-selected-item").forEach((item) => item.classList.remove("encoding-selected-item"));
 }
 
-function ttSaveEncodingObservation(student, section, category, note, item = "") {
+function ttSaveEncodingObservation(student, section, category, note, item = "", options = {}) {
   if (!student) return;
   ttEnsureCurrentLessonSavedForData();
   const group = ttActiveGroup();
@@ -11683,20 +11793,30 @@ function ttSaveEncodingObservation(student, section, category, note, item = "") 
     savedImmediately: true,
     ...lessonMeta
   };
+  if (options.spellingDetails && section === "section8" && note === "encoding miss"
+    && window.TeachTodayDictationWordErrors?.isWordCategory(category)) record.spellingDetails = options.spellingDetails;
   group.encodingObservations.push(record);
   ttTrackLessonSectionActivity(section);
+  let reviewEntry;
   if (item || note.includes("difficult") || note.includes("strategies")) {
     group.markedReviewWords ||= [];
-    group.markedReviewWords.push({
+    reviewEntry = {
       word: item || note,
       source: section,
       student,
       substep: ttLesson?.substep || group.substep,
       date: new Date().toISOString()
-    });
+    };
+    group.markedReviewWords.push(reviewEntry);
   }
-  saveState();
+  let persistence;
+  try { persistence = saveState(); }
+  catch (error) {
+    if (!options.returnPersistence) throw error;
+    persistence = Promise.reject(error);
+  }
   ttRenderMarkedWords();
+  if (options.returnPersistence) return { record, persistence, reviewEntry };
   return record;
 }
 

@@ -8,6 +8,11 @@ This file records decisions future chats should not accidentally reverse. Curren
 - **Reason:** V1 already has the strongest working teacher-to-lesson-to-presenter experience and has been tested with students.
 - **Boundary:** `/v2/` remains intact but paused. Its ideas may be reviewed later; it is not the active route.
 
+## Section 8 spelling detail pilot (2026-12-17)
+
+- Quick marks remain the default on each device. Detailed cards are an optional local preference (`teachToday.dictationWordDetails.v1`) for the existing real-word and nonsense-word assessment grid only. Preserve the remaining Section 8 category controls. Use the shared canonical Section 2/7 card splitter and corrections; normalized letter offsets anchor detail across subsequent split edits. Unrecognized splits retain plain word marking.
+- A word miss remains one existing `encodingObservations` record with the same student, lesson, category and observation code. Its optional `spellingDetails` version 1 includes `targetLetters`, `baseMiss`, `sequence`, and `parts` (zero-based start, exclusive end, expected spelling, optional written replacement with an empty string for omission, and optional explicitly selected heard vowel). Preserve unknown detail versions and ambiguous existing matches. Record only the teacher's actual selections, independently of general skill tags or full written responses. Existing assessment snapshots, scores, and completion rules continue to use the original word miss. Local Stage storage and whole-state iPad Files/Google Drive backup verification remain the authority; no data migration is required.
+
 ## Recovery backup authority
 
 - **Decision:** Daily and weekly recovery backups always originate from an immediate complete snapshot of the current local app state. Neither Firebase nor a Firebase-normalized/shared payload may be read, selected, or substituted while creating a local or Google Drive recovery backup.
