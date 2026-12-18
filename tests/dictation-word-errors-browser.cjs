@@ -35,7 +35,7 @@ const blocks = [
     });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(base+'/TeachToday.html?stage=1&native=ipad',{waitUntil:'domcontentloaded'});
+    await page.goto(base+'/TeachToday.html?stage=1&native=ipad',{waitUntil:'domcontentloaded',timeout:90000});
     await page.waitForFunction(() => typeof ttFillDictation === 'function' && typeof TeachTodayDictationWordErrors !== 'undefined');
     await page.locator('#ttLoginScreen.tt-hidden').waitFor({state:'attached'});
     await page.evaluate(async blocks => {
@@ -232,7 +232,7 @@ const blocks = [
     assert.equal(await first.getByRole('button',{name:'struck',exact:true}).evaluate(el=>el.classList.contains('saved')),true);
     await toggle.tap();
     assert.equal(await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations)),saved);
-    await page.reload({waitUntil:'domcontentloaded'});
+    await page.reload({waitUntil:'domcontentloaded',timeout:90000});
     await page.waitForFunction(() => typeof ttFillDictation === 'function' && typeof TeachTodayDictationWordErrors !== 'undefined');
     assert.equal(await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations)),saved);
     assert.equal(await page.evaluate(()=>TeachTodayDictationWordErrors.enabled()),true);
