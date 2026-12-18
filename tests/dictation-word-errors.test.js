@@ -34,7 +34,7 @@ test('whole glued replacements, nested omissions, vowel sounds and sequence reta
   const saved = pilot.savedValue(detail);
   assert.equal(saved.missed, true);
   assert.equal(detail.parts.length, 3);
-  assert.deepEqual(detail.parts.map(pilot.markText), ['→ /ü/', '', '→ t']);
+  assert.deepEqual(detail.parts.map(pilot.markText), ['ü', '', 't']);
   assert.deepEqual(pilot.readDetail('scolds', {spellingDetails: JSON.parse(JSON.stringify(saved.spellingDetails))}), detail);
   assert.equal(detail.sequence, true);
   const replacement = pilot.editDetail(detail, old, 'written', 'ild');
@@ -68,13 +68,28 @@ test('suffixes are whole spelling units; prefixes and syllables still open into 
   const generic = pilot.editDetail(pilot.readDetail('wishes',null),ending,'wrong');
   assert.deepEqual(generic.parts,[{start:4,end:6,expected:'es',unspecified:true}]);
   const replaced = pilot.editDetail(generic,ending,'written','s');
-  assert.equal(pilot.markText(replaced.parts[0],ending),'→ -s');
+  assert.equal(pilot.markText(replaced.parts[0],ending),'-s');
   const oldPartial = {version:1,targetLetters:'wishes',baseMiss:false,sequence:false,parts:[{start:4,end:5,expected:'e',written:''}]};
   assert.deepEqual(pilot.readDetail('wishes',{spellingDetails:oldPartial}),oldPartial);
   const prefix = pilot.buildCards('untwist',{items:[card('un','prefix'),card('twist','syllable')]},
     word => [...word].map(letter => card(letter, 'aeiou'.includes(letter) ? 'vowel' : 'consonant')));
   assert.deepEqual(prefix[0].children.map(part=>part.text),['u','n']);
   assert.equal(prefix[1].children.length,5);
+});
+
+test('syllable cards align corrections to their marked letter ranges without repeating the target', () => {
+  const [pho, bic] = pilot.buildCards('phobic',{items:[card('pho','syllable'),card('bic','syllable')]},
+    text => text === 'pho' ? [card('ph'),card('o','vowel')] : [card('b'),card('i','vowel'),card('c')]);
+  const detail = pilot.editDetail(pilot.readDetail('phobic',null),pho.children[1],'heard','ŏ');
+  const marked = detail.parts[0];
+  assert.deepEqual(pilot.cardSegments(pho,pilot.marksForCard(detail,pho)),[{text:'ph'},{text:'o',mark:marked,correction:'ŏ'}]);
+  assert.deepEqual(pilot.cardSegments(bic,pilot.marksForCard(detail,bic)),[{text:'bic'}]);
+  const whole = pilot.editDetail(pilot.readDetail('phobic',null),pho,'wrong');
+  assert.deepEqual(pilot.cardSegments(pho,pilot.marksForCard(whole,pho)),[{text:'pho',mark:whole.parts[0],correction:''}]);
+  assert.deepEqual(pilot.marksForCard(whole,pho.children[0],pho),[],'whole syllable error does not identify an individual sound');
+  const revised = pilot.buildCards('phobic',{items:[card('p'),card('h'),card('o','vowel'),card('bic','syllable')]});
+  const priorWhole = pilot.editDetail(pilot.readDetail('phobic',null),pho,'written','fo');
+  assert.deepEqual(revised.slice(0,3).map(part => pilot.cardSegments(part,pilot.marksForCard(priorWhole,part))[0].correction),['fo','','']);
 });
 
 test('clearing a detailed mark preserves a preexisting plain miss, and an unknown details version is read-only', () => {

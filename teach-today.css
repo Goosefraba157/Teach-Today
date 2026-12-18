@@ -8733,6 +8733,21 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 }
 
 .tt-detail-letter { font: 700 19px/1.1 Georgia, serif; }
+.tt-detail-spelling {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  max-width: 100%;
+}
+.tt-detail-segment {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 1px;
+}
 .tt-dictation-detail-list .tt-detail-cards:has(> .tt-detail-tile:nth-child(6)) button.tt-detail-tile,
 .tt-dictation-detail-list .tt-detail-picker button.tt-detail-tile { min-width: 28px; padding-inline: 2px; }
 .tt-detail-chevron { position: absolute; right: 3px; top: 2px; font-size: 10px; }
@@ -8747,11 +8762,15 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-dictation-detail-list button.tt-detail-tile[data-marked="true"] { border-color: #b4534b; }
 .tt-dictation-detail-list button.tt-detail-tile[aria-pressed="true"],
 .tt-dictation-detail-list button.tt-detail-tile[aria-expanded="true"] { outline: 2px solid #6256c4; outline-offset: -2px; }
-.tt-detail-annotation { color: #982e2e; font-size: 11px; font-weight: 800; }
-.tt-detail-nested { display: flex; gap: 3px 6px; flex-wrap: wrap; justify-content: center; }
-.tt-detail-nested > span { white-space: nowrap; }
-.tt-detail-omitted { color: #982e2e; text-decoration: line-through; text-decoration-thickness: 2px; }
-.tt-detail-wrong { color: #982e2e; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.tt-detail-annotation { color: #982e2e; font: 700 13px/1.05 Georgia, serif; text-align: center; }
+.tt-detail-slashed { color: #982e2e; position: relative; }
+.tt-detail-slashed::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(to top left, transparent calc(50% - 1px), #982e2e calc(50% - 1px), #982e2e calc(50% + 1px), transparent calc(50% + 1px));
+  pointer-events: none;
+}
 
 .tt-dictation-detail-list button.tt-detail-control { font-size: 11px; }
 .tt-dictation-detail-list .tt-detail-row-actions button { padding: 2px 3px; font-size: 10px; }

@@ -187,20 +187,45 @@
   }
 
   function markText(mark, part) {
-    const written = mark.written ? `→ ${part?.type === "suffix" ? "-" : ""}${mark.written}` : "";
-    const heard = mark.heard ? `${written ? "" : "→ "}/${mark.heard}/` : "";
-    return [written, heard].filter(Boolean).join(" · ");
+    const written = mark.written ? `${part?.type === "suffix" ? "-" : ""}${mark.written}` : "";
+    return [written, mark.heard].filter(Boolean).join(" · ");
   }
 
   function markDescription(mark) {
     if (mark.unspecified) return `${mark.expected} marked wrong`;
     const written = own(mark, "written") ? mark.written ? ` replaced with ${mark.written}` : " skipped" : "";
-    const heard = mark.heard ? ` heard as /${mark.heard}/` : "";
+    const heard = mark.heard ? ` heard as ${mark.heard}` : "";
     return `${mark.expected}${written}${written && heard ? "," : ""}${heard}`;
   }
 
-  function marksForCard(detail, part) {
-    return (detail?.parts || []).filter(mark => mark.start >= part.start && mark.start < part.end);
+  function marksForCard(detail, part, parent) {
+    return (detail?.parts || []).filter(mark => intersects(mark, part)
+      && !(parent && mark.start <= parent.start && mark.end >= parent.end));
+  }
+
+  // Place the correction directly below the marked letters, using the saved
+  // offsets even if the teacher has corrected the card split since recording it.
+  function cardSegments(part, marks) {
+    if (!marks.length) return [{ text: part.label }];
+    if (marks.length === 1 && exactPart(marks[0], part)) {
+      return [{ text: part.label, mark: marks[0], correction: markText(marks[0], part) }];
+    }
+    const segments = [];
+    const labelOffset = part.label.indexOf(part.text);
+    const appendText = text => { if (text) segments.push({ text }); };
+    const letters = (start, end) => part.text.slice(start - part.start, end - part.start);
+    appendText(part.label.slice(0, labelOffset));
+    let cursor = part.start;
+    for (const mark of marks) {
+      const start = Math.max(part.start, mark.start);
+      const end = Math.min(part.end, mark.end);
+      appendText(letters(cursor, start));
+      segments.push({ text: letters(start, end), mark, correction: mark.start >= part.start ? markText(mark) : "" });
+      cursor = end;
+    }
+    appendText(letters(cursor, part.end));
+    appendText(part.label.slice(labelOffset + part.text.length));
+    return segments;
   }
 
   function choicesFor(part) {
@@ -311,7 +336,7 @@
       if (!next) return false;
       const message = operation === "sequence" ? (next.sequence ? "Out of order" : "Order mark cleared")
         : operation === "clear" ? "Mark cleared" : operation === "wrong" ? `${part.label} marked wrong` : operation === "omit" ? `${part.label} skipped`
-        : operation === "heard" ? `${part.label} heard as /${value}/` : `${part.label} ${markText({ written: value }, part)}`;
+        : operation === "heard" ? `${part.label} heard as ${value}` : `${part.label} replaced with ${markText({ written: value }, part)}`;
       return change(index, previous, savedValue(next), message, combine);
     }
 
@@ -326,17 +351,17 @@
       freshMark = (!overlapping.length || enclosing) && edit(index, previous, part, "wrong", undefined, combine) ? part : null;
     }
 
-    function tileHTML(part, detail, index) {
-      const marks = marksForCard(detail, part);
-      const exact = marks.length === 1 && exactPart(marks[0], part) ? marks[0] : null;
+    function tileHTML(part, detail, index, parent) {
+      const marks = marksForCard(detail, part, parent);
       const current = active === index && (selected === part || group === part);
       const description = [part.label, ...marks.map(markDescription)].join(", ");
-      const inner = exact ? (markText(exact, part) ? `<span class="tt-detail-annotation">${escape(markText(exact, part))}</span>` : "")
-        : marks.length ? `<span class="tt-detail-annotation tt-detail-nested">${marks.map(mark =>
-          `<span><span class="${mark.written === "" ? "tt-detail-omitted" : mark.unspecified ? "tt-detail-wrong" : ""}">${escape(mark.expected)}</span>${markText(mark) ? ` ${escape(markText(mark))}` : ""}</span>`).join("")}</span>` : "";
+      const inner = cardSegments(part, marks).map(({ text, mark, correction }) => {
+        const kind = mark ? mark.written === "" ? "omitted" : mark.unspecified ? "unspecified" : "replacement" : "";
+        return `<span class="tt-detail-segment"><span class="tt-detail-letter${mark ? " tt-detail-slashed" : ""}"${kind ? ` data-error-kind="${kind}"` : ""}>${escape(text)}</span>${correction ? `<span class="tt-detail-annotation">${escape(correction)}</span>` : ""}</span>`;
+      }).join("");
       return `<button type="button" class="tt-detail-tile tt-detail-${part.type}" data-action="tile" data-index="${index}" data-key="${partKey(part)}"
         data-marked="${Boolean(marks.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
-        <span class="tt-detail-letter${exact?.written === "" ? " tt-detail-omitted" : exact?.unspecified ? " tt-detail-wrong" : ""}">${escape(part.label)}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}${inner}</button>`;
+        <span class="tt-detail-spelling">${inner}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}</button>`;
     }
 
     function option(value, type, part, action = "written") {
@@ -367,7 +392,7 @@
         ${parentPart(item.cards, group) ? control("back", "‹", "Back to larger part") : ""}
         ${control("whole", "Whole", `Select whole ${group.label}`, `aria-pressed="${Boolean(whole)}"`)}
         <span class="tt-detail-row-label">Parts</span>
-        ${group.children.map(child => tileHTML(child, detail, index)).join("")}
+        ${group.children.map(child => tileHTML(child, detail, index, group)).join("")}
         ${control("skip-group", detail.parts.some(mark => exactPart(mark, group) && mark.written === "") ? "Clear skip" : "Skip whole")}
         ${closeButton}</div>` : "";
       const vowelControls = target?.type === "vowel" ? `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Short</span>
@@ -505,7 +530,7 @@
     return { refresh() { close(); render(); } };
   }
 
-  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, savedValue, markText, mount };
+  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, savedValue, markText, cardSegments, marksForCard, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TeachTodayDictationWordErrors = api;
 })(typeof window !== "undefined" ? window : globalThis);

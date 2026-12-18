@@ -5,7 +5,7 @@ const base = process.env.TT_TEST_BASE_URL || 'http://127.0.0.1:8765';
 const blocks = [
   {label:'5 sounds', values:['ă','an','old','ck','x']},
   {label:'5 word elements', values:['-es','-s']},
-  {label:'5 real words', values:['struck','wishes','scolds','pocket-size','brand']},
+  {label:'5 real words', values:['struck','wishes','scolds','pocket-size','phobic']},
   {label:'3 nonsense words', values:['plimpt','scret','clusp']},
   {label:'2 phrases', values:['the cat','a dog']},
   {label:'2 sentences', values:['The dog ran.']}
@@ -51,6 +51,7 @@ const blocks = [
       localStorage.setItem('teachToday.section2CardOverrides.v1', JSON.stringify({
         wishes:{mode:'sounds',items:[{text:'w',type:'consonant'},{text:'i',type:'vowel'},{text:'sh',type:'consonant'},{text:'es',type:'suffix'}]},
         scolds:{mode:'sounds',items:[{text:'s',type:'consonant'},{text:'c',type:'consonant'},{text:'old',type:'glued'},{text:'s',type:'suffix'}]},
+        phobic:{mode:'syllables',items:[{text:'pho',type:'syllable'},{text:'bic',type:'syllable'}]},
         'pocket-size':{mode:'syllables',items:[{text:'pock',type:'syllable'},{text:'et',type:'syllable'},{text:'size',type:'syllable'}]}
       }));
       ttRender();
@@ -71,8 +72,8 @@ const blocks = [
     assert.equal(await area.locator('.tt-dictation-detail-list').count(),0);
     const otherGroups = await page.evaluate(() => [...document.querySelectorAll('.dictation-assessment-group')].filter((_,i)=>i!==1).map(el=>el.innerHTML));
     // Old quick mark is deliberately made before opting in.
-    await first.getByRole('button',{name:'brand',exact:true}).tap();
-    const existing = await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations.find(r=>r.item==='brand')));
+    await first.getByRole('button',{name:'phobic',exact:true}).tap();
+    const existing = await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations.find(r=>r.item==='phobic')));
     await toggle.tap();
     assert.equal(await area.locator('.tt-dictation-detail-list').count(),4);
     assert(await area.locator('.encoding-student-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length>=3), 'at least three student columns fit in iPad landscape');
@@ -80,7 +81,7 @@ const blocks = [
     assert.equal(await area.locator('.encoding-student-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),4,'four students fit in wide landscape');
     await page.setViewportSize({width:1194,height:834});
     assert.equal(await first.locator('.tt-detail-word').count(),8);
-    assert.equal(await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations.find(r=>r.item==='brand'))),existing);
+    assert.equal(await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations.find(r=>r.item==='phobic'))),existing);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dictation-assessment-group')].filter((_,i)=>i!==1).map(el=>el.innerHTML)),otherGroups);
     const row = index => first.locator('.tt-detail-word').nth(index);
     const tile = (index,key) => row(index).locator(`.tt-detail-word-row [data-key="${key}"]`);
@@ -90,12 +91,15 @@ const blocks = [
     await tile(0,'1:2').tap(); // t wrong, then p substituted in the same observation
     const firstId = (await mark('struck'))[0].id;
     assert.deepEqual((await mark('struck'))[0].spellingDetails.parts,[{start:1,end:2,expected:'t',unspecified:true}]);
-    assert.equal(await tile(0,'1:2').locator('.tt-detail-wrong').count(),1);
-    assert.equal(await tile(0,'1:2').locator('.tt-detail-omitted').count(),0);
+    assert.equal(await tile(0,'1:2').locator('.tt-detail-slashed[data-error-kind="unspecified"]').count(),1);
+    assert.equal(await tile(0,'1:2').locator('[data-error-kind="omitted"]').count(),0);
+    assert.match(await tile(0,'1:2').locator('.tt-detail-slashed').evaluate(el=>getComputedStyle(el,'::after').backgroundImage),/linear-gradient/);
     await page.waitForFunction(()=>document.querySelector('.tt-dictation-detail-list .tt-detail-status')?.textContent==='t marked wrong');
     await pick(0,'written','p').tap();
     assert.equal((await mark('struck'))[0].id,firstId);
     assert.equal((await mark('struck'))[0].spellingDetails.parts[0].written,'p');
+    assert.equal(await tile(0,'1:2').locator('.tt-detail-annotation').innerText(),'p');
+    assert.equal(await tile(0,'1:2').locator('.tt-detail-slashed[data-error-kind="replacement"]').count(),1);
     await tile(0,'3:4').tap();
     for (const size of [{width:1194,height:834},{width:834,height:1194}]) {
       await page.setViewportSize(size);
@@ -109,7 +113,7 @@ const blocks = [
     await tile(0,'4:6').tap();
     await pick(0,'omit').tap();
     assert.equal((await mark('struck'))[0].spellingDetails.parts.length,3);
-    assert.equal(await tile(0,'4:6').locator('.tt-detail-omitted').count(),1);
+    assert.equal(await tile(0,'4:6').locator('.tt-detail-slashed[data-error-kind="omitted"]').count(),1);
     assert.equal(await tile(0,'4:6').innerText(),'ck');
     await tile(0,'4:6').tap();
     assert.equal((await mark('struck'))[0].spellingDetails.parts.at(-1).written,'');
@@ -123,7 +127,7 @@ const blocks = [
     assert.equal(await row(1).locator('.tt-detail-picker [data-action="tile"]').count(),0);
     assert.equal(await pick(1,'written','s').innerText(),'-s');
     await pick(1,'written','s').tap();
-    assert.equal(await tile(1,'4:6').locator('.tt-detail-annotation').innerText(),'→ -s');
+    assert.equal(await tile(1,'4:6').locator('.tt-detail-annotation').innerText(),'-s');
     assert.deepEqual((await mark('wishes'))[0].spellingDetails.parts,[{start:4,end:6,expected:'es',written:'s'}]);
     await undo.tap();
     assert.equal((await mark('wishes')).length,0,'refining a fresh error is one undo');
@@ -150,6 +154,8 @@ const blocks = [
     assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].written,'es');
     await tile(3,'0:4').tap();
     assert.deepEqual((await mark('pocket-size'))[0].spellingDetails.parts,[{start:0,end:4,expected:'pock',unspecified:true}]);
+    assert.equal(await tile(3,'0:4').locator('.tt-detail-slashed').innerText(),'pock');
+    assert.equal(await row(3).locator('.tt-detail-picker .tt-detail-slashed').count(),0);
     await row(3).locator('.tt-detail-picker [data-key="0:1"]').tap();
     assert.deepEqual((await mark('pocket-size'))[0].spellingDetails.parts,[{start:0,end:1,expected:'p',unspecified:true}]);
     await row(3).locator('.tt-detail-picker [data-key="1:2"]').tap();
@@ -157,17 +163,33 @@ const blocks = [
     await row(3).locator('.tt-detail-picker [data-key="2:4"]').tap();
     await pick(3,'omit').tap();
     await pick(3,'close').tap();
-    const collapsed = await tile(3,'0:4').innerText();
-    assert.match(collapsed,/p/); assert.match(collapsed,/o → \/ĕ\//); assert.match(collapsed,/ck/);
-    assert(!collapsed.includes('+2'));
+    const segments = await tile(3,'0:4').locator('.tt-detail-segment').evaluateAll(parts=>parts.map(part=>({letter:part.querySelector('.tt-detail-letter').textContent,correction:part.querySelector('.tt-detail-annotation')?.textContent||'',kind:part.querySelector('.tt-detail-letter').dataset.errorKind})));
+    assert.deepEqual(segments,[{letter:'p',correction:'',kind:'unspecified'},{letter:'o',correction:'ĕ',kind:'replacement'},{letter:'ck',correction:'',kind:'omitted'}]);
     await row(3).getByRole('button',{name:'Out of order: pocket-size'}).tap();
     assert.equal((await mark('pocket-size'))[0].spellingDetails.sequence,true);
     await undo.tap();
     assert.equal((await mark('pocket-size'))[0].spellingDetails.sequence,false);
-    // Existing miss survives adding then clearing an error.
-    await tile(4,'1:2').tap();
+    // The correction aligns beneath the O in PHO, with no repeated target or phonetic punctuation.
+    await tile(4,'0:3').tap();
+    await row(4).locator('.tt-detail-picker [data-key="2:3"]').tap();
+    await pick(4,'heard','ŏ').tap();
+    const pho = tile(4,'0:3');
+    assert.deepEqual(await pho.locator('.tt-detail-letter').allTextContents(),['ph','o']);
+    assert.equal(await pho.locator('.tt-detail-slashed').innerText(),'o');
+    assert.equal(await pho.locator('.tt-detail-annotation').innerText(),'ŏ');
+    assert(await pho.locator('.tt-detail-annotation').evaluate(annotation=>{
+      const letter=annotation.previousElementSibling.getBoundingClientRect();
+      const symbol=annotation.getBoundingClientRect();
+      return symbol.top>=letter.bottom-1 && Math.abs((letter.x+letter.width/2)-(symbol.x+symbol.width/2))<=1;
+    }),'the replacement is centered immediately beneath the affected letter');
+    if(process.env.TT_DICTATION_SCREENSHOT) await row(4).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-syllable.png')});
+    // Existing miss survives clearing an error, then contains the newly provided detail.
     await pick(4,'clear').tap();
-    assert.equal(JSON.stringify((await mark('brand'))[0]),existing);
+    assert.equal(JSON.stringify((await mark('phobic'))[0]),existing);
+    await tile(4,'0:3').tap();
+    await row(4).locator('.tt-detail-picker [data-key="2:3"]').tap();
+    await pick(4,'heard','ŏ').tap();
+    await pick(4,'close').tap();
     // Nonsense has the same actions, and a second student's marks are independent.
     await row(5).getByRole('button',{name:'Mark missed: plimpt'}).tap();
     assert.equal((await mark('plimpt')).length,1);
