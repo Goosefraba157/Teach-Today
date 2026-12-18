@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-17
 
-- Changed the optional real/nonsense cards so a first tap records an unspecified error, an explicit Skip records an omission, and a replacement refines the original mark. Glued sounds, prefixes, and syllables still support individual sound details. Suffixes are whole-unit errors with reciprocal `-s`/`-es` choices. Existing records and backup paths are preserved; 244 checks and the synthetic Stage touch/save/reload/backup regression passed.
+- Changed the optional real/nonsense cards so a first tap records an unspecified error, an explicit Skip records an omission, and a replacement refines the original mark. Glued sounds, prefixes, and syllables still support individual sound details. Suffixes are whole-unit errors with reciprocal `-s`/`-es` choices. Existing records and backup paths are preserved; 244 checks and the synthetic Stage touch/save/reload/backup regression passed. Published in `fd01b82`, with nine public files and the live synthetic workflow verified.
 - Added optional Section 8 real/nonsense spelling cards with compact three- or four-student landscape columns, omissions, substitutions, short/long vowel symbols, grouped card expansion, ordering and undo. Quick marks remain the default; existing records, scores, correction maps and backup pipelines retain their established format with optional `spellingDetails` on the same word-miss record. All 242 checks and isolated synthetic touch/Stage save/reload/backup checks passed. Published in `2019d92`; verified nine public responses and the full synthetic browser workflow on the live site.
 
 ## 2026-12-16
