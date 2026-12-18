@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2026-12-17-dictation-details-pilot-1";
+const CACHE_NAME = "teach-today-offline-v2026-12-17-dictation-wrong-1";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -134,6 +134,7 @@ const APP_SHELL = [
   "./assets/posters/prefix-review.pdf",
   "./app.js?v=20261121-hfw-1",
   "./teach-today.js?v=20261217-dictation-details-pilot-1",
+  "./dictation-word-errors.js?v=20261217-dictation-wrong-1",
   "./dictation-word-errors.js?v=20261217-dictation-details-pilot-1",
   "./teach-today.js?v=20261216-stage-draft-recovery-1",
   "./student-display.js?v=20261121-hfw-1",
@@ -168,6 +169,7 @@ const APP_SHELL = [
   "./home-sidebar.js",
   "./home-sidebar.js?v=20261030-reader-ink-2",
   "./teach-today.js?v=20261030-reader-ink-2",
+  "./teach-today.css?v=20261217-dictation-wrong-1",
   "./teach-today.css?v=20261217-dictation-details-pilot-1",
   "./teach-today.css?v=20261215-planner-save-1",
   "./teach-today.css?v=20261030-reader-ink-2",

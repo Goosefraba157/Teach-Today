@@ -5,7 +5,7 @@ const base = process.env.TT_TEST_BASE_URL || 'http://127.0.0.1:8765';
 const blocks = [
   {label:'5 sounds', values:['ă','an','old','ck','x']},
   {label:'5 word elements', values:['-es','-s']},
-  {label:'5 real words', values:['struck','slip','scolds','pocket-size','brand']},
+  {label:'5 real words', values:['struck','wishes','scolds','pocket-size','brand']},
   {label:'3 nonsense words', values:['plimpt','scret','clusp']},
   {label:'2 phrases', values:['the cat','a dog']},
   {label:'2 sentences', values:['The dog ran.']}
@@ -49,6 +49,7 @@ const blocks = [
       group.substep = '2.5';
       ttLesson = ttBuildLesson();
       localStorage.setItem('teachToday.section2CardOverrides.v1', JSON.stringify({
+        wishes:{mode:'sounds',items:[{text:'w',type:'consonant'},{text:'i',type:'vowel'},{text:'sh',type:'consonant'},{text:'es',type:'suffix'}]},
         scolds:{mode:'sounds',items:[{text:'s',type:'consonant'},{text:'c',type:'consonant'},{text:'old',type:'glued'},{text:'s',type:'suffix'}]},
         'pocket-size':{mode:'syllables',items:[{text:'pock',type:'syllable'},{text:'et',type:'syllable'},{text:'size',type:'syllable'}]}
       }));
@@ -86,8 +87,12 @@ const blocks = [
     const pick = (index,action,value) => row(index).locator(`.tt-detail-picker [data-action="${action}"]${value ? `[data-value="${value}"]` : ''}`).first();
     const mark = item => page.evaluate(item => ttActiveGroup().encodingObservations.filter(r=>r.item===item),item);
     const undo = first.getByRole('button',{name:'Undo last spelling mark'});
-    await tile(0,'1:2').tap(); // t omitted, then p substituted in the same observation
+    await tile(0,'1:2').tap(); // t wrong, then p substituted in the same observation
     const firstId = (await mark('struck'))[0].id;
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.parts,[{start:1,end:2,expected:'t',unspecified:true}]);
+    assert.equal(await tile(0,'1:2').locator('.tt-detail-wrong').count(),1);
+    assert.equal(await tile(0,'1:2').locator('.tt-detail-omitted').count(),0);
+    await page.waitForFunction(()=>document.querySelector('.tt-dictation-detail-list .tt-detail-status')?.textContent==='t marked wrong');
     await pick(0,'written','p').tap();
     assert.equal((await mark('struck'))[0].id,firstId);
     assert.equal((await mark('struck'))[0].spellingDetails.parts[0].written,'p');
@@ -102,11 +107,31 @@ const blocks = [
     await pick(0,'heard','ü').tap();
     assert.equal((await mark('struck'))[0].spellingDetails.parts.length,2);
     await tile(0,'4:6').tap();
-    await pick(0,'close').tap();
+    await pick(0,'omit').tap();
     assert.equal((await mark('struck'))[0].spellingDetails.parts.length,3);
     assert.equal(await tile(0,'4:6').locator('.tt-detail-omitted').count(),1);
     assert.equal(await tile(0,'4:6').innerText(),'ck');
+    await tile(0,'4:6').tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.at(-1).written,'');
+    await pick(0,'wrong').tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.at(-1).unspecified,true);
+    await undo.tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.at(-1).written,'');
+    // Suffixes record a whole-unit error and show the reciprocal suffix choice.
+    await tile(1,'4:6').tap();
+    assert.deepEqual((await mark('wishes'))[0].spellingDetails.parts,[{start:4,end:6,expected:'es',unspecified:true}]);
+    assert.equal(await row(1).locator('.tt-detail-picker [data-action="tile"]').count(),0);
+    assert.equal(await pick(1,'written','s').innerText(),'-s');
+    await pick(1,'written','s').tap();
+    assert.equal(await tile(1,'4:6').locator('.tt-detail-annotation').innerText(),'→ -s');
+    assert.deepEqual((await mark('wishes'))[0].spellingDetails.parts,[{start:4,end:6,expected:'es',written:'s'}]);
+    await undo.tap();
+    assert.equal((await mark('wishes')).length,0,'refining a fresh error is one undo');
+    await tile(1,'4:6').tap();
+    await pick(1,'close').tap();
+    assert.equal((await mark('wishes'))[0].spellingDetails.parts[0].unspecified,true);
     await tile(2,'2:5').tap(); // Old, entire glued sound
+    assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].unspecified,true);
     await pick(2,'written','olt').tap();
     assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].written,'olt');
     await tile(2,'2:5').tap();
@@ -114,13 +139,23 @@ const blocks = [
     assert.equal((await mark('scolds')).length,0);
     await tile(2,'2:5').tap();
     await row(2).locator('.tt-detail-picker [data-key="2:3"]').tap();
+    assert.deepEqual((await mark('scolds'))[0].spellingDetails.parts,[{start:2,end:3,expected:'o',unspecified:true}]);
     await pick(2,'written','a').tap();
     assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].expected,'o');
+    await undo.tap();
+    assert.equal((await mark('scolds')).length,0,'group-to-part refinement uses one undo');
+    await tile(2,'5:6').tap();
+    assert.equal(await pick(2,'written','es').innerText(),'-es');
+    await pick(2,'written','es').tap();
+    assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].written,'es');
     await tile(3,'0:4').tap();
+    assert.deepEqual((await mark('pocket-size'))[0].spellingDetails.parts,[{start:0,end:4,expected:'pock',unspecified:true}]);
     await row(3).locator('.tt-detail-picker [data-key="0:1"]').tap();
+    assert.deepEqual((await mark('pocket-size'))[0].spellingDetails.parts,[{start:0,end:1,expected:'p',unspecified:true}]);
     await row(3).locator('.tt-detail-picker [data-key="1:2"]').tap();
     await pick(3,'heard','ĕ').tap();
     await row(3).locator('.tt-detail-picker [data-key="2:4"]').tap();
+    await pick(3,'omit').tap();
     await pick(3,'close').tap();
     const collapsed = await tile(3,'0:4').innerText();
     assert.match(collapsed,/p/); assert.match(collapsed,/o → \/ĕ\//); assert.match(collapsed,/ck/);
@@ -137,6 +172,9 @@ const blocks = [
     await row(5).getByRole('button',{name:'Mark missed: plimpt'}).tap();
     assert.equal((await mark('plimpt')).length,1);
     assert.equal((await mark('plimpt'))[0].spellingDetails,undefined);
+    await tile(6,'0:1').tap();
+    await pick(6,'close').tap();
+    assert.deepEqual((await mark('scret'))[0].spellingDetails.parts,[{start:0,end:1,expected:'s',unspecified:true}]);
     await second.locator('.tt-detail-word').first().getByRole('button',{name:'Mark missed: struck'}).tap();
     assert.equal((await mark('struck')).length,2);
     assert.equal((await mark('struck'))[1].studentId,'synthetic-b');

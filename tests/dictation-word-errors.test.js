@@ -42,6 +42,41 @@ test('whole glued replacements, nested omissions, vowel sounds and sequence reta
   assert.equal(replacement.parts[0].written, 'ild');
 });
 
+test('an unspecified wrong part records no invented omission or replacement and may be refined', () => {
+  const vowel = old.children[0];
+  const generic = pilot.editDetail(pilot.readDetail('scolds', null), vowel, 'wrong');
+  assert.deepEqual(generic.parts, [{start:2,end:3,expected:'o',unspecified:true}]);
+  assert.equal(pilot.savedValue(generic).missed,true);
+  assert.deepEqual(pilot.readDetail('scolds',{spellingDetails:generic}),generic);
+  assert.equal(pilot.readDetail('scolds',{spellingDetails:{...generic,parts:[{...generic.parts[0],written:''}]}}),null);
+  const written = pilot.editDetail(generic,vowel,'written','a');
+  assert.deepEqual(written.parts,[{start:2,end:3,expected:'o',written:'a'}]);
+  const heard = pilot.editDetail(generic,vowel,'heard','ă');
+  assert.deepEqual(heard.parts,[{start:2,end:3,expected:'o',heard:'ă'}]);
+  const omitted = pilot.editDetail(generic,vowel,'omit');
+  assert.deepEqual(omitted.parts,[{start:2,end:3,expected:'o',written:''}]);
+  assert.deepEqual(pilot.readDetail('scolds',{spellingDetails:omitted}),omitted,'previously saved explicit omissions retain their meaning');
+  assert.deepEqual(pilot.editDetail(omitted,vowel,'wrong'),generic);
+  assert.equal(pilot.savedValue(pilot.editDetail(generic,vowel,'clear')).missed,false);
+});
+
+test('suffixes are whole spelling units; prefixes and syllables still open into sounds', () => {
+  const wishes = pilot.buildCards('wishes',{items:[card('w'),card('i','vowel'),card('sh'),card('es','suffix')]},
+    word => [...word].map(letter => card(letter, 'aeiou'.includes(letter) ? 'vowel' : 'consonant')));
+  const ending = wishes.at(-1);
+  assert.deepEqual(ending,{text:'es',type:'suffix',label:'-es',start:4,end:6,children:[]});
+  const generic = pilot.editDetail(pilot.readDetail('wishes',null),ending,'wrong');
+  assert.deepEqual(generic.parts,[{start:4,end:6,expected:'es',unspecified:true}]);
+  const replaced = pilot.editDetail(generic,ending,'written','s');
+  assert.equal(pilot.markText(replaced.parts[0],ending),'→ -s');
+  const oldPartial = {version:1,targetLetters:'wishes',baseMiss:false,sequence:false,parts:[{start:4,end:5,expected:'e',written:''}]};
+  assert.deepEqual(pilot.readDetail('wishes',{spellingDetails:oldPartial}),oldPartial);
+  const prefix = pilot.buildCards('untwist',{items:[card('un','prefix'),card('twist','syllable')]},
+    word => [...word].map(letter => card(letter, 'aeiou'.includes(letter) ? 'vowel' : 'consonant')));
+  assert.deepEqual(prefix[0].children.map(part=>part.text),['u','n']);
+  assert.equal(prefix[1].children.length,5);
+});
+
 test('clearing a detailed mark preserves a preexisting plain miss, and an unknown details version is read-only', () => {
   const previous = {id:'old-observation', item:'scolds'};
   const base = pilot.readDetail('scolds', previous);

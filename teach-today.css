@@ -8751,6 +8751,7 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-detail-nested { display: flex; gap: 3px 6px; flex-wrap: wrap; justify-content: center; }
 .tt-detail-nested > span { white-space: nowrap; }
 .tt-detail-omitted { color: #982e2e; text-decoration: line-through; text-decoration-thickness: 2px; }
+.tt-detail-wrong { color: #982e2e; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 
 .tt-dictation-detail-list button.tt-detail-control { font-size: 11px; }
 .tt-dictation-detail-list .tt-detail-row-actions button { padding: 2px 3px; font-size: 10px; }

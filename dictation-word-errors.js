@@ -4,7 +4,7 @@
 
   const preferenceKey = "teachToday.dictationWordDetails.v1";
   const cardTypes = new Set(["consonant", "vowel", "glued", "syllable", "prefix", "suffix", "latin"]);
-  const groupTypes = new Set(["glued", "syllable", "prefix", "suffix", "latin"]);
+  const groupTypes = new Set(["glued", "syllable", "prefix", "latin"]);
   const shortVowels = ["ă", "ĕ", "ĭ", "ŏ", "ŭ"];
   const longVowels = ["ā", "ē", "ī", "ō", "ū", "ü"];
   const vowelNames = {
@@ -33,7 +33,7 @@
     ost: ["olt", "old", "ild", "ind"], tion: ["sion"], sion: ["tion"], tu: ["ture"], ture: ["tu"]
   };
   const endings = {
-    s: ["es", "z"], es: ["s"], ed: ["ing", "d", "t"], ing: ["ed", "en"],
+    s: ["es"], es: ["s"], ed: ["ing", "d", "t"], ing: ["ed", "en"],
     er: ["or", "ar"], ly: ["y"], est: ["st"]
   };
   const bank = [
@@ -42,7 +42,7 @@
     ["Digraphs and other spellings", "consonant", "ch ck sh th wh ph ng nk qu tch dge ff ll ss zz que ti ci rh gh mb mn kn gn wr zh kw ks cc ge ce sc se si bb dd gg mm nn pp rr tt"],
     ["Glued sounds", "glued", "am an all ang ing ong ung ank ink onk unk ild ind old olt ost ive stle tion sion tu ture"],
     ["Vowel teams and r-controlled spellings", "vowel", "ai ay ea ee ey ei ie igh eigh oa oe ow oo ou ue ui ew au aw eu oi oy ar er ir or ur ough ear"],
-    ["Word endings", "suffix", "es ed en est ly ness ful less ment"]
+    ["Word endings", "suffix", "s es ed en est ly ness ful less ment"]
   ];
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const copy = value => JSON.parse(JSON.stringify(value));
@@ -137,8 +137,9 @@
     for (const part of data.parts) {
       if (!part || !Number.isInteger(part.start) || !Number.isInteger(part.end) || part.start < 0
         || part.end <= part.start || part.end > letters.length || letters.slice(part.start, part.end) !== part.expected
-        || Object.keys(part).some(key => !["start", "end", "expected", "written", "heard"].includes(key))
-        || (!own(part, "written") && !own(part, "heard"))
+        || Object.keys(part).some(key => !["start", "end", "expected", "written", "heard", "unspecified"].includes(key))
+        || (own(part, "unspecified") && (part.unspecified !== true || own(part, "written") || own(part, "heard")))
+        || (!part.unspecified && !own(part, "written") && !own(part, "heard"))
         || (own(part, "written") && (typeof part.written !== "string" || !/^[a-z]{0,10}$/.test(part.written) || part.written === part.expected))
         || (own(part, "heard") && (!own(vowelNames, part.heard) || part.written === ""))
         || parts.some(other => intersects(other, part))) return null;
@@ -159,14 +160,21 @@
     const mark = previous ? copy(previous) : { start: part.start, end: part.end, expected: part.text };
     next.parts = next.parts.filter(other => !intersects(other, part));
     if (operation === "clear") return next;
-    if (operation === "omit") {
+    if (operation === "wrong") {
+      delete mark.written;
+      delete mark.heard;
+      mark.unspecified = true;
+    } else if (operation === "omit") {
       mark.written = "";
       delete mark.heard;
+      delete mark.unspecified;
     } else if (operation === "written" && typeof value === "string" && /^[a-z]{1,10}$/.test(value) && value !== part.text) {
       mark.written = value;
+      delete mark.unspecified;
     } else if (operation === "heard" && part.type === "vowel" && own(vowelNames, value)) {
       if (mark.written === "") delete mark.written;
       mark.heard = value;
+      delete mark.unspecified;
     } else return null;
     next.parts.push(mark);
     next.parts.sort((a, b) => a.start - b.start);
@@ -178,13 +186,14 @@
     return { missed: Boolean(detail?.baseMiss || hasDetails), spellingDetails: hasDetails ? detail : undefined };
   }
 
-  function markText(mark) {
-    const written = mark.written ? `→ ${mark.written}` : "";
+  function markText(mark, part) {
+    const written = mark.written ? `→ ${part?.type === "suffix" ? "-" : ""}${mark.written}` : "";
     const heard = mark.heard ? `${written ? "" : "→ "}/${mark.heard}/` : "";
     return [written, heard].filter(Boolean).join(" · ");
   }
 
   function markDescription(mark) {
+    if (mark.unspecified) return `${mark.expected} marked wrong`;
     const written = own(mark, "written") ? mark.written ? ` replaced with ${mark.written}` : " skipped" : "";
     const heard = mark.heard ? ` heard as /${mark.heard}/` : "";
     return `${mark.expected}${written}${written && heard ? "," : ""}${heard}`;
@@ -196,7 +205,7 @@
 
   function choicesFor(part) {
     if (part.type === "glued") return glued[part.text] || [];
-    if (part.type === "suffix") return endings[part.text] || common[part.text] || [];
+    if (part.type === "suffix") return endings[part.text] || [];
     return common[part.text] || [];
   }
 
@@ -230,7 +239,7 @@
     let selected = null;
     let bankFor = "";
     let undoStack = [];
-    let freshOmission = false;
+    let freshMark = null;
     let status = "";
     let failed = false;
     let saveNumber = 0;
@@ -246,7 +255,7 @@
       active = -1;
       group = selected = null;
       bankFor = "";
-      freshOmission = false;
+      freshMark = null;
     }
 
     function activate(index) {
@@ -301,9 +310,20 @@
       const next = editDetail(previous.detail, part, operation, value);
       if (!next) return false;
       const message = operation === "sequence" ? (next.sequence ? "Out of order" : "Order mark cleared")
-        : operation === "clear" ? "Mark cleared" : operation === "omit" ? `${part.text} skipped`
-        : operation === "heard" ? `${part.text} heard as /${value}/` : `${part.text} → ${value}`;
+        : operation === "clear" ? "Mark cleared" : operation === "wrong" ? `${part.label} marked wrong` : operation === "omit" ? `${part.label} skipped`
+        : operation === "heard" ? `${part.label} heard as /${value}/` : `${part.label} ${markText({ written: value }, part)}`;
       return change(index, previous, savedValue(next), message, combine);
+    }
+
+    function markOnTap(index, previous, part) {
+      const overlapping = previous.detail.parts.filter(mark => intersects(mark, part));
+      // Opening an existing marked card preserves its evidence. A tap on a
+      // more specific part can refine an unspecified mark on a larger card.
+      const enclosing = overlapping.length === 1 && overlapping[0].unspecified
+        && overlapping[0].start <= part.start && overlapping[0].end >= part.end
+        && !exactPart(overlapping[0], part) ? overlapping[0] : null;
+      const combine = Boolean(freshMark && enclosing && exactPart(freshMark, enclosing));
+      freshMark = (!overlapping.length || enclosing) && edit(index, previous, part, "wrong", undefined, combine) ? part : null;
     }
 
     function tileHTML(part, detail, index) {
@@ -311,18 +331,19 @@
       const exact = marks.length === 1 && exactPart(marks[0], part) ? marks[0] : null;
       const current = active === index && (selected === part || group === part);
       const description = [part.label, ...marks.map(markDescription)].join(", ");
-      const inner = exact ? (markText(exact) ? `<span class="tt-detail-annotation">${escape(markText(exact))}</span>` : "")
+      const inner = exact ? (markText(exact, part) ? `<span class="tt-detail-annotation">${escape(markText(exact, part))}</span>` : "")
         : marks.length ? `<span class="tt-detail-annotation tt-detail-nested">${marks.map(mark =>
-          `<span><span class="${mark.written === "" ? "tt-detail-omitted" : ""}">${escape(mark.expected)}</span>${markText(mark) ? ` ${escape(markText(mark))}` : ""}</span>`).join("")}</span>` : "";
+          `<span><span class="${mark.written === "" ? "tt-detail-omitted" : mark.unspecified ? "tt-detail-wrong" : ""}">${escape(mark.expected)}</span>${markText(mark) ? ` ${escape(markText(mark))}` : ""}</span>`).join("")}</span>` : "";
       return `<button type="button" class="tt-detail-tile tt-detail-${part.type}" data-action="tile" data-index="${index}" data-key="${partKey(part)}"
         data-marked="${Boolean(marks.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
-        <span class="tt-detail-letter${exact?.written === "" ? " tt-detail-omitted" : ""}">${escape(part.label)}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}${inner}</button>`;
+        <span class="tt-detail-letter${exact?.written === "" ? " tt-detail-omitted" : exact?.unspecified ? " tt-detail-wrong" : ""}">${escape(part.label)}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}${inner}</button>`;
     }
 
     function option(value, type, part, action = "written") {
-      const name = action === "heard" ? `Heard ${vowelNames[value]} (${value})` : `Replace ${part.text} with ${value}`;
+      const label = action === "written" && type === "suffix" ? `-${value}` : value;
+      const name = action === "heard" ? `Heard ${vowelNames[value]} (${value})` : `Replace ${part.label} with ${label}`;
       return `<button type="button" class="tt-detail-tile tt-detail-${type}" data-action="${action}" data-value="${escape(value)}" aria-label="${escape(name)}"
-        ${action === "written" && value === part.text ? "disabled" : ""}><span class="tt-detail-letter">${escape(value)}</span></button>`;
+        ${action === "written" && value === part.text ? "disabled" : ""}><span class="tt-detail-letter">${escape(label)}</span></button>`;
     }
 
     function control(action, text, label = text, extra = "") {
@@ -330,18 +351,21 @@
     }
 
     function pickerHTML(item, detail, index) {
-      const whole = group && !selected && group.type !== "syllable";
+      const whole = group && !selected;
       const target = selected || (whole ? group : null);
       const expanded = target && bankFor === partKey(target);
       const overlapping = target ? detail.parts.filter(mark => intersects(mark, target)) : [];
       const exact = overlapping.find(mark => exactPart(mark, target));
       const closeButton = control("close", "×", "Close choices");
-      const actions = target ? `<span class="tt-detail-picker-actions">` + control("bank", "All sounds", "All sounds", `aria-expanded="${Boolean(expanded)}"`)
+      const actions = target ? `<span class="tt-detail-picker-actions">`
+        + (!target.children.length && exact?.written !== "" ? control("omit", "Skip", "Mark this part skipped") : "")
+        + control("bank", "All sounds", "All sounds", `aria-expanded="${Boolean(expanded)}"`)
+        + (overlapping.length && !exact?.unspecified ? control("wrong", "Wrong", "Mark wrong without details") : "")
         + (overlapping.length ? control("clear", "Clear", "Clear selected mark") : "")
-        + (!exact && !target.children.length ? control("omit", "Skip", "Mark this part skipped") : "") + "</span>" : "";
+        + "</span>" : "";
       const groupControls = group ? `<div class="tt-detail-choice-row">
         ${parentPart(item.cards, group) ? control("back", "‹", "Back to larger part") : ""}
-        ${group.type !== "syllable" ? control("whole", "Whole", `Select whole ${group.label}`, `aria-pressed="${Boolean(whole)}"`) : ""}
+        ${control("whole", "Whole", `Select whole ${group.label}`, `aria-pressed="${Boolean(whole)}"`)}
         <span class="tt-detail-row-label">Parts</span>
         ${group.children.map(child => tileHTML(child, detail, index)).join("")}
         ${control("skip-group", detail.parts.some(mark => exactPart(mark, group) && mark.written === "") ? "Clear skip" : "Skip whole")}
@@ -422,35 +446,38 @@
         activate(index);
         if (part.children.length) {
           if (group === part) close();
-          else { group = part; selected = null; bankFor = ""; freshOmission = false; }
+          else {
+            group = part; selected = null; bankFor = "";
+            markOnTap(index, previous, part);
+          }
         } else if (selected === part) {
-          selected = null; bankFor = ""; freshOmission = false;
+          selected = null; bankFor = ""; freshMark = null;
           if (!group) close();
         } else {
           group = parentPart(items[index].cards, part);
           selected = part; bankFor = "";
-          // A tap adds an omission only when there is no previous overlapping
-          // detail. Revisiting earlier or differently split evidence is read-only.
-          freshOmission = !previous.detail.parts.some(mark => intersects(mark, part)) && edit(index, previous, part, "omit");
+          markOnTap(index, previous, part);
         }
         focus = `[data-action="tile"][data-index="${index}"][data-key="${partKey(part)}"]`;
-      } else if (["written", "heard", "clear", "omit"].includes(action)) {
+      } else if (["written", "heard", "clear", "omit", "wrong"].includes(action)) {
         const target = selected || group;
         if (!target) return;
-        edit(index, previous, target, action, button.dataset.value, freshOmission && ["written", "heard"].includes(action));
+        const combine = Boolean(freshMark && exactPart(freshMark, target) && ["written", "heard", "omit"].includes(action));
+        edit(index, previous, target, action, button.dataset.value, combine);
         focus = `[data-action="tile"][data-index="${index}"][data-key="${partKey(target)}"]`;
         const whole = target === group;
-        selected = null; bankFor = ""; freshOmission = false;
+        selected = null; bankFor = ""; freshMark = null;
         if (!group || whole) close();
       } else if (action === "whole") {
-        selected = null; bankFor = ""; freshOmission = false;
+        selected = null; bankFor = ""; freshMark = null;
       } else if (action === "back") {
         group = parentPart(items[index].cards, group);
-        selected = null; bankFor = ""; freshOmission = false;
+        selected = null; bankFor = ""; freshMark = null;
         if (!group) close();
       } else if (action === "skip-group") {
         const skipped = previous.detail.parts.some(mark => exactPart(mark, group) && mark.written === "");
-        edit(index, previous, group, skipped ? "clear" : "omit");
+        edit(index, previous, group, skipped ? "clear" : "omit", undefined,
+          Boolean(!skipped && freshMark && exactPart(freshMark, group)));
         close();
       } else if (action === "sequence") {
         edit(index, previous, null, "sequence");
