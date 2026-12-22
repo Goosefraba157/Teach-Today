@@ -2808,6 +2808,7 @@ function ttSaveDraftLesson(options = {}) {
 
 function ttForkSavedLessonDraft() {
   if (!ttLesson?.savedPlanId) return ttLesson;
+  ttSavePilotBeforeChartChange();
   const sourcePlan = ttCurrentPlan();
   ttLesson = ttClone(ttLesson);
   ttLesson.forkedFromPlanId = ttLesson.savedPlanId;
@@ -14488,6 +14489,7 @@ function ttSentenceHfwPool() {
 
 function ttRefreshSection(sectionNumber) {
   if (!ttLesson) return;
+  ttSavePilotBeforeChartChange();
   ttForkSavedLessonDraft();
   const group = ttActiveGroup();
   const skill = scopeMap.find((item) => item.id === ttLesson.substep) || activeStep(group);
@@ -20813,32 +20815,59 @@ function ttToggleSection4History() {
   if (!panel.hidden) ttRenderSection4History();
 }
 
+function ttSection4ChartIdentity(group, lesson) {
+  const student = group.activeStudent || ttLiveStudents(group)[0] || "";
+  return JSON.stringify([group.id, ttStudentIdForName(student, group) || student, lesson.id, lesson.readerLevel, lesson.wordlistPageNumber]);
+}
+
+function ttSavePilotBeforeChartChange() {
+  if (ttChartCard?.dataset.chartPilotUsed === "true" && ttLesson
+    && ttChartCard._ttChartIdentity === ttSection4ChartIdentity(ttActiveGroup(), ttLesson)) {
+    if (ttChartCard.classList.contains("is-timing")) stopLiveTimer(ttChartCard);
+    saveLiveRecordIfNeeded(ttChartCard);
+  }
+}
+
 function ttSetupChart(lesson) {
   const group = ttActiveGroup();
   const skill = scopeMap.find((item) => item.id === lesson.substep) || activeStep(group);
   ttEnsureSection4PageIntegrity(lesson, skill);
   const card = ttById("section4");
   ttChartCard = card;
-  card.dataset.lessonId = lesson.id;
-  card.dataset.elapsed = "0";
-  card.dataset.startedAt = "";
-  card.dataset.startElapsed = "0";
-  card.dataset.chartHalf = "bottom";
-  card.dataset.lastSavedSignature = "";
-  card.dataset.activeChartRecordId = "";
-  card.dataset.chartAttemptNumber = "1";
-  card.dataset.rechartOfRecordId = "";
-  card.dataset.rechartApproved = "false";
+  const identity = ttSection4ChartIdentity(group, lesson);
+  const chartWords = [...(lesson.realWords || []).slice(0, 15).map(word => ["top", word]), ...(lesson.nonsenseWords || []).slice(0, 15).map(word => ["bottom", word])];
+  const cells = [...card.querySelectorAll(".chart-cell[data-word]")];
+  const keepPilotAttempt = card.dataset.chartPilotUsed === "true" && card._ttChartIdentity === identity
+    && cells.length === chartWords.length && cells.every((cell, index) => cell.dataset.section === chartWords[index][0] && cell.dataset.word === chartWords[index][1])
+    && (card.classList.contains("is-timing") || hasUnsavedLiveData(card) || Boolean(card.dataset.activeChartRecordId));
+  if (!keepPilotAttempt) {
+    card.dataset.lessonId = lesson.id;
+    card.dataset.elapsed = "0";
+    card.dataset.startedAt = "";
+    card.dataset.startElapsed = "0";
+    card.dataset.chartHalf = "bottom";
+    card.dataset.lastSavedSignature = "";
+    card.dataset.activeChartRecordId = "";
+    card.dataset.chartAttemptNumber = "1";
+    card.dataset.rechartOfRecordId = "";
+    card.dataset.rechartApproved = "false";
+    card._ttChartIdentity = identity;
+    fillChartBoard(card.querySelector(".chart-top"), lesson.realWords || [], "top");
+    fillChartBoard(card.querySelector(".chart-bottom"), lesson.nonsenseWords || [], "bottom");
+    window.TeachTodayChartingPilot?.attach(card, {
+      cardsFor: word => section2CardsForWord(word, lesson.substep),
+      splitSounds: word => soundCardsForWord(word, lesson.substep),
+      setScore: setWordScore
+    });
+  }
   card._lesson = lesson;
-  fillChartBoard(card.querySelector(".chart-top"), lesson.realWords || [], "top");
-  fillChartBoard(card.querySelector(".chart-bottom"), lesson.nonsenseWords || [], "bottom");
   ttRenderChartIntegrity(lesson);
   ttFillStudentPills(group);
   if (!ttById("ttSection4History")?.hidden) ttRenderSection4History();
   syncChartHalfUi(card);
   updateLiveScore(card);
   const noteStatus = card.querySelector(".section4-note-status");
-  if (noteStatus) noteStatus.textContent = "Not saved";
+  if (noteStatus && !keepPilotAttempt) noteStatus.textContent = "Not saved";
   ttRenderSection4StagePreview(ttSection4StagePayload());
 }
 
@@ -20936,6 +20965,7 @@ function ttRenderChartIntegrity(lesson) {
 
 function ttRecheckSection4Words() {
   if (!ttLesson) return;
+  ttSavePilotBeforeChartChange();
   ttForkSavedLessonDraft();
   const group = ttActiveGroup();
   const skill = scopeMap.find((item) => item.id === ttLesson.substep) || activeStep(group);
@@ -21038,6 +21068,7 @@ window.ttRefreshSection4StudentPills = () => {
 async function ttSelectStudent(student) {
   const group = ttActiveGroup();
   if (!ttLiveStudents(group).includes(student)) return false;
+  if (ttChartCard && window.TeachTodayChartingPilot?.flush(ttChartCard) === false) return false;
   const changingStudent = student !== group.activeStudent;
   if (changingStudent) {
     await ttFinalizeSection4Record({ automatic: true });
@@ -21059,6 +21090,7 @@ async function ttSelectStudent(student) {
     ttChartCard.dataset.rechartOfRecordId = savedRecords.at(-1)?.id || "";
     ttChartCard.dataset.activeChartRecordId = "";
     ttChartCard.dataset.rechartApproved = savedRecords.length ? "true" : "false";
+    ttChartCard._ttChartIdentity = ttSection4ChartIdentity(group, ttChartCard._lesson);
   }
   ttById("ttStudent").value = student;
   ttById("ttTitle").textContent = `${ttActiveGroup().name} - ${ttLesson?.substep || ttActiveGroup().substep}`;
@@ -22944,6 +22976,7 @@ function ttFinalizeSection4Record({ automatic = true, force = false } = {}) {
   if (ttSection4FinalizePromise) return ttSection4FinalizePromise;
 
   ttSection4FinalizePromise = (async () => {
+    window.TeachTodayChartingPilot?.flush(ttChartCard);
     const hasActivity = force
       || ttChartCard.classList.contains("is-timing")
       || hasUnsavedLiveData(ttChartCard);

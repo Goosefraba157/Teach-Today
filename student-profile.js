@@ -595,14 +595,36 @@ function chartingMissDetails(record) {
   return misses.map((word) => {
     const index = details.findIndex((item) => item.word === word);
     const detail = index >= 0 ? details.splice(index, 1)[0] : null;
-    return { word, said: detail?.said || "" };
+    return { word, said: detail?.said || "", ...(detail?.decodingDetails ? { decodingDetails: detail.decodingDetails } : {}) };
   });
 }
 
+function chartingDecodingSummary(item) {
+  const detail = item.decodingDetails;
+  const target = String(item.word || "").toLowerCase().replace(/-/g, "");
+  if (detail?.version !== 1 || detail.targetLetters !== target || !Array.isArray(detail.parts)) return [];
+  const summary = [];
+  for (const part of detail.parts) {
+    if (!part || !Number.isInteger(part.start) || !Number.isInteger(part.end) || part.start < 0
+      || part.end <= part.start || part.end > target.length || target.slice(part.start, part.end) !== part.expected) continue;
+    if (part.unspecified === true) summary.push(`${part.expected} marked wrong`);
+    else if (part.said === "") summary.push(`${part.expected} skipped`);
+    else if (typeof part.said === "string" || typeof part.heard === "string") summary.push(`${part.expected} → ${part.said || part.heard}`);
+  }
+  for (const mark of Array.isArray(detail.insertions) ? detail.insertions : []) {
+    if (!Number.isInteger(mark?.offset) || mark.offset < 0 || mark.offset > target.length) continue;
+    const where = mark.offset === 0 ? `before ${target[0]}` : mark.offset === target.length ? `after ${target.at(-1)}` : `between ${target[mark.offset - 1]} and ${target[mark.offset]}`;
+    summary.push(`${mark.said ? `+${mark.said}` : "Insertion"} ${where}`);
+  }
+  if (detail.sequence === true) summary.push("Out of order");
+  return summary;
+}
+
 function chartingResponseHtml(item) {
+  const decoding = chartingDecodingSummary(item);
   return `<span class="charting-target">${escapeHtml(item.word)}</span>${item.said
     ? `<span class="charting-response">Said: ${escapeHtml(item.said)}</span>`
-    : '<span class="charting-response charting-response-missing">Response not recorded</span>'}`;
+    : `<span class="charting-response charting-response-missing">${decoding.length ? "Whole response not recorded" : "Response not recorded"}</span>`}${decoding.length ? `<span class="charting-response">Sounds: ${escapeHtml(decoding.join(" · "))}</span>` : ""}`;
 }
 
 function renderCharting() {
@@ -628,7 +650,7 @@ function renderCharting() {
       <td class="${chartingMetricClass("seconds", record.seconds)}">${escapeHtml(record.seconds ?? "—")}</td>
       <td class="${chartingMetricClass("wcpm", record.wcpm)}">${escapeHtml(record.wcpm ?? "—")}</td>
       <td>${escapeHtml(chartingMissDetails(record).map((item) => item.word).join(", ") || "None saved")}</td>
-      <td>${chartingWordDetails(record).filter((item) => item.said).map((item) => `<div class="charting-response-entry">${chartingResponseHtml(item)}</div>`).join("") || "No responses recorded"}</td>
+      <td>${chartingWordDetails(record).filter((item) => item.said || chartingDecodingSummary(item).length).map((item) => `<div class="charting-response-entry">${chartingResponseHtml(item)}</div>`).join("") || "No responses recorded"}</td>
       <td>${escapeHtml(record.notes || "—")}</td>
     </tr>`).join("") : '<tr><td colspan="11" class="table-empty">No Section 4 charting records in this school year.</td></tr>';
 }

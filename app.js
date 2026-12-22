@@ -2014,6 +2014,7 @@ function saveDirtyLiveCards() {
 }
 
 function saveLiveRecordIfNeeded(card) {
+  window.TeachTodayChartingPilot?.flush(card);
   if (hasUnsavedLiveData(card)) {
     saveLiveRecord(card, { automatic: true });
   }
@@ -2089,6 +2090,9 @@ function resetLiveCharting(card) {
   if (isSpeechMuted && mutedCard === card) unmuteSpeech(card);
   card.querySelectorAll(".chart-cell[data-word]").forEach((cell) => {
     cell.dataset.correct = "true";
+    delete cell._ttDecodingDetails;
+    delete cell._ttDecodingDetailTouched;
+    delete cell._ttChartScoreRevision;
     cell.classList.remove("word-skipped", "word-uncertain", "word-mismatch", "word-current");
     const score = cell.querySelector(".score-one");
     if (score) {
@@ -2106,6 +2110,7 @@ function resetLiveCharting(card) {
   const noteStatus = card.querySelector(".section4-note-status");
   if (noteStatus) noteStatus.textContent = "Not saved";
   setRecordingStatus(card, "Ready");
+  window.TeachTodayChartingPilot?.reset(card);
   updateLiveScore(card);
 }
 
@@ -2114,7 +2119,8 @@ function hasUnsavedLiveData(card) {
     || Boolean(card.querySelector(".live-notes")?.value.trim())
     || scoredChartCells(card).some((cell) => {
       const said = cell.querySelector(".said-input")?.value.trim();
-      return cell.dataset.correct === "false" || Boolean(said);
+      return cell.dataset.correct === "false" || Boolean(said) || Boolean(cell._ttDecodingDetails)
+        || (Boolean(card.dataset.activeChartRecordId) && Boolean(cell._ttDecodingDetailTouched));
     });
   if (!meaningful) return false;
   return liveDataSignature(card) !== card.dataset.lastSavedSignature;
@@ -2130,11 +2136,13 @@ function liveDataSignature(card) {
     card.querySelector(".live-notes")?.value.trim() || ""
   ];
   scoredChartCells(card).forEach((cell) => {
-    parts.push([
+    const wordSignature = [
       cell.dataset.word,
       cell.dataset.correct,
       cell.querySelector(".said-input")?.value.trim() || ""
-    ].join(":"));
+    ];
+    if (cell._ttDecodingDetails) wordSignature.push(JSON.stringify(cell._ttDecodingDetails));
+    parts.push(wordSignature.join(":"));
   });
   return parts.join("|");
 }
@@ -2575,6 +2583,7 @@ function transcribeSessionIfKeySet(card, blob) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function saveLiveRecord(card, options = {}) {
+  window.TeachTodayChartingPilot?.flush(card);
   const group = activeGroup();
   const lesson = card._lesson;
   const skill = scopeMap.find((item) => item.id === lesson.substep);
@@ -2600,7 +2609,8 @@ function saveLiveRecord(card, options = {}) {
     word: cell.dataset.word,
     section: cell.dataset.section,
     correct: cell.dataset.correct === "true",
-    said: cell.querySelector(".said-input")?.value.trim() || ""
+    said: cell.querySelector(".said-input")?.value.trim() || "",
+    ...(cell._ttDecodingDetails ? { decodingDetails: JSON.parse(JSON.stringify(cell._ttDecodingDetails)) } : {})
   }));
   const wrongWords = wordRecords.filter((item) => item.section === chartHalf && !item.correct).map((item) => item.word);
   const recommendation = recommendationFromScore(correct, seconds);

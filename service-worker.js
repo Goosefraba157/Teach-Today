@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2026-12-22-charting-practice-1";
+const CACHE_NAME = "teach-today-offline-v2026-12-22-section4-response-pilots-1";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -132,8 +132,12 @@ const APP_SHELL = [
   "./prefix-posters.js?v=20261105-prefix-1",
   "./prefix-posters.css?v=20261105-prefix-1",
   "./assets/posters/prefix-review.pdf",
+  "./app.js?v=20261222-section4-response-pilots-1",
   "./app.js?v=20261121-hfw-1",
+  "./teach-today.js?v=20261222-section4-response-pilots-1",
   "./teach-today.js?v=20261217-dictation-details-pilot-1",
+  "./dictation-word-errors.js?v=20261222-section4-response-pilots-1",
+  "./section4-response-pilot.js?v=20261222-section4-response-pilots-1",
   "./dictation-word-errors.js?v=20261222-charting-practice-1",
   "./dictation-word-errors.js?v=20261222-dictation-insertion-labels-1",
   "./dictation-word-errors.js?v=20261222-dictation-insertion-alignment-1",
@@ -178,6 +182,7 @@ const APP_SHELL = [
   "./home-sidebar.js",
   "./home-sidebar.js?v=20261030-reader-ink-2",
   "./teach-today.js?v=20261030-reader-ink-2",
+  "./teach-today.css?v=20261222-section4-response-pilots-1",
   "./teach-today.css?v=20261222-dictation-insertion-labels-1",
   "./teach-today.css?v=20261222-dictation-insertion-alignment-1",
   "./teach-today.css?v=20261222-dictation-control-colors-1",
@@ -278,6 +283,7 @@ const APP_SHELL = [
   "./lesson-planner-v2-presenter.js",
   "./lesson-planner-v2.js",
   "./student-display.js",
+  "./student-profile.js?v=20261222-section4-response-pilots-1",
   "./student-profile.js",
   "./dictation-profile.js",
   "./dictation-profile.js?v=20261020-dictation-profile-1",

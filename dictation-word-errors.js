@@ -421,6 +421,47 @@
     return { setValue(value) { input.value = value || ""; selectEnd(); } };
   }
 
+  function renderCardTile(part, detail, index, parent, selection) {
+    const marks = marksForCard(detail, part, parent);
+    const insertions = (detail.insertions || []).filter(mark => mark.offset > part.start && mark.offset < part.end);
+    const current = selection.active === index && (selection.selected === part || selection.group === part);
+    const description = [part.label, ...marks.map(markDescription), ...insertions.map(mark => `Insertion ${insertionLocation(detail.targetLetters, mark.offset)}${mark.written ? `: ${mark.written}` : ""}`)].join(", ");
+    const inner = cardSegments(part, marks, insertions).map(({ text, mark, correction, insertion }) => {
+      if (insertion) return `<span class="tt-detail-inline-insertion" aria-hidden="true"><span>⌃</span>${insertion.written ? `<span>${escape(insertion.written)}</span>` : ""}</span>`;
+      const kind = mark ? mark.written === "" ? "omitted" : mark.unspecified ? "unspecified" : "replacement" : "";
+      return `<span class="tt-detail-segment"><span class="tt-detail-letter${mark ? " tt-detail-slashed" : ""}"${kind ? ` data-error-kind="${kind}"` : ""}>${escape(text)}</span>${correction ? `<span class="tt-detail-annotation">${escape(correction)}</span>` : ""}</span>`;
+    }).join("");
+    return `<button type="button" class="tt-detail-tile tt-detail-${part.type}" data-action="tile" data-index="${index}" data-key="${partKey(part)}"
+      data-marked="${Boolean(marks.length || insertions.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
+      <span class="tt-detail-spelling">${inner}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}</button>`;
+  }
+
+  function insertionLines(written) {
+    const letters = (written || "").match(/\P{M}\p{M}*|\p{M}+/gu) || [];
+    const lines = [];
+    for (let index = 0; index < letters.length; index += 2) lines.push(letters.slice(index, index + 2).join(""));
+    return lines;
+  }
+
+  function renderInsertionButton(detail, index, offset, side, parent, selection) {
+    const mark = detail.insertions?.find(item => item.offset === offset);
+    const label = `Insertion ${insertionLocation(detail.targetLetters, offset)}${mark?.written ? `: ${mark.written}` : mark ? ": unspecified" : ""}`;
+    const current = selection.active === index && selection.insertionOffset === offset;
+    const lines = insertionLines(mark?.written);
+    return `<button type="button" class="tt-detail-insert" data-action="insertion" data-index="${index}" data-offset="${offset}" data-side="${side}"${parent ? ` data-parent="${partKey(parent)}"` : ""} data-marked="${Boolean(mark)}" aria-pressed="${current}" aria-label="${escape(label)}" style="--tt-insertion-rows:${lines.length}"><span class="tt-detail-insert-caret" aria-hidden="true">⌃</span>${lines.length ? `<span class="tt-detail-insert-written">${lines.map(line => `<span>${escape(line)}</span>`).join("")}</span>` : ""}</button>`;
+  }
+
+  function renderCardRun(cards, detail, index = 0, parent = null, selection = {}) {
+    const offsets = cards.slice(0, parent ? -1 : cards.length).map(part => part.end);
+    if (!parent && cards.length) offsets.push(cards[0].start);
+    const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => insertionLines(mark.written).length));
+    return cards.map((part, cardIndex) => {
+      const before = !parent && cardIndex === 0;
+      const after = !parent || cardIndex < cards.length - 1;
+      return `<span class="tt-detail-card-slot" style="--tt-card-run-insertion-rows:${rows}">${renderCardTile(part, detail, index, parent, selection)}${before ? renderInsertionButton(detail, index, part.start, "before", null, selection) : ""}${after ? renderInsertionButton(detail, index, part.end, cardIndex === cards.length - 1 ? "end" : "between", parent, selection) : ""}</span>`;
+    }).join("");
+  }
+
   // The view owns only its selection and undo stack. V1 owns every classroom
   // observation, including the verified persistence and backup lifecycle.
   function mount(container, config) {
@@ -527,45 +568,12 @@
       freshMark = ((!overlapping.length && !hasInsertion) || enclosing) && edit(index, previous, part, "wrong", undefined, combine) ? part : null;
     }
 
-    function tileHTML(part, detail, index, parent) {
-      const marks = marksForCard(detail, part, parent);
-      const insertions = (detail.insertions || []).filter(mark => mark.offset > part.start && mark.offset < part.end);
-      const current = active === index && (selected === part || group === part);
-      const description = [part.label, ...marks.map(markDescription), ...insertions.map(mark => `Insertion ${insertionLocation(detail.targetLetters, mark.offset)}${mark.written ? `: ${mark.written}` : ""}`)].join(", ");
-      const inner = cardSegments(part, marks, insertions).map(({ text, mark, correction, insertion }) => {
-        if (insertion) return `<span class="tt-detail-inline-insertion" aria-hidden="true"><span>⌃</span>${insertion.written ? `<span>${escape(insertion.written)}</span>` : ""}</span>`;
-        const kind = mark ? mark.written === "" ? "omitted" : mark.unspecified ? "unspecified" : "replacement" : "";
-        return `<span class="tt-detail-segment"><span class="tt-detail-letter${mark ? " tt-detail-slashed" : ""}"${kind ? ` data-error-kind="${kind}"` : ""}>${escape(text)}</span>${correction ? `<span class="tt-detail-annotation">${escape(correction)}</span>` : ""}</span>`;
-      }).join("");
-      return `<button type="button" class="tt-detail-tile tt-detail-${part.type}" data-action="tile" data-index="${index}" data-key="${partKey(part)}"
-        data-marked="${Boolean(marks.length || insertions.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
-        <span class="tt-detail-spelling">${inner}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}</button>`;
-    }
-
-    function insertionLines(written) {
-      const letters = (written || "").match(/\P{M}\p{M}*|\p{M}+/gu) || [];
-      const lines = [];
-      for (let index = 0; index < letters.length; index += 2) lines.push(letters.slice(index, index + 2).join(""));
-      return lines;
+    function cardRun(cards, detail, index, parent) {
+      return renderCardRun(cards, detail, index, parent, { active, selected, group, insertionOffset });
     }
 
     function insertionButton(detail, index, offset, side, parent) {
-      const mark = detail.insertions?.find(item => item.offset === offset);
-      const label = `Insertion ${insertionLocation(detail.targetLetters, offset)}${mark?.written ? `: ${mark.written}` : mark ? ": unspecified" : ""}`;
-      const current = active === index && insertionOffset === offset;
-      const lines = insertionLines(mark?.written);
-      return `<button type="button" class="tt-detail-insert" data-action="insertion" data-index="${index}" data-offset="${offset}" data-side="${side}"${parent ? ` data-parent="${partKey(parent)}"` : ""} data-marked="${Boolean(mark)}" aria-pressed="${current}" aria-label="${escape(label)}" style="--tt-insertion-rows:${lines.length}"><span class="tt-detail-insert-caret" aria-hidden="true">⌃</span>${lines.length ? `<span class="tt-detail-insert-written">${lines.map(line => `<span>${escape(line)}</span>`).join("")}</span>` : ""}</button>`;
-    }
-
-    function cardRun(cards, detail, index, parent) {
-      const offsets = cards.slice(0, parent ? -1 : cards.length).map(part => part.end);
-      if (!parent && cards.length) offsets.push(cards[0].start);
-      const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => insertionLines(mark.written).length));
-      return cards.map((part, cardIndex) => {
-        const before = !parent && cardIndex === 0;
-        const after = !parent || cardIndex < cards.length - 1;
-        return `<span class="tt-detail-card-slot" style="--tt-card-run-insertion-rows:${rows}">${tileHTML(part, detail, index, parent)}${before ? insertionButton(detail, index, part.start, "before") : ""}${after ? insertionButton(detail, index, part.end, cardIndex === cards.length - 1 ? "end" : "between", parent) : ""}</span>`;
-      }).join("");
+      return renderInsertionButton(detail, index, offset, side, parent, { active, insertionOffset });
     }
 
     function insertionOption(value, type = "consonant") {
@@ -908,7 +916,7 @@
     };
   }
 
-  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, editInsertion, insertionChoices, savedValue, markText, cardSegments, marksForCard, mount, mountTextResponse };
+  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, editInsertion, insertionChoices, savedValue, markText, cardSegments, marksForCard, mount, mountTextResponse, renderCardRun };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TeachTodayDictationWordErrors = api;
 })(typeof window !== "undefined" ? window : globalThis);

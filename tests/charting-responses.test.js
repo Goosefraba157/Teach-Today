@@ -57,6 +57,23 @@ test("Legacy misses stay visible without fabricated responses or uncharted misse
   assert.equal(context.chartingMissDetails(record).length, 0, "An explicit empty missed list remains authoritative");
 });
 
+test("Optional decoding details are shown alongside the verbatim response from the same attempt", () => {
+  const decodingDetails = { version: 1, targetLetters: "struck", sequence: true,
+    parts: [{ start: 1, end: 2, expected: "t", said: "p" }, { start: 3, end: 4, expected: "u", heard: "ă" }],
+    insertions: [{ offset: 6, said: "s" }] };
+  const record = { chartHalf: "top", wrongWords: ["struck"], wordRecords: [
+    { word: "struck", section: "bottom", correct: false, said: "other half" },
+    { word: "struck", section: "top", correct: false, said: "sprak", decodingDetails }
+  ] };
+  const before = JSON.stringify(record);
+  const { context } = profile([record]);
+  const miss = context.chartingMissDetails(record)[0];
+  assert.equal(miss.said, "sprak");
+  assert.deepEqual(JSON.parse(JSON.stringify(miss.decodingDetails)), decodingDetails);
+  assert.match(context.chartingResponseHtml(miss), /Said: sprak.*Sounds: t → p · u → ă · \+s after k · Out of order/);
+  assert.equal(JSON.stringify(record), before);
+});
+
 test("Sheet and complete history show verbatim escaped responses without changing scores or records", () => {
   const charts = Array.from({ length: 13 }, (_, index) => ({
     id: `synthetic-chart-${index}`, date: "2026-10-18", chartHalf: "top", correct: 14, total: 15,

@@ -9413,6 +9413,47 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   font-size: 12px;
 }
 
+/* Optional teacher-only Section 4 pilots. Original mode keeps the existing
+   chart boards, score buttons, inputs, and timer exactly in their own layout. */
+.tt-chart-pilot-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.tt-chart-pilot-controls button { min-height: 32px; padding: 3px 7px; border: 1px solid #ddd6fe; background: #fff; color: #4c1d95; font-size: 11px; }
+.tt-chart-pilot-controls button small { font-size: 9px; }
+.tt-chart-pilot-controls button[aria-pressed="true"] { background: #ede9fe; border-color: #9f7ee6; }
+.tt-chart-pilot-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(275px, 26%); align-items: start; gap: 8px; }
+.tt-chart-pilot-workspace > .chart-halves { min-width: 0; }
+.tt-chart-pilot-dock { position: sticky; top: 132px; max-height: calc(100vh - 150px); overflow: auto; min-width: 0; margin-top: 12px; padding: 8px; border: 1px solid #ddd6fe; border-radius: 10px; background: #fff; box-shadow: 0 3px 10px rgb(76 29 149 / 8%); }
+.tt-chart-pilot-dock [hidden] { display: none; }
+.tt-chart-dock-head, .tt-chart-dock-tabs, .tt-chart-said-tools { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.tt-chart-dock-head { margin-bottom: 5px; color: #4c1d95; }
+.tt-chart-dock-head button { min-width: 30px; min-height: 32px; padding: 2px; }
+.tt-chart-dock-prompt, .tt-chart-said-tools span { color: var(--muted); font-size: 12px; }
+.tt-chart-dock-tabs { margin-bottom: 5px; }
+.tt-chart-dock-tabs button { flex: 1; min-height: 34px; }
+.tt-chart-dock-tabs button[aria-pressed="true"] { background: #ede9fe; border-color: #b9a8eb; color: #4c1d95; }
+.tt-chart-said-tools { margin-bottom: 4px; }
+.tt-chart-said-tools button { min-height: 32px; padding: 2px 6px; background: #fff0ed; border-color: #e1b3ac; color: #92372f; }
+.tt-chart-dock-status { min-height: 14px; margin: 5px 0 0; color: #176c64; font-size: 11px; font-weight: 700; }
+.tt-chart-sounds-panel .tt-dictation-detail-list h4,
+.tt-chart-sounds-panel .tt-detail-row-actions button[data-action="miss"] { display: none; }
+.chart-cell.tt-chart-pilot-selected { outline: 2px solid #7c3aed; outline-offset: -2px; background: #f5f3ff; }
+.chart-card[data-chart-pilot="keyboard"] .chart-word,
+.chart-card[data-chart-pilot="cards"] .chart-word,
+.chart-card[data-chart-pilot="keyboard"] .chart-cell .said-input,
+.chart-card[data-chart-pilot="cards"] .chart-cell .said-input { cursor: pointer; }
+.tt-chart-inline-cards { min-height: 50px; display: flex; align-items: center; justify-content: center; text-align: center; }
+.chart-card[data-chart-pilot="cards"] .chart-cell:not(.missing-source) { grid-template-rows: minmax(50px, 1fr) auto auto; }
+.tt-chart-inline-cards .tt-detail-cards { justify-content: center; gap: 1px; }
+.tt-chart-inline-cards.tt-dictation-detail-list .tt-detail-cards button.tt-detail-tile { min-height: 26px; min-width: 18px; padding: 2px; }
+.tt-chart-inline-cards.tt-dictation-detail-list .tt-detail-cards:has(> .tt-detail-card-slot:nth-child(6)) button.tt-detail-tile { min-width: 18px; padding-inline: 2px; }
+.tt-chart-inline-cards.tt-dictation-detail-list .tt-detail-cards button.tt-detail-tile:has(.tt-detail-chevron) { padding-inline: 3px 7px; }
+.tt-chart-inline-cards .tt-detail-letter { font-size: 14px; }
+.tt-chart-inline-cards .tt-detail-chevron { font-size: 8px; right: 2px; top: 1px; }
+.tt-chart-inline-cards .tt-detail-annotation { font-size: 11px; }
+@media (max-width: 950px) {
+  .tt-chart-pilot-workspace { grid-template-columns: 1fr; }
+  .tt-chart-pilot-dock { position: static; max-height: none; margin-top: 0; }
+}
+
 @media (max-width: 820px) {
   .chart-card .chart-halves {
     grid-template-columns: 1fr;
