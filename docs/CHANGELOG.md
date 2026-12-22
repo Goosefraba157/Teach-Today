@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Guarded Section 4 timer Start against a previously pending chart finalization. A deterministic delayed-save browser regression verifies the same attempt survives, alongside the existing notes, decoding, student switching, and backup/reload checks. All 248 automated checks passed.
+- Guarded Section 4 timer Start against a previously pending chart finalization. A deterministic delayed-save browser regression verifies the same attempt survives, alongside the existing notes, decoding, student switching, and backup/reload checks. All 248 automated checks passed. Published in `923da3f`; all 17 public responses matched and the hosted synthetic Stage workflow passed on retry with unrelated media blocked.
 
 - Moved the existing charting notes into an adjustable box below the response dock in both Section 4 pilots. Keyboard pilot also supports the Sounds tab with the plain original word grid. Original restores the original notes location. All 248 automated checks plus isolated practice and Stage notes/backup/reload checks passed.
 
