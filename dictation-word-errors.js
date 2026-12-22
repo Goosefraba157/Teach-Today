@@ -423,18 +423,25 @@
         <span class="tt-detail-spelling">${inner}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}</button>`;
     }
 
+    function insertionLines(written) {
+      const letters = (written || "").match(/\P{M}\p{M}*|\p{M}+/gu) || [];
+      const lines = [];
+      for (let index = 0; index < letters.length; index += 2) lines.push(letters.slice(index, index + 2).join(""));
+      return lines;
+    }
+
     function insertionButton(detail, index, offset, side, parent) {
       const mark = detail.insertions?.find(item => item.offset === offset);
       const label = `Insertion ${insertionLocation(detail.targetLetters, offset)}${mark?.written ? `: ${mark.written}` : mark ? ": unspecified" : ""}`;
       const current = active === index && insertionOffset === offset;
-      const rows = mark?.written ? Math.ceil(mark.written.length / 2) : 0;
-      return `<button type="button" class="tt-detail-insert" data-action="insertion" data-index="${index}" data-offset="${offset}" data-side="${side}"${parent ? ` data-parent="${partKey(parent)}"` : ""} data-marked="${Boolean(mark)}" aria-pressed="${current}" aria-label="${escape(label)}" style="--tt-insertion-rows:${rows}"><span class="tt-detail-insert-caret" aria-hidden="true">⌃</span>${mark?.written ? `<span class="tt-detail-insert-written">${escape(mark.written)}</span>` : ""}</button>`;
+      const lines = insertionLines(mark?.written);
+      return `<button type="button" class="tt-detail-insert" data-action="insertion" data-index="${index}" data-offset="${offset}" data-side="${side}"${parent ? ` data-parent="${partKey(parent)}"` : ""} data-marked="${Boolean(mark)}" aria-pressed="${current}" aria-label="${escape(label)}" style="--tt-insertion-rows:${lines.length}"><span class="tt-detail-insert-caret" aria-hidden="true">⌃</span>${lines.length ? `<span class="tt-detail-insert-written">${lines.map(line => `<span>${escape(line)}</span>`).join("")}</span>` : ""}</button>`;
     }
 
     function cardRun(cards, detail, index, parent) {
       const offsets = cards.slice(0, parent ? -1 : cards.length).map(part => part.end);
       if (!parent && cards.length) offsets.push(cards[0].start);
-      const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => Math.ceil((mark.written || "").length / 2)));
+      const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => insertionLines(mark.written).length));
       return cards.map((part, cardIndex) => {
         const before = !parent && cardIndex === 0;
         const after = !parent || cardIndex < cards.length - 1;

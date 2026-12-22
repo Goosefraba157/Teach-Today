@@ -8706,16 +8706,17 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-detail-cards { align-items: stretch; flex: 1 1 auto; flex-wrap: wrap; }
 .tt-detail-cards > small { align-self: center; color: var(--muted); font-size: 11px; }
 .tt-detail-part-run { display: flex; flex-wrap: wrap; align-items: stretch; gap: 2px; max-width: 100%; }
-.tt-detail-card-slot { position: relative; display: inline-flex; align-items: stretch; max-width: 100%; padding-bottom: calc(10px + var(--tt-card-run-insertion-rows, 0) * 11px); }
+.tt-detail-card-slot { --tt-card-run-insertion-space: max(0px, calc(var(--tt-card-run-insertion-rows, 0) * 12px - 5px)); position: relative; display: inline-flex; align-items: stretch; max-width: 100%; padding-bottom: calc(10px + var(--tt-card-run-insertion-space)); }
 .tt-dictation-detail-list button.tt-detail-insert {
+  --tt-insertion-space: max(0px, calc(var(--tt-insertion-rows, 0) * 12px - 5px));
   position: absolute;
   z-index: 2;
-  bottom: calc((var(--tt-card-run-insertion-rows, 0) - var(--tt-insertion-rows, 0)) * 11px - 1px);
+  bottom: calc(var(--tt-card-run-insertion-space, 0px) - var(--tt-insertion-space) - 1px);
   right: -9px;
   width: 18px;
   min-width: 18px;
   min-height: 16px;
-  height: calc(16px + var(--tt-insertion-rows, 0) * 11px);
+  height: calc(16px + var(--tt-insertion-space));
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -8725,13 +8726,14 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
+  gap: 0;
   line-height: 1;
   touch-action: manipulation;
 }
 .tt-dictation-detail-list button.tt-detail-insert[data-side="before"] { right: auto; left: -7px; }
 .tt-dictation-detail-list button.tt-detail-insert[data-side="end"] { right: -7px; }
-.tt-detail-insert-caret { font: 900 15px/12px Arial, sans-serif; }
-.tt-detail-insert-written { font: 700 11px/11px Georgia, serif; max-width: 18px; overflow-wrap: anywhere; }
+.tt-detail-insert-caret { flex: 0 0 auto; font: 900 15px/12px Arial, sans-serif; }
+.tt-detail-insert-written { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; margin-top: -5px; font: 700 13px/12px Georgia, serif; white-space: pre; }
 .tt-dictation-detail-list button.tt-detail-insert[data-marked="true"] { color: #982e2e; }
 .tt-dictation-detail-list button.tt-detail-insert[aria-pressed="true"] { color: #982e2e; background: #ffe3df; outline: 1px solid #b4534b; }
 .tt-detail-inside-insert { display: inline-flex; align-items: center; gap: 1px; }

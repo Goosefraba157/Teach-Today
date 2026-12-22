@@ -234,6 +234,11 @@ const blocks = [
       const written=word.querySelector('.tt-detail-insert-written').getBoundingClientRect();
       return cardBottoms.every(bottom=>Math.abs(bottom-cardBottoms[0])<1) && carets.every(top=>Math.abs(top-carets[0])<1) && written.top>=cardBottoms[0];
     }),'marked and unmarked carets share the card baseline and inserted letters appear below it');
+    assert(await gap(0,1).evaluate(button=>{
+      const caret=button.querySelector('.tt-detail-insert-caret').getBoundingClientRect();
+      const label=button.querySelector('.tt-detail-insert-written');
+      return label.getBoundingClientRect().top<=caret.bottom-3 && parseFloat(getComputedStyle(label).fontSize)>=13;
+    }),'the larger insertion label sits immediately beneath the caret');
     assert.equal((await mark('struck'))[0].spellingDetails.parts.length,3);
     await undo.tap();
     assert.equal((await mark('struck'))[0].spellingDetails.insertions,undefined);
@@ -305,6 +310,7 @@ const blocks = [
     await writeField(6).fill('bră');
     await writeField(6).press('Enter');
     assert.deepEqual((await mark('scret'))[0].spellingDetails.insertions,[{offset:5,written:'bră'}]);
+    assert.deepEqual(await gap(6,5).locator('.tt-detail-insert-written > span').allTextContents(),['br','ă'],'longer inserted responses retain all letters in compact annotation lines');
     await tile(6,'1:2').tap();
     await writeField(6).fill('k');
     await second.locator('.tt-detail-word').first().getByRole('button',{name:'Mark missed: struck'}).tap();
