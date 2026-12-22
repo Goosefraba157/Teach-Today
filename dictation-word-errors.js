@@ -602,23 +602,22 @@
         + control("bank", "All sounds", "All sounds", `aria-expanded="${Boolean(expanded)}"`)
         + ((overlapping.length || targetHasInsertion) && !exact?.unspecified ? control("wrong", "Wrong", "Mark wrong without details") : "")
         + (overlapping.length ? control("clear", "Clear", "Clear selected mark") : "")
-        + "</span>" + customResponse(exact?.written || exact?.heard, `Write what the student wrote or said instead of ${target.label}`) : "";
+        + closeButton + "</span>" + customResponse(exact?.written || exact?.heard, `Write what the student wrote or said instead of ${target.label}`) : "";
       const groupControls = group ? `<div class="tt-detail-choice-row">
         ${parentPart(item.cards, group) ? control("back", "‹", "Back to larger part") : ""}
         ${control("whole", "Whole", `Select whole ${group.label}`, `aria-pressed="${Boolean(whole)}"`)}
         <span class="tt-detail-row-label">Parts</span>
         <span class="tt-detail-part-run">${cardRun(group.children, detail, index, group)}</span>
-        ${control("skip-group", detail.parts.some(mark => exactPart(mark, group) && mark.written === "") ? "Clear skip" : "Skip whole")}
-        ${closeButton}</div>` : "";
+        ${control("skip-group", detail.parts.some(mark => exactPart(mark, group) && mark.written === "") ? "Clear skip" : "Skip whole")}</div>` : "";
       const vowelControls = target?.type === "vowel" ? `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Short</span>
-        ${shortVowels.map(value => option(value, "vowel", target, "heard")).join("")}${group ? "" : closeButton}</div>
+        ${shortVowels.map(value => option(value, "vowel", target, "heard")).join("")}</div>
         <div class="tt-detail-choice-row"><span class="tt-detail-row-label">Long / ü</span>
         ${longVowels.map(value => option(value, "vowel", target, "heard")).join("")}</div>
         <div class="tt-detail-choice-row"><span class="tt-detail-row-label">Written</span>
         ${expanded ? "" : ["a", "e", "i", "o", "u", "y"].map(value => option(value, "vowel", target)).join("")}${actions}</div>` : "";
       const otherControls = target && target.type !== "vowel" ? `<div class="tt-detail-choice-row">
         <span class="tt-detail-row-label">${escape(target.label)} →</span>
-        ${expanded ? "" : choicesFor(target).map(value => option(value, target.type, target)).join("")}${actions}${group ? "" : closeButton}</div>` : "";
+        ${expanded ? "" : choicesFor(target).map(value => option(value, target.type, target)).join("")}${actions}</div>` : "";
       const bankHTML = expanded ? `<div class="tt-detail-bank" role="group" aria-label="All sounds">
         ${target.type === "vowel" ? `<div><span class="tt-detail-row-label">Other vowel sound</span><div class="tt-detail-choice-row">${option("ə", "vowel", target, "heard")}</div></div>` : ""}
         ${bank.map(([label, type, values]) => `<div><span class="tt-detail-row-label">${escape(label)}</span><div class="tt-detail-choice-row">${values.split(" ").map(value => option(value, type, target)).join("")}</div></div>`).join("")}</div>` : "";
@@ -628,7 +627,7 @@
       const insertionBank = inserting && bankFor === `insert:${insertionOffset}`;
       const insertionControls = inserting ? `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Added ${escape(insertionLocation(detail.targetLetters, insertionOffset))}</span>
         ${insertionBank ? "" : insertionChoices(detail.targetLetters, insertionOffset).map(value => insertionOption(value, "aeiouy".includes(value) ? "vowel" : "consonant")).join("")}
-        <span class="tt-detail-picker-actions">${control("insert-bank", "All sounds", "All insertion choices", `aria-expanded="${insertionBank}"`)}${insertionMark?.written ? control("insert-unspecified", "Unknown", "Insertion without known letters") : ""}${control("insert-clear", "Clear", "Clear insertion")}</span>${customResponse(insertionMark?.written, "Write the extra letters")}${group ? "" : closeButton}</div>` : "";
+        <span class="tt-detail-picker-actions">${control("insert-bank", "All sounds", "All insertion choices", `aria-expanded="${insertionBank}"`)}${insertionMark?.written ? control("insert-unspecified", "Unknown", "Insertion without known letters") : ""}${control("insert-clear", "Clear", "Clear insertion")}${closeButton}</span>${customResponse(insertionMark?.written, "Write the extra letters")}</div>` : "";
       const insertionBankHTML = insertionBank ? `<div class="tt-detail-bank" role="group" aria-label="All insertion choices">
         ${bank.map(([label,type,values]) => `<div><span class="tt-detail-row-label">${escape(label)}</span><div class="tt-detail-choice-row">${values.split(" ").map(value => insertionOption(value,type)).join("")}</div></div>`).join("")}</div>` : "";
       const remove = !group && !selected && !inserting ? `<div class="tt-detail-choice-row">${control("remove", "Remove miss")}${closeButton}</div>` : "";

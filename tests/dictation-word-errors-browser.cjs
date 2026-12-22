@@ -136,6 +136,16 @@ const blocks = [
     assert.equal((await mark('wishes'))[0].spellingDetails.parts[0].unspecified,true);
     await tile(2,'2:5').tap(); // Old, entire glued sound
     assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].unspecified,true);
+    await page.setViewportSize({width:1280,height:890});
+    await pick(2,'custom-keyboard').tap();
+    assert(await pick(2,'close').evaluate(button=>{
+      const actions=button.closest('.tt-detail-picker-actions');
+      const bank=actions?.querySelector('[data-action="bank"]');
+      return bank && Math.abs(bank.getBoundingClientRect().top-button.getBoundingClientRect().top)<1;
+    }),'the close button shares the action row in a four-student grouped-sound picker');
+    if(process.env.TT_DICTATION_SCREENSHOT) await row(2).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-compact-group.png')});
+    await row(2).getByRole('button',{name:'Return to handwriting'}).tap();
+    await page.setViewportSize({width:1194,height:834});
     await pick(2,'written','olt').tap();
     assert.equal((await mark('scolds'))[0].spellingDetails.parts[0].written,'olt');
     await tile(2,'2:5').tap();
@@ -311,6 +321,12 @@ const blocks = [
     await insertionKeyboard.getByRole('button',{name:'Type short a (ă)'}).tap();
     await pick(6,'custom-response').tap();
     assert.equal((await mark('scret'))[0].spellingDetails.insertions.find(part=>part.offset===4).written,'ă');
+    await tile(3,'4:6').tap();
+    const syllableKeyboard=row(3).getByRole('group',{name:'Mini keyboard'});
+    await syllableKeyboard.getByRole('button',{name:'Type i',exact:true}).tap();
+    await syllableKeyboard.getByRole('button',{name:'Type t',exact:true}).tap();
+    await pick(3,'close').tap();
+    assert.deepEqual((await mark('pocket-size'))[0].spellingDetails.parts.find(part=>part.start===4),{start:4,end:6,expected:'et',written:'it'},'closing a grouped keyboard draft retains its exact response');
     await tile(0,'1:2').tap();
     await row(0).getByRole('button',{name:'Return to handwriting'}).tap();
     await pick(0,'close').tap();

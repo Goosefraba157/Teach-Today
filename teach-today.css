@@ -8826,7 +8826,7 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   border-top: 1px solid #b7d7d5;
 }
 .tt-detail-choice-row { flex-wrap: wrap; }
-.tt-detail-picker-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.tt-detail-picker-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; }
 .tt-detail-custom { display: grid; gap: 3px; flex: 1 1 184px; min-width: min(100%, 184px); max-width: 100%; }
 .tt-detail-custom[data-keyboard="true"] { flex-basis: 100%; order: 1; }
 .tt-detail-entry { display: flex; align-items: stretch; gap: 3px; min-width: 0; }
