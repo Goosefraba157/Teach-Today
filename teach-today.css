@@ -8808,6 +8808,7 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-dictation-detail-list button.tt-detail-control { font-size: 11px; }
 .tt-dictation-detail-list button.tt-detail-control-stacked { font-size: 10px; line-height: 1.05; padding-inline: 2px; }
 .tt-dictation-detail-list .tt-detail-row-actions button { width: 32px; min-width: 32px; padding: 1px; font-size: 9px; }
+.tt-dictation-detail-list .tt-detail-row-actions button[data-action="miss"] { width: 38px; min-width: 38px; }
 .tt-detail-row-actions button[data-action="sequence"] { display: grid; place-content: center; gap: 0; line-height: 1; }
 .tt-detail-row-actions button[data-action="sequence"] [aria-hidden] { font-size: 13px; }
 .tt-dictation-detail-list button.tt-detail-control[data-marked="true"],

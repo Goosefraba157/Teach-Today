@@ -81,6 +81,11 @@ const blocks = [
     assert.equal(await area.locator('.encoding-student-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),4,'four students fit in wide landscape');
     const sixLetterRow=first.locator('.tt-detail-word').nth(5);
     await sixLetterRow.locator('.tt-detail-word-row [data-key="5:6"]').tap();
+    assert(await sixLetterRow.getByRole('button',{name:'Missed: plimpt'}).evaluate(button=>{
+      const text=document.createRange(); text.selectNodeContents(button);
+      const label=text.getBoundingClientRect(), box=button.getBoundingClientRect();
+      return label.left>=box.left+1 && label.right<=box.right-1;
+    }),'Missed label fits inside its button');
     assert(await sixLetterRow.locator('.tt-detail-word-row').evaluate(row=>{
       const cards=[...row.querySelectorAll('.tt-detail-tile')].map(card=>card.getBoundingClientRect());
       const actions=row.querySelector('.tt-detail-row-actions').getBoundingClientRect();
