@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2026-12-22-dictation-control-colors-1";
+const CACHE_NAME = "teach-today-offline-v2026-12-22-dictation-insertion-alignment-1";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -134,6 +134,7 @@ const APP_SHELL = [
   "./assets/posters/prefix-review.pdf",
   "./app.js?v=20261121-hfw-1",
   "./teach-today.js?v=20261217-dictation-details-pilot-1",
+  "./dictation-word-errors.js?v=20261222-dictation-insertion-alignment-1",
   "./dictation-word-errors.js?v=20261222-dictation-narrow-controls-1",
   "./dictation-word-errors.js?v=20261222-dictation-picker-spacing-1",
   "./dictation-word-errors.js?v=20261222-dictation-mini-keyboard-1",
@@ -175,6 +176,7 @@ const APP_SHELL = [
   "./home-sidebar.js",
   "./home-sidebar.js?v=20261030-reader-ink-2",
   "./teach-today.js?v=20261030-reader-ink-2",
+  "./teach-today.css?v=20261222-dictation-insertion-alignment-1",
   "./teach-today.css?v=20261222-dictation-control-colors-1",
   "./teach-today.css?v=20261222-dictation-missed-width-1",
   "./teach-today.css?v=20261222-dictation-narrow-controls-1",

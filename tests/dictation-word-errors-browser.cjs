@@ -219,12 +219,21 @@ const blocks = [
     await pick(4,'close').tap();
     // A caret records only an insertion, then refines its written letters on the same observation.
     const gap = (index,offset) => row(index).locator(`.tt-detail-word-row [data-action="insertion"][data-offset="${offset}"]`);
+    const cardHeights=()=>row(0).locator('.tt-detail-word-row .tt-detail-tile').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().height));
+    const heightsBeforeInsertion=await cardHeights();
     assert(await gap(0,1).evaluate(button=>button.getBoundingClientRect().width>=18&&button.getBoundingClientRect().height>=16));
     await gap(0,1).tap();
     assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:1}]);
     assert.equal((await mark('struck'))[0].id,firstId);
     await pick(0,'insert-written','e').tap();
     assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:1,written:'e'}]);
+    assert.deepEqual(await cardHeights(),heightsBeforeInsertion,'insertion text does not stretch neighboring cards or raise the marked card');
+    assert(await row(0).locator('.tt-detail-word-row').evaluate(word=>{
+      const cardBottoms=[...word.querySelectorAll('.tt-detail-tile')].map(card=>card.getBoundingClientRect().bottom);
+      const carets=[...word.querySelectorAll('.tt-detail-insert-caret')].map(caret=>caret.getBoundingClientRect().top);
+      const written=word.querySelector('.tt-detail-insert-written').getBoundingClientRect();
+      return cardBottoms.every(bottom=>Math.abs(bottom-cardBottoms[0])<1) && carets.every(top=>Math.abs(top-carets[0])<1) && written.top>=cardBottoms[0];
+    }),'marked and unmarked carets share the card baseline and inserted letters appear below it');
     assert.equal((await mark('struck'))[0].spellingDetails.parts.length,3);
     await undo.tap();
     assert.equal((await mark('struck'))[0].spellingDetails.insertions,undefined);

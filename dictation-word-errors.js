@@ -432,12 +432,13 @@
     }
 
     function cardRun(cards, detail, index, parent) {
+      const offsets = cards.slice(0, parent ? -1 : cards.length).map(part => part.end);
+      if (!parent && cards.length) offsets.push(cards[0].start);
+      const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => Math.ceil((mark.written || "").length / 2)));
       return cards.map((part, cardIndex) => {
         const before = !parent && cardIndex === 0;
         const after = !parent || cardIndex < cards.length - 1;
-        const offsets = [before ? part.start : -1, after ? part.end : -1];
-        const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => Math.ceil((mark.written || "").length / 2)));
-        return `<span class="tt-detail-card-slot" style="--tt-insertion-rows:${rows}">${tileHTML(part, detail, index, parent)}${before ? insertionButton(detail, index, part.start, "before") : ""}${after ? insertionButton(detail, index, part.end, cardIndex === cards.length - 1 ? "end" : "between", parent) : ""}</span>`;
+        return `<span class="tt-detail-card-slot" style="--tt-card-run-insertion-rows:${rows}">${tileHTML(part, detail, index, parent)}${before ? insertionButton(detail, index, part.start, "before") : ""}${after ? insertionButton(detail, index, part.end, cardIndex === cards.length - 1 ? "end" : "between", parent) : ""}</span>`;
       }).join("");
     }
 
