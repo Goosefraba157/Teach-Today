@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-22
 
-- Added `dictation-practice.html`, a no-login browser practice page using the real Section 8 card component and stylesheet with four fictional students. Sample marks live only in memory. It loads neither the teacher app nor any persistence, authentication, or backup code. Isolated tablet-browser checks passed for custom writing, vowel and insertion marks, grouped cards, Undo, Reset, four columns, and absence of student-data storage. Exact next step: open the public practice link on the iPad while online and try Apple Pencil handwriting.
+- Added `dictation-practice.html`, a no-login browser practice page using the real Section 8 card component and stylesheet with four fictional students. Sample marks live only in memory. It loads neither the teacher app nor any persistence, authentication, or backup code. Isolated tablet-browser checks passed for custom writing, vowel and insertion marks, grouped cards, Undo, Reset, four columns, and absence of student-data storage. Published in `48b2fe8` via Pages run `51000423847`; the live page matched the tested bytes and passed the same isolated no-storage browser check. Exact next step: open https://goosefraba157.github.io/Teach-Today/dictation-practice.html on the iPad while online and try Apple Pencil handwriting.
 
 - The teacher expressed a standing preference for incremental modernization of previous V1 designs and infrastructure whenever newer knowledge offers a concrete benefit. Recorded the workflow in `docs/DECISIONS.md`. Apply it to future related work while preserving the safe classroom data path and established testing. The verified writing-field release below remains the current runtime.
 
