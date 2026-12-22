@@ -156,6 +156,14 @@ const words = [
     await section.locator('.save-live-record').tap();
     await page.waitForFunction(() => appState.masterRecords.some(r=>r.studentId==='synthetic-a'&&r.attemptNumber===2));
     assert.deepEqual((await getRecord(recordId)).wordRecords.find(w => w.word === 'struck').decodingDetails, struck.decodingDetails);
+    await page.setViewportSize({ width: 834, height: 1194 });
+    assert(await section.locator('.tt-chart-pilot-workspace').evaluate(workspace => {
+      const top = workspace.querySelector('[data-half-section="top"]').getBoundingClientRect();
+      const bottom = workspace.querySelector('[data-half-section="bottom"]').getBoundingClientRect();
+      const dock = workspace.querySelector('.tt-chart-pilot-dock').getBoundingClientRect();
+      return bottom.left >= top.right && dock.left >= bottom.right && Math.abs(top.top - bottom.top) < 1;
+    }), 'Stage keeps both boards beside the response dock in portrait orientation');
+    await page.setViewportSize({ width: 1280, height: 890 });
     const saved = await page.evaluate(async () => { await saveState(); await TeachTodayStageStorage.flush(); return JSON.stringify(appState.masterRecords); });
     assert.equal(await page.evaluate(() => JSON.stringify(ttLocalBackupArtifact().appState.masterRecords)), saved);
     await page.evaluate(() => ttEnsureIndependentBackups(null, { force: true, nativeOnly: true, requireNative: true }));

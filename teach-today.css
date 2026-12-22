@@ -9419,8 +9419,11 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-chart-pilot-controls button { min-height: 32px; padding: 3px 7px; border: 1px solid #ddd6fe; background: #fff; color: #4c1d95; font-size: 11px; }
 .tt-chart-pilot-controls button small { font-size: 9px; }
 .tt-chart-pilot-controls button[aria-pressed="true"] { background: #ede9fe; border-color: #9f7ee6; }
-.tt-chart-pilot-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(275px, 26%); align-items: start; gap: 8px; }
-.tt-chart-pilot-workspace > .chart-halves { min-width: 0; }
+.tt-chart-pilot-workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(224px, 26%, 340px); align-items: start; gap: 8px; }
+.chart-card .tt-chart-pilot-workspace > .chart-halves { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tt-chart-pilot-workspace .chart-cell { min-width: 0; }
+.tt-chart-pilot-workspace .chart-word { overflow-wrap: anywhere; }
+.tt-chart-pilot-workspace .said-input { min-width: 0; }
 .tt-chart-pilot-dock { position: sticky; top: 132px; max-height: calc(100vh - 150px); overflow: auto; min-width: 0; margin-top: 12px; padding: 8px; border: 1px solid #ddd6fe; border-radius: 10px; background: #fff; box-shadow: 0 3px 10px rgb(76 29 149 / 8%); }
 .tt-chart-pilot-dock [hidden] { display: none; }
 .tt-chart-dock-head, .tt-chart-dock-tabs, .tt-chart-said-tools { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
@@ -9449,8 +9452,9 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-chart-inline-cards .tt-detail-letter { font-size: 14px; }
 .tt-chart-inline-cards .tt-detail-chevron { font-size: 8px; right: 2px; top: 1px; }
 .tt-chart-inline-cards .tt-detail-annotation { font-size: 11px; }
-@media (max-width: 950px) {
+@media (max-width: 679px) {
   .tt-chart-pilot-workspace { grid-template-columns: 1fr; }
+  .chart-card .tt-chart-pilot-workspace > .chart-halves { grid-template-columns: 1fr; }
   .tt-chart-pilot-dock { position: static; max-height: none; margin-top: 0; }
 }
 

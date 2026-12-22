@@ -76,8 +76,19 @@ const { chromium } = require(process.env.TT_PLAYWRIGHT_MODULE || 'playwright');
     await page.waitForFunction(() => parseInt(document.getElementById('time').textContent) >= 1);
     await page.getByRole('button', { name: 'Stop', exact: true }).tap();
     assert(parseInt(await page.locator('#time').innerText()) >= 1, 'timer keeps running through all mode changes');
-    await page.setViewportSize({ width: 834, height: 1194 });
-    assert(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    for (const size of [{ width: 1024, height: 768 }, { width: 834, height: 1194 }, { width: 768, height: 1024 }, { width: 744, height: 1133 }]) {
+      await page.setViewportSize(size);
+      await struck.locator('.said-input').tap();
+      assert(await page.locator('.tt-chart-pilot-workspace').evaluate(workspace => {
+        const top = workspace.querySelector('[data-half-section="top"]').getBoundingClientRect();
+        const bottom = workspace.querySelector('[data-half-section="bottom"]').getBoundingClientRect();
+        const dock = workspace.querySelector('.tt-chart-pilot-dock').getBoundingClientRect();
+        return bottom.left >= top.right && dock.left >= bottom.right && Math.abs(top.top - bottom.top) < 1;
+      }), `both charting halves and response panel stay side by side at ${size.width}px`);
+      assert(await keyboard.isVisible());
+      assert(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    }
+    if (process.env.TT_CHARTING_SCREENSHOT) await page.screenshot({ path: process.env.TT_CHARTING_SCREENSHOT.replace('.png', '-tablet-portrait.png') });
     assert.equal(await page.evaluate(() => localStorage.length), 0);
     assert.equal(await page.evaluate(async () => (await indexedDB.databases()).length), 0);
     assert.deepEqual(errors, []);
