@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Teach Today — Dictation practice</title>
+  <link rel="stylesheet" href="teach-today.css?v=20261222-dictation-written-response-1">
+  <style>
+    .practice { max-width: 1500px; margin: auto; padding: 12px; }
+    .practice-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .practice-header h1 { margin: 0; font-size: 23px; }
+    .practice-number { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: #fff; background: #6366f1; font-size: 23px; font-weight: 900; }
+    .practice-header button { margin-left: auto; }
+    .practice-note { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+    .practice .encoding-bar { margin: 0; }
+    .practice .encoding-row { margin-bottom: 1px; }
+    .practice .encoding-selected { font-size: 15px; }
+  </style>
+</head>
+<body>
+  <main class="practice">
+    <header class="practice-header">
+      <span class="practice-number" aria-hidden="true">8</span>
+      <h1>Dictation practice</h1>
+      <button type="button" id="reset">Reset practice</button>
+    </header>
+    <p class="practice-note">Four sample students. Tap a card or insertion caret, choose an error or handwrite into Write… with your Apple Pencil. Practice marks disappear on reload.</p>
+    <div class="encoding-bar">
+      <div class="encoding-row"><strong class="encoding-selected">Real words and nonsense words</strong></div>
+      <div class="encoding-student-grid tt-dictation-pilot-grid" id="students"></div>
+    </div>
+  </main>
+  <script src="dictation-word-errors.js?v=20261222-dictation-written-response-1"></script>
+  <script>
+    // Only the production spelling-card component is loaded. All sample marks
+    // belong to these in-memory maps and disappear when the page is reloaded.
+    const fixtures = {
+      struck: 's t r u ck',
+      wishes: 'w i sh es:suffix',
+      scolds: 's c old:glued s:suffix',
+      phobic: 'pho:syllable bic:syllable',
+      'pocket-size': 'pock:syllable et:syllable size:syllable',
+      plimpt: 'p l i m p t',
+      scret: 's c r e t',
+      clusp: 'c l u s p',
+      pho: 'ph o', bic: 'b i c', pock: 'p o ck', et: 'e t', size: 's i z e'
+    };
+    function fixtureCards(word) {
+      return fixtures[word].split(' ').map(token => {
+        const [text, type] = token.split(':');
+        return { text, type: type || (/^[aeiou]$/.test(text) ? 'vowel' : 'consonant') };
+      });
+    }
+    const items = Object.keys(fixtures).slice(0, 8).map((value, index) => {
+      const category = index < 5 ? 'Real words' : 'Nonsense words';
+      return { value, category, group: category };
+    });
+    const students = document.getElementById('students');
+    for (const letter of ['A', 'B', 'C', 'D']) {
+      const column = document.createElement('section');
+      column.className = 'encoding-student-column';
+      const name = document.createElement('strong');
+      name.textContent = `Demo ${letter}.`;
+      const container = document.createElement('div');
+      column.append(name, container);
+      students.append(column);
+      const records = new Map();
+      function store(item, record) {
+        if (record) records.set(item.value, record);
+        else records.delete(item.value);
+      }
+      TeachTodayDictationWordErrors.mount(container, {
+        items,
+        cardsFor: word => ({ items: fixtureCards(word) }),
+        splitSounds: fixtureCards,
+        read: item => ({ record: records.get(item.value) || null, ambiguous: false }),
+        write(item, previous, next) {
+          const record = next.missed ? { spellingDetails: next.spellingDetails } : null;
+          if (record && next.spellingDetails === undefined) delete record.spellingDetails;
+          store(item, record);
+          return { receipt: previous.record, persistence: Promise.resolve() };
+        },
+        combineUndo: first => first,
+        undo: (item, receipt) => store(item, receipt),
+        retry: () => Promise.resolve()
+      });
+    }
+    document.getElementById('reset').addEventListener('click', () => location.reload());
+  </script>
+</body>
+</html>

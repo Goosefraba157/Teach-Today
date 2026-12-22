@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
+- Added an independent, no-login dictation practice page using the production detailed cards with synthetic students and in-memory marks, for iPad touch and handwriting testing.
+
 - Recorded the teacher’s preference for ongoing evidence-based usability and infrastructure improvements during related V1 work.
 
 - Added a compact Section 4-style native Write field to detailed dictation correction and insertion choices. Record custom letters, vowel symbols, and syllables with the checkmark, Return, or navigation to another mark. Existing word scoring and verified local/Drive backup paths remain intact. All 247 automated checks and the synthetic Stage workflow passed. Published in `3603d70`, with nine public responses and the live synthetic workflow verified.
