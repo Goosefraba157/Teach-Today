@@ -20,6 +20,42 @@ function uniqueIds(values, label) {
   return checked.sort();
 }
 
+function lessonRegistrationRequest(input) {
+  const request = {
+    lessonId: requireId(input.lessonId, "Lesson ID"),
+    schoolYearId: requireId(input.schoolYearId, "School year ID"),
+    groupId: requireId(input.groupId, "Host group ID"),
+    guestGroupIds: uniqueIds(input.guestGroupIds ?? [], "Guest group ID"),
+    scheduledDate: requireId(input.scheduledDate, "Scheduled date"),
+    deviceId: requireId(input.deviceId, "Device ID")
+  };
+  if (request.guestGroupIds.includes(request.groupId)) throw new Error("Host group is already a participant");
+  return request;
+}
+
+function lessonChangeRequest(input) {
+  const request = {
+    changeId: requireId(input.changeId, "Change ID"),
+    lessonId: requireId(input.lessonId, "Lesson ID"),
+    deviceId: requireId(input.deviceId, "Device ID"),
+    recordId: requireId(input.recordId, "Record ID"),
+    baseChangeId: input.baseChangeId === null ? null : requireId(input.baseChangeId, "Base change ID"),
+    resolvesChangeIds: uniqueIds(input.resolvesChangeIds ?? [], "Conflict change ID"),
+    value: clone(input.value)
+  };
+  if (!request.value || typeof request.value !== "object" || Array.isArray(request.value)) {
+    throw new Error("Change must carry a record value");
+  }
+  return request;
+}
+
+function nextVersion(previous, label) {
+  if (!Number.isSafeInteger(previous) || previous < 0 || previous === Number.MAX_SAFE_INTEGER) {
+    throw new Error(`${label} is out of range`);
+  }
+  return previous + 1;
+}
+
 class LessonSyncCenterModel {
   #counters = new Map();
   #lessons = new Map();
@@ -37,15 +73,7 @@ class LessonSyncCenterModel {
   }
 
   registerLesson(input) {
-    const request = {
-      lessonId: requireId(input.lessonId, "Lesson ID"),
-      schoolYearId: requireId(input.schoolYearId, "School year ID"),
-      groupId: requireId(input.groupId, "Host group ID"),
-      guestGroupIds: uniqueIds(input.guestGroupIds || [], "Guest group ID"),
-      scheduledDate: requireId(input.scheduledDate, "Scheduled date"),
-      deviceId: requireId(input.deviceId, "Device ID")
-    };
-    if (request.guestGroupIds.includes(request.groupId)) throw new Error("Host group is already a participant");
+    const request = lessonRegistrationRequest(input);
 
     const existing = this.#lessons.get(request.lessonId);
     if (existing) {
@@ -57,8 +85,7 @@ class LessonSyncCenterModel {
     // Validate all next numbers before changing any counter.
     const allocations = [request.groupId, ...request.guestGroupIds].map(groupId => {
       const key = counterKey(request.schoolYearId, groupId);
-      const number = (this.#counters.get(key) || 0) + 1;
-      if (!Number.isSafeInteger(number)) throw new Error("Lesson number is out of range");
+      const number = nextVersion(this.#counters.get(key) ?? 0, "Lesson number");
       return { key, groupId, number };
     });
     const registration = {
@@ -85,18 +112,7 @@ class LessonSyncCenterModel {
   }
 
   appendChange(input) {
-    const request = {
-      changeId: requireId(input.changeId, "Change ID"),
-      lessonId: requireId(input.lessonId, "Lesson ID"),
-      deviceId: requireId(input.deviceId, "Device ID"),
-      recordId: requireId(input.recordId, "Record ID"),
-      baseChangeId: input.baseChangeId === null ? null : requireId(input.baseChangeId, "Base change ID"),
-      resolvesChangeIds: uniqueIds(input.resolvesChangeIds || [], "Conflict change ID"),
-      value: clone(input.value)
-    };
-    if (!request.value || typeof request.value !== "object" || Array.isArray(request.value)) {
-      throw new Error("Change must carry a record value");
-    }
+    const request = lessonChangeRequest(input);
 
     const existing = this.#changes.get(request.changeId);
     if (existing) {
@@ -124,8 +140,7 @@ class LessonSyncCenterModel {
     // Separate record heads prevent changes to unrelated students or sections
     // from contending with each other. A stale base becomes preserved evidence.
     const previousHead = lesson.heads.get(request.recordId) || null;
-    const version = lesson.latestVersion + 1;
-    if (!Number.isSafeInteger(version)) throw new Error("Lesson version is out of range");
+    const version = nextVersion(lesson.latestVersion, "Lesson version");
     const status = previousHead === request.baseChangeId ? "applied" : "conflict";
     const change = { request, version, status, previousHead };
     lesson.latestVersion = version;
@@ -151,4 +166,4 @@ class LessonSyncCenterModel {
   }
 }
 
-module.exports = { LessonSyncCenterModel };
+module.exports = { LessonSyncCenterModel, lessonRegistrationRequest, lessonChangeRequest, nextVersion };

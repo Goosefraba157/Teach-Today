@@ -12,6 +12,26 @@ For patch testing, open `DeveloperDashboard.html` and unlock creator mode. The m
 
 For student-data checks, open `DeveloperDataDiagnostic.html` from the developer dashboard. It compares one student across the teacher master state (`dyslexiaInstructionEngine.v2`), student home session (`tt_student_v1`), lesson progress keys (`teachToday.studentLessonProgress.v1.<studentId>`), the Game Hub ledger (`teachTodayGameHub.v1`), standalone 2.1 drill stores, student activity outbox, game-specific stores, and backup/sync status flags. New stores should be added to `developer-data-diagnostic.js` in the store summary and student report builders so future patches stay auditable.
 
+## Run the isolated Lesson Sync pilot
+
+From the repository root, use Node 24 and Java 24 or compatible versions. The test creates fictional accounts and verifies the expected demo project and loopback addresses before making any Firebase calls. Keep emulator downloads, dependencies and logs in the temporary directory.
+
+```sh
+tt_repo="$PWD"
+tt_run="$(mktemp -d)"
+npm install --prefix "$tt_run" --cache "$tt_run/npm-cache" --ignore-scripts --no-audit --no-fund \
+  firebase-tools@14.27.0 firebase-admin@13.6.0 fake-indexeddb@6.2.4
+(
+  cd "$tt_run"
+  FIREBASE_EMULATORS_PATH="$tt_run/emulators" XDG_CONFIG_HOME="$tt_run/config" CI=1 \
+    "$tt_run/node_modules/.bin/firebase" emulators:exec --only auth,firestore \
+    --project demo-teach-today-lesson-sync --config "$tt_repo/scripts/lesson-sync-pilot/firebase.json" \
+    "GCLOUD_PROJECT=demo-teach-today-lesson-sync NODE_PATH='$tt_run/node_modules' node --test '$tt_repo/scripts/lesson-sync-pilot/emulator.test.cjs'"
+)
+```
+
+To include real IndexedDB in phone- and tablet-sized Chromium contexts, install Playwright and Chrome, set `TT_PLAYWRIGHT_MODULE` to the installed Playwright module path, and add `scripts/lesson-sync-pilot/browser.test.cjs` to the `node --test` command using its absolute path. Both tests use fictional data and the same isolated emulator project.
+
 ## Fast backup recovery
 
 Use the newest `teach-today-daily-YYYY-MM-DD.json` from Google Drive -> Teach Today Backups -> Daily or iPad Files -> On My iPad -> Teach Today Stage -> Backups -> Daily. Stop edits on every device, preserve the current Firebase revision, compare stable IDs and counts, and recover additively. Never replace newer valid data with an older whole-app file, and do not broadly search Firebase when the teacher has supplied a dated checkpoint.
