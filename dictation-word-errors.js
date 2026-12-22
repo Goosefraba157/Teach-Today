@@ -458,7 +458,9 @@
     }
 
     function control(action, text, label = text, extra = "") {
-      return `<button type="button" class="tt-detail-control" data-action="${action}" aria-label="${escape(label)}" ${extra}>${escape(text)}</button>`;
+      const stacked = /^[a-z]+(?: [a-z]+)+$/i.test(text);
+      const content = stacked ? escape(text).replace(/ /g, "<br>") : escape(text);
+      return `<button type="button" class="tt-detail-control${stacked ? " tt-detail-control-stacked" : ""}" data-action="${action}" aria-label="${escape(label)}" ${extra}>${content}</button>`;
     }
 
     function customResponse(value, label) {

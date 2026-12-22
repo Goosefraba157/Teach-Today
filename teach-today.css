@@ -8702,7 +8702,7 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   background: #f0fdfa;
 }
 
-.tt-detail-word-row { justify-content: space-between; flex-wrap: wrap; }
+.tt-detail-word-row { justify-content: space-between; }
 .tt-detail-cards { align-items: stretch; flex: 1 1 auto; flex-wrap: wrap; }
 .tt-detail-cards > small { align-self: center; color: var(--muted); font-size: 11px; }
 .tt-detail-part-run { display: flex; flex-wrap: wrap; align-items: stretch; gap: 2px; max-width: 100%; }
@@ -8806,8 +8806,9 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 }
 
 .tt-dictation-detail-list button.tt-detail-control { font-size: 11px; }
-.tt-dictation-detail-list .tt-detail-row-actions button { padding: 2px 3px; font-size: 10px; }
-.tt-detail-row-actions button[data-action="sequence"] { display: grid; place-content: center; gap: 0; line-height: 1; min-width: 32px; }
+.tt-dictation-detail-list button.tt-detail-control-stacked { font-size: 10px; line-height: 1.05; padding-inline: 2px; }
+.tt-dictation-detail-list .tt-detail-row-actions button { width: 32px; min-width: 32px; padding: 1px; font-size: 9px; }
+.tt-detail-row-actions button[data-action="sequence"] { display: grid; place-content: center; gap: 0; line-height: 1; }
 .tt-detail-row-actions button[data-action="sequence"] [aria-hidden] { font-size: 13px; }
 .tt-dictation-detail-list button.tt-detail-control[data-marked="true"],
 .tt-dictation-detail-list button.tt-detail-control[aria-pressed="true"] {

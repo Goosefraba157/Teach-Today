@@ -79,6 +79,14 @@ const blocks = [
     assert(await area.locator('.encoding-student-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length>=3), 'at least three student columns fit in iPad landscape');
     await page.setViewportSize({width:1280,height:890});
     assert.equal(await area.locator('.encoding-student-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),4,'four students fit in wide landscape');
+    const sixLetterRow=first.locator('.tt-detail-word').nth(5);
+    await sixLetterRow.locator('.tt-detail-word-row [data-key="5:6"]').tap();
+    assert(await sixLetterRow.locator('.tt-detail-word-row').evaluate(row=>{
+      const cards=[...row.querySelectorAll('.tt-detail-tile')].map(card=>card.getBoundingClientRect());
+      const actions=row.querySelector('.tt-detail-row-actions').getBoundingClientRect();
+      return cards.every(card=>Math.abs(card.top-cards[0].top)<1) && actions.top<cards[0].bottom && actions.bottom>cards[0].top;
+    }),'six sound cards and the marked word controls fit together at four columns');
+    await first.getByRole('button',{name:'Undo last spelling mark'}).tap();
     await page.setViewportSize({width:1194,height:834});
     assert.equal(await first.locator('.tt-detail-word').count(),8);
     assert.equal(await page.evaluate(() => JSON.stringify(ttActiveGroup().encodingObservations.find(r=>r.item==='phobic'))),existing);
@@ -263,6 +271,14 @@ const blocks = [
     await writeField(6).press('Enter');
     assert.equal((await mark('scret'))[0].spellingDetails.parts.find(part=>part.start===2).written,'wr');
     await tile(3,'6:10').tap();
+    await page.setViewportSize({width:1280,height:890});
+    assert(await pick(3,'skip-group').evaluate(button=>{
+      const whole=button.parentElement.querySelector('[data-action="whole"]');
+      return button.querySelector('br') && Math.abs(button.getBoundingClientRect().top-whole.getBoundingClientRect().top)<1;
+    }),'Skip whole fits alongside the four separate sounds in size');
+    assert.equal(await pick(3,'bank').locator('br').count(),1,'All sounds stacks its label');
+    if(process.env.TT_DICTATION_SCREENSHOT) await row(3).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-narrow-controls.png')});
+    await page.setViewportSize({width:1194,height:834});
     await writeField(3).fill('sīz');
     if(process.env.TT_DICTATION_SCREENSHOT) await row(3).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-write.png')});
     await pick(3,'custom-response').tap();
