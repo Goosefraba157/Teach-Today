@@ -60,12 +60,15 @@
     card.querySelector(".section-action-row")?.append(controls);
 
     const halves = card.querySelector(".chart-halves");
+    const notesLabel = card.querySelector(".live-notes")?.closest(".notes-label");
+    const notesAnchor = document.createComment("Original charting notes position");
     const workspace = document.createElement("div");
     workspace.className = "tt-chart-pilot-workspace";
     const dock = document.createElement("aside");
     dock.className = "tt-chart-pilot-dock";
     dock.setAttribute("aria-label", "Charting response panel");
-    dock.innerHTML = `<div class="tt-chart-dock-head"><strong>Reading response</strong><button type="button" data-chart-close aria-label="Close response panel">×</button></div><p class="tt-chart-dock-prompt">Tap a word, its score, or its said field.</p><div class="tt-chart-dock-content" hidden><div class="tt-chart-dock-tabs" role="group" aria-label="Reading response type"><button type="button" data-chart-tab="said" aria-pressed="true">Said</button><button type="button" data-chart-tab="sounds" aria-pressed="false">Sounds</button></div><div class="tt-chart-said-panel"><div class="tt-chart-said-tools"><span>What the student said</span><button type="button" data-chart-clear-said>Clear</button></div><div class="tt-chart-said-editor"></div></div><div class="tt-chart-sounds-panel" hidden></div><p class="tt-chart-dock-status" aria-live="polite"></p></div>`;
+    dock.innerHTML = `<div class="tt-chart-response-box"><div class="tt-chart-dock-head"><strong>Reading response</strong><button type="button" data-chart-close aria-label="Close response panel">×</button></div><p class="tt-chart-dock-prompt">Tap a word, its score, or its said field.</p><div class="tt-chart-dock-content" hidden><div class="tt-chart-dock-tabs" role="group" aria-label="Reading response type"><button type="button" data-chart-tab="said" aria-pressed="true">Said</button><button type="button" data-chart-tab="sounds" aria-pressed="false">Sounds</button></div><div class="tt-chart-said-panel"><div class="tt-chart-said-tools"><span>What the student said</span><button type="button" data-chart-clear-said>Clear</button></div><div class="tt-chart-said-editor"></div></div><div class="tt-chart-sounds-panel" hidden></div><p class="tt-chart-dock-status" aria-live="polite"></p></div></div><div class="tt-chart-note-box"${notesLabel ? "" : " hidden"}></div>`;
+    const notesBox = dock.querySelector(".tt-chart-note-box");
     const head = dock.querySelector(".tt-chart-dock-head strong");
     const content = dock.querySelector(".tt-chart-dock-content");
     const prompt = dock.querySelector(".tt-chart-dock-prompt");
@@ -179,7 +182,6 @@
       dock.querySelector("[data-chart-close]").hidden = !selected;
       head.textContent = selected ? `${selected.dataset.word} · ${selected.dataset.section === "top" ? "Top" : "Bottom"}` : "Reading response";
       if (!selected) return;
-      tabs.hidden = mode !== "cards";
       saidPanel.hidden = tab !== "said";
       soundsPanel.hidden = tab !== "sounds";
       tabs.querySelectorAll("[data-chart-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.chartTab === tab)));
@@ -195,7 +197,7 @@
         if (!finish()) return false;
         selected?.classList.remove("tt-chart-pilot-selected");
         selected = cell;
-        tab = mode === "keyboard" ? "said" : nextTab;
+        tab = nextTab;
         selected.classList.add("tt-chart-pilot-selected");
         refreshDock();
       } else if (content.hidden) refreshDock();
@@ -215,17 +217,32 @@
       if (mode !== "original") card.dataset.chartPilotUsed = "true";
       controls.querySelectorAll("[data-chart-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.chartMode === mode)));
       if (mode === "original") {
-        if (workspace.isConnected) { workspace.before(halves); workspace.remove(); }
+        if (workspace.isConnected) {
+          if (notesAnchor.isConnected) { notesAnchor.after(notesLabel); notesAnchor.remove(); }
+          workspace.before(halves);
+          workspace.remove();
+        }
       } else if (!workspace.isConnected) {
         halves.before(workspace);
         workspace.append(halves, dock);
+        // Move the actual notes control. Its value, event handlers, and existing
+        // chart record/save lifecycle are shared with Original mode.
+        if (notesLabel) { notesLabel.before(notesAnchor); notesBox.append(notesLabel); }
       }
       for (const cell of cells()) {
         inputFor(cell).readOnly = mode !== "original";
         renderWord(cell);
       }
-      if (mode !== "original") refreshDock();
+      if (mode !== "original") { updateDockHeight(); refreshDock(); }
     }
+
+    function updateDockHeight() {
+      if (!dock.isConnected) return;
+      const height = root.visualViewport?.height || root.innerHeight;
+      dock.style.setProperty("--tt-chart-viewport-height", `${Math.round(height)}px`);
+    }
+    root.visualViewport?.addEventListener("resize", updateDockHeight, { passive: true });
+    root.addEventListener("resize", updateDockHeight, { passive: true });
 
     function setMode(nextMode) {
       if (nextMode === mode || !finish()) return;

@@ -71,21 +71,33 @@ const words = [
     await section.locator('.half-toggle[data-half="top"]').tap();
     await cell('struck').locator('.score-one').tap();
     await cell('struck').locator('.said-input').fill('strak');
+    const notes = section.locator('.live-notes');
+    await notes.fill('Synthetic note: vowel contrasts and blending.');
+    await page.evaluate(() => { window.syntheticChartNotes = document.querySelector('#section4 .live-notes'); });
     await section.locator('.start-timer').tap();
     await page.waitForFunction(() => document.getElementById('section4').classList.contains('is-timing'));
     const started = await section.getAttribute('data-started-at');
     await mode('keyboard').tap();
+    assert.equal(await section.locator('.tt-chart-note-box .live-notes').count(), 1);
+    assert.equal(await notes.inputValue(), 'Synthetic note: vowel contrasts and blending.');
     await cell('struck').locator('.said-input').tap();
     const keyboard = section.locator('.tt-chart-said-editor').getByRole('group', { name: 'Mini keyboard' });
     assert.equal(await section.locator('.tt-chart-said-editor input').inputValue(), 'strak');
     await keyboard.getByRole('button', { name: 'Backspace' }).tap();
     await keyboard.getByRole('button', { name: 'Type p', exact: true }).tap();
     assert.equal(await cell('struck').locator('.said-input').inputValue(), 'strap');
+    await section.locator('[data-chart-tab="sounds"]').tap();
+    await section.locator('.tt-chart-sounds-panel .tt-detail-word-row [data-key="3:4"]').tap();
+    await section.getByRole('button', { name: 'Heard short e (ĕ)', exact: true }).tap();
+    assert.equal(await cell('struck').evaluate(el => el._ttDecodingDetails.parts[0].heard), 'ĕ');
+    assert.equal(await section.locator('.chart-cell .tt-detail-tile').count(), 0);
     await mode('original').tap();
+    assert(await notes.evaluate(input => input === window.syntheticChartNotes && !input.closest('.tt-chart-pilot-dock')));
     assert.equal(await cell('struck').locator('.said-input').evaluate(input => input.readOnly), false);
     assert.equal(await cell('struck').locator('.said-input').inputValue(), 'strap');
     assert.equal(await section.getAttribute('data-started-at'), started);
     await mode('cards').tap();
+    assert.equal(await section.locator('.tt-chart-note-box .live-notes').count(), 1);
     assert.equal(await section.locator('.chart-cell .tt-chart-inline-cards').count(), 30);
     assert(await cell('plimpt').locator('.chart-word .tt-detail-tile').evaluateAll(tiles=>tiles.every(tile=>Math.abs(tile.getBoundingClientRect().top-tiles[0].getBoundingClientRect().top)<1)), 'six sounds fit in a chart cell at landscape width');
     const rowOrder = await section.locator('.chart-cell[data-word]').evaluateAll(cells => cells.map(c => c.dataset.word));
@@ -119,6 +131,7 @@ const words = [
     const getRecord = id => page.evaluate(id => appState.masterRecords.find(r => r.id === id), id);
     const a = await getRecord(recordId);
     assert.equal(a.studentId, 'synthetic-a'); assert.equal(a.chartHalf, 'top'); assert.equal(a.correct, 12); assert.equal(a.wordRecords.length, 30);
+    assert.equal(a.notes, 'Synthetic note: vowel contrasts and blending.');
     const struck = a.wordRecords.find(w => w.word === 'struck');
     assert.equal(struck.said, 'strap');
     assert.deepEqual(struck.decodingDetails.parts, [{ start: 3, end: 4, expected: 'u', heard: 'ă' }]);
@@ -136,6 +149,7 @@ const words = [
     await page.evaluate(() => ttSelectStudent('Demo B.'));
     assert.equal(await cell('struck').locator('.said-input').inputValue(), '');
     assert.equal(await cell('struck').evaluate(el => el._ttDecodingDetails), undefined);
+    assert.equal(await notes.inputValue(), '');
     await mode('cards').tap();
     await cell('struck').locator('.chart-word [data-key="1:2"]').tap();
     await section.getByRole('button', { name: 'Replace t with p', exact: true }).tap();
@@ -156,6 +170,16 @@ const words = [
     await section.locator('.save-live-record').tap();
     await page.waitForFunction(() => appState.masterRecords.some(r=>r.studentId==='synthetic-a'&&r.attemptNumber===2));
     assert.deepEqual((await getRecord(recordId)).wordRecords.find(w => w.word === 'struck').decodingDetails, struck.decodingDetails);
+    await cell('struck').locator('.chart-word [data-key="3:4"]').tap();
+    await section.getByRole('button', { name: 'All sounds', exact: true }).tap();
+    await page.setViewportSize({ width: 1194, height: 560 });
+    assert(await section.locator('.tt-chart-pilot-dock').evaluate(dock => {
+      const frame = dock.getBoundingClientRect();
+      const box = dock.querySelector('.tt-chart-note-box').getBoundingClientRect();
+      const input = dock.querySelector('.live-notes').getBoundingClientRect();
+      return box.bottom <= frame.bottom + 1 && input.height >= 40 && input.bottom <= box.bottom;
+    }), 'the actual notes textarea stays usable below expanded options in a shorter visible viewport');
+    await page.setViewportSize({ width: 1280, height: 890 });
     await page.setViewportSize({ width: 834, height: 1194 });
     assert(await section.locator('.tt-chart-pilot-workspace').evaluate(workspace => {
       const top = workspace.querySelector('[data-half-section="top"]').getBoundingClientRect();
