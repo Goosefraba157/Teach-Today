@@ -136,3 +136,13 @@ test('insertions use independent letter-boundary offsets and can be refined or c
   assert.deepEqual(refined.insertions,[{offset:3}]);
   assert.deepEqual(pilot.cardSegments(old,[],[{offset:3,written:'e'}]),[{text:'o'},{insertion:{offset:3,written:'e'}},{text:'ld'}]);
 });
+
+test('custom written corrections preserve short syllables and accented spelling through reload', () => {
+  const base=pilot.readDetail('scolds',null);
+  const part=pilot.editDetail(base,old,'written','ŏld-uh');
+  const inserted=pilot.editInsertion(part,3,'written','bră');
+  assert.deepEqual(pilot.readDetail('scolds',{spellingDetails:inserted}),inserted);
+  assert.equal(pilot.markText(inserted.parts[0]),'ŏld-uh');
+  assert.equal(pilot.editDetail(base,old,'written','<script>'),null);
+  assert.equal(pilot.editInsertion(base,3,'written','a'.repeat(25)),null);
+});

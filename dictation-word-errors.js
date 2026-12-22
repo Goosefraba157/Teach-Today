@@ -121,6 +121,13 @@
     return left.start === right.start && left.end === right.end;
   }
 
+  // Match the native text-entry field used in Section 4. Keep the teacher's
+  // actual spelling (including accents) and allow short syllable responses.
+  function validWritten(value, allowEmpty = false) {
+    return typeof value === "string" && (allowEmpty && value === ""
+      || value.length <= 24 && /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(value));
+  }
+
   function emptyDetail(word, baseMiss = false) {
     return { version: 1, targetLetters: lettersFor(word), baseMiss, sequence: false, parts: [] };
   }
@@ -140,7 +147,7 @@
         || Object.keys(part).some(key => !["start", "end", "expected", "written", "heard", "unspecified"].includes(key))
         || (own(part, "unspecified") && (part.unspecified !== true || own(part, "written") || own(part, "heard")))
         || (!part.unspecified && !own(part, "written") && !own(part, "heard"))
-        || (own(part, "written") && (typeof part.written !== "string" || !/^[a-z]{0,10}$/.test(part.written) || part.written === part.expected))
+        || (own(part, "written") && (!validWritten(part.written, true) || part.written === part.expected))
         || (own(part, "heard") && (!own(vowelNames, part.heard) || part.written === ""))
         || parts.some(other => intersects(other, part))) return null;
       parts.push(copy(part));
@@ -152,7 +159,7 @@
       for (const insertion of data.insertions) {
         if (!insertion || !Number.isInteger(insertion.offset) || insertion.offset < 0 || insertion.offset > letters.length
           || Object.keys(insertion).some(key => !["offset", "written"].includes(key))
-          || (own(insertion, "written") && (typeof insertion.written !== "string" || !/^[a-z]{1,10}$/.test(insertion.written)))
+          || (own(insertion, "written") && !validWritten(insertion.written))
           || insertions.some(mark => mark.offset === insertion.offset)) return null;
         insertions.push(copy(insertion));
       }
@@ -181,7 +188,7 @@
       mark.written = "";
       delete mark.heard;
       delete mark.unspecified;
-    } else if (operation === "written" && typeof value === "string" && /^[a-z]{1,10}$/.test(value) && value !== part.text) {
+    } else if (operation === "written" && validWritten(value) && value !== part.text) {
       mark.written = value;
       delete mark.unspecified;
     } else if (operation === "heard" && part.type === "vowel" && own(vowelNames, value)) {
@@ -204,7 +211,7 @@
     const next = copy(detail);
     const insertions = (next.insertions || []).filter(mark => mark.offset !== offset);
     if (operation === "mark") insertions.push({ offset });
-    else if (operation === "written" && typeof value === "string" && /^[a-z]{1,10}$/.test(value)) insertions.push({ offset, written: value });
+    else if (operation === "written" && validWritten(value)) insertions.push({ offset, written: value });
     else if (operation !== "clear") return null;
     if (refinePart && operation === "mark") {
       next.parts = next.parts.filter(mark => !(mark.unspecified && exactPart(mark, refinePart)));
@@ -418,7 +425,7 @@
       const mark = detail.insertions?.find(item => item.offset === offset);
       const label = `Insertion ${insertionLocation(detail.targetLetters, offset)}${mark?.written ? `: ${mark.written}` : mark ? ": unspecified" : ""}`;
       const current = active === index && insertionOffset === offset;
-      const rows = mark?.written ? Math.ceil(mark.written.length / 3) : 0;
+      const rows = mark?.written ? Math.ceil(mark.written.length / 2) : 0;
       return `<button type="button" class="tt-detail-insert" data-action="insertion" data-index="${index}" data-offset="${offset}" data-side="${side}"${parent ? ` data-parent="${partKey(parent)}"` : ""} data-marked="${Boolean(mark)}" aria-pressed="${current}" aria-label="${escape(label)}" style="--tt-insertion-rows:${rows}"><span class="tt-detail-insert-caret" aria-hidden="true">⌃</span>${mark?.written ? `<span class="tt-detail-insert-written">${escape(mark.written)}</span>` : ""}</button>`;
     }
 
@@ -427,7 +434,7 @@
         const before = !parent && cardIndex === 0;
         const after = !parent || cardIndex < cards.length - 1;
         const offsets = [before ? part.start : -1, after ? part.end : -1];
-        const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => Math.ceil((mark.written || "").length / 3)));
+        const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => Math.ceil((mark.written || "").length / 2)));
         return `<span class="tt-detail-card-slot" style="--tt-insertion-rows:${rows}">${tileHTML(part, detail, index, parent)}${before ? insertionButton(detail, index, part.start, "before") : ""}${after ? insertionButton(detail, index, part.end, cardIndex === cards.length - 1 ? "end" : "between", parent) : ""}</span>`;
       }).join("");
     }
@@ -452,6 +459,50 @@
       return `<button type="button" class="tt-detail-control" data-action="${action}" aria-label="${escape(label)}" ${extra}>${escape(text)}</button>`;
     }
 
+    function customResponse(value, label) {
+      return `<span class="tt-detail-custom"><input class="said-input tt-detail-custom-input" type="text" placeholder="Write…" value="${escape(value || "")}" aria-label="${escape(label)}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">${control("custom-response", "✓", "Save written response")}</span>`;
+    }
+
+    function commitCustom(input, required = false) {
+      if (!input || active < 0) return !required;
+      if (input.value === input.defaultValue && !required) return true;
+      let value = input.value.trim().normalize("NFC");
+      const target = insertionOffset === null ? selected || group : null;
+      if (target?.type === "suffix") value = value.replace(/^-/, "");
+      if (target?.type === "prefix") value = value.replace(/-$/, "");
+      if (!value && !required) return true;
+      if (!validWritten(value)) {
+        statusText("Write a letter, sound, or syllable first.");
+        return false;
+      }
+      const previous = snapshot(active);
+      if (!previous.detail || previous.ambiguous || failed) return false;
+      let next, message, combine;
+      if (insertionOffset !== null) {
+        next = editInsertion(previous.detail, insertionOffset, "written", value);
+        message = `${value} inserted ${insertionLocation(previous.detail.targetLetters, insertionOffset)}`;
+        combine = freshInsertion;
+      } else if (target) {
+        const heard = target.type === "vowel" && own(vowelNames, value.toLowerCase());
+        if (!heard && value === target.text) {
+          statusText("Enter the student's different response, or use Wrong.");
+          return false;
+        }
+        if (heard) value = value.toLowerCase();
+        next = editDetail(previous.detail, target, heard ? "heard" : "written", value);
+        message = heard ? `${target.label} heard as ${value}` : `${target.label} replaced with ${markText({ written: value }, target)}`;
+        combine = Boolean(freshMark && exactPart(freshMark, target));
+      }
+      if (!next) return false;
+      const saved = savedValue(next);
+      const unchanged = same({ missed: Boolean(previous.record), spellingDetails: previous.record?.spellingDetails }, saved);
+      if (!unchanged && !change(active, previous, saved, message, combine)) return false;
+      input.defaultValue = input.value = value;
+      freshMark = null;
+      freshInsertion = false;
+      return true;
+    }
+
     function pickerHTML(item, detail, index) {
       const inserting = insertionOffset !== null;
       const whole = group && !selected && !inserting;
@@ -466,7 +517,7 @@
         + control("bank", "All sounds", "All sounds", `aria-expanded="${Boolean(expanded)}"`)
         + ((overlapping.length || targetHasInsertion) && !exact?.unspecified ? control("wrong", "Wrong", "Mark wrong without details") : "")
         + (overlapping.length ? control("clear", "Clear", "Clear selected mark") : "")
-        + "</span>" : "";
+        + "</span>" + customResponse(exact?.written || exact?.heard, `Write what the student wrote or said instead of ${target.label}`) : "";
       const groupControls = group ? `<div class="tt-detail-choice-row">
         ${parentPart(item.cards, group) ? control("back", "‹", "Back to larger part") : ""}
         ${control("whole", "Whole", `Select whole ${group.label}`, `aria-pressed="${Boolean(whole)}"`)}
@@ -492,7 +543,7 @@
       const insertionBank = inserting && bankFor === `insert:${insertionOffset}`;
       const insertionControls = inserting ? `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Added ${escape(insertionLocation(detail.targetLetters, insertionOffset))}</span>
         ${insertionBank ? "" : insertionChoices(detail.targetLetters, insertionOffset).map(value => insertionOption(value, "aeiouy".includes(value) ? "vowel" : "consonant")).join("")}
-        <span class="tt-detail-picker-actions">${control("insert-bank", "All sounds", "All insertion choices", `aria-expanded="${insertionBank}"`)}${insertionMark?.written ? control("insert-unspecified", "Unknown", "Insertion without known letters") : ""}${control("insert-clear", "Clear", "Clear insertion")}</span>${group ? "" : closeButton}</div>` : "";
+        <span class="tt-detail-picker-actions">${control("insert-bank", "All sounds", "All insertion choices", `aria-expanded="${insertionBank}"`)}${insertionMark?.written ? control("insert-unspecified", "Unknown", "Insertion without known letters") : ""}${control("insert-clear", "Clear", "Clear insertion")}</span>${customResponse(insertionMark?.written, "Write the extra letters")}${group ? "" : closeButton}</div>` : "";
       const insertionBankHTML = insertionBank ? `<div class="tt-detail-bank" role="group" aria-label="All insertion choices">
         ${bank.map(([label,type,values]) => `<div><span class="tt-detail-row-label">${escape(label)}</span><div class="tt-detail-choice-row">${values.split(" ").map(value => insertionOption(value,type)).join("")}</div></div>`).join("")}</div>` : "";
       const remove = !group && !selected && !inserting ? `<div class="tt-detail-choice-row">${control("remove", "Remove miss")}${closeButton}</div>` : "";
@@ -527,11 +578,28 @@
       const button = event.target.closest("button[data-action]");
       if (!button || !container.contains(button) || button.disabled) return;
       const action = button.dataset.action;
+      const value = button.dataset.value;
       if (action === "retry") {
         try { watchSave(config.retry(), "Changes saved"); } catch { statusText("Save needs attention"); }
         return;
       }
       if (failed) { statusText("Retry the save before editing."); return; }
+      const draft = container.querySelector(".tt-detail-custom-input");
+      if (action === "custom-response") {
+        if (!commitCustom(draft, true)) { draft?.focus(); return; }
+        const whole = !selected;
+        const wasInsertion = insertionOffset !== null;
+        selected = null;
+        insertionOffset = insertionScope = null;
+        bankFor = "";
+        if (!group || (!wasInsertion && whole)) close();
+        render();
+        return;
+      }
+      // A teacher can write and immediately tap another part or close the
+      // picker. Finish that response before changing the selected target.
+      if (["tile", "insertion", "close", "whole", "back", "bank", "insert-bank", "sequence", "miss"].includes(action)
+        && !commitCustom(draft)) { draft?.focus(); return; }
       if (action === "undo") {
         const last = undoStack.at(-1);
         if (!last) return;
@@ -577,9 +645,9 @@
       } else if (["insert-written", "insert-unspecified", "insert-clear"].includes(action)) {
         if (insertionOffset === null) return;
         const operation = action === "insert-written" ? "written" : action === "insert-clear" ? "clear" : "mark";
-        const next = editInsertion(previous.detail, insertionOffset, operation, button.dataset.value);
+        const next = editInsertion(previous.detail, insertionOffset, operation, value);
         if (!next) return;
-        const message = operation === "clear" ? "Insertion cleared" : operation === "written" ? `${button.dataset.value} inserted ${insertionLocation(previous.detail.targetLetters, insertionOffset)}` : "Insertion marked";
+        const message = operation === "clear" ? "Insertion cleared" : operation === "written" ? `${value} inserted ${insertionLocation(previous.detail.targetLetters, insertionOffset)}` : "Insertion marked";
         change(index, previous, savedValue(next), message, freshInsertion && operation === "written");
         insertionOffset = insertionScope = null;
         freshInsertion = false;
@@ -615,7 +683,7 @@
         const target = selected || group;
         if (!target) return;
         const combine = Boolean(freshMark && exactPart(freshMark, target) && ["written", "heard", "omit"].includes(action));
-        edit(index, previous, target, action, button.dataset.value, combine);
+        edit(index, previous, target, action, value, combine);
         focus = `[data-action="tile"][data-index="${index}"][data-key="${partKey(target)}"]`;
         const whole = target === group;
         selected = null; bankFor = ""; freshMark = null;
@@ -653,7 +721,23 @@
       render(focus);
     });
     container.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing && event.target.matches?.(".tt-detail-custom-input")) {
+        event.preventDefault();
+        event.target.closest(".tt-detail-custom")?.querySelector("button")?.click();
+        return;
+      }
       if (event.key === "Escape" && active >= 0) { event.preventDefault(); close(); render(); }
+    });
+    container.addEventListener("focusout", event => {
+      const input = event.target;
+      if (input.matches?.(".tt-detail-custom-input") && event.relatedTarget && !container.contains(event.relatedTarget)
+        && input.value !== input.defaultValue && commitCustom(input)) {
+        // Let the next student's tap finish before collapsing this picker;
+        // otherwise the layout can shift under a finger during that tap.
+        document.addEventListener("click", click => {
+          if (input.isConnected && !container.contains(click.target)) { close(); render(); }
+        }, { once: true });
+      }
     });
     render();
     return { refresh() { close(); render(); } };

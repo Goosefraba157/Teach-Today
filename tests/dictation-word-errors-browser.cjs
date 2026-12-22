@@ -237,7 +237,34 @@ const blocks = [
     await tile(6,'0:1').tap();
     await pick(6,'close').tap();
     assert.deepEqual((await mark('scret'))[0].spellingDetails.parts,[{start:0,end:1,expected:'s',unspecified:true}]);
+    // A native text field accepts a custom correction and commits it with the
+    // checkmark, Return, or immediately moving to another card.
+    const writeField=index=>row(index).locator('.tt-detail-custom-input');
+    await tile(6,'0:1').tap();
+    assert(await writeField(6).evaluate(input=>input.getBoundingClientRect().width>=64&&input.getBoundingClientRect().height>=40&&input.getAttribute('autocorrect')==='off'));
+    await writeField(6).fill('sh');
+    await pick(6,'custom-response').tap();
+    assert.equal((await mark('scret'))[0].spellingDetails.parts[0].written,'sh');
+    await tile(6,'3:4').tap();
+    await writeField(6).fill('ĭ');
+    await tile(6,'2:3').tap();
+    assert.equal((await mark('scret'))[0].spellingDetails.parts.find(part=>part.start===3).heard,'ĭ');
+    await writeField(6).fill('wr');
+    await writeField(6).press('Enter');
+    assert.equal((await mark('scret'))[0].spellingDetails.parts.find(part=>part.start===2).written,'wr');
+    await tile(3,'6:10').tap();
+    await writeField(3).fill('sīz');
+    if(process.env.TT_DICTATION_SCREENSHOT) await row(3).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-write.png')});
+    await pick(3,'custom-response').tap();
+    assert.equal((await mark('pocket-size'))[0].spellingDetails.parts.find(part=>part.start===6).written,'sīz');
+    await gap(6,5).tap();
+    await writeField(6).fill('bră');
+    await writeField(6).press('Enter');
+    assert.deepEqual((await mark('scret'))[0].spellingDetails.insertions,[{offset:5,written:'bră'}]);
+    await tile(6,'1:2').tap();
+    await writeField(6).fill('k');
     await second.locator('.tt-detail-word').first().getByRole('button',{name:'Mark missed: struck'}).tap();
+    assert.equal((await mark('scret'))[0].spellingDetails.parts.find(part=>part.start===1).written,'k');
     assert.equal((await mark('struck')).length,2);
     assert.equal((await mark('struck'))[1].studentId,'synthetic-b');
     await second.getByRole('button',{name:'Undo last spelling mark'}).tap();

@@ -8827,6 +8827,25 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 }
 .tt-detail-choice-row { flex-wrap: wrap; }
 .tt-detail-picker-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.tt-detail-custom { display: inline-flex; align-items: stretch; gap: 3px; flex: 1 1 132px; min-width: 112px; max-width: 100%; }
+.tt-detail-custom .tt-detail-custom-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 64px;
+  min-height: 40px;
+  padding: 4px 6px;
+  font: 700 16px/1.2 Georgia, serif;
+  color: #172033;
+  background: #fff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+}
+.tt-detail-custom .tt-detail-custom-input:focus { outline: 2px solid #0d9488; outline-offset: -2px; }
+.tt-dictation-detail-list .tt-detail-custom button { min-width: 32px; min-height: 40px; background: #ccfbf1; color: #11645f; font-size: 17px; border-color: #99d1ca; }
+.tt-detail-annotation { overflow-wrap: anywhere; }
 .tt-detail-choice-row button[data-action="close"] { margin-left: auto; }
 .tt-detail-row-label { font-size: 11px; color: #475569; font-weight: 800; }
 .tt-detail-bank { display: grid; gap: 5px; border-top: 1px solid #cbd5e1; padding-top: 4px; }

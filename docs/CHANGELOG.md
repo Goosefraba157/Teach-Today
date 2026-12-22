@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-22
+
+- Added a compact Section 4-style native Write field to detailed dictation correction and insertion choices. Record custom letters, vowel symbols, and syllables with the checkmark, Return, or navigation to another mark. Existing word scoring and verified local/Drive backup paths remain intact. All 247 automated checks and the synthetic Stage workflow passed.
+
 ## 2026-12-21
 
 - Added small upward insertion carets to the optional real/nonsense spelling cards. Tap a position to record an unspecified insertion or select the extra written letters. Beginning, ending, and inner syllable/digraph positions are supported, with the marked caret visible at the original offset. Existing word-miss scoring and backup mechanisms retain their format with optional insertion details. All 246 checks and the synthetic Stage regression passed. Published in `66a1fd1`; nine public files and the live synthetic workflow verified.
