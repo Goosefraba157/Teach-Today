@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Placed the actual Section 4 Save control and score below the notes in both pilots and fitted the dock to the visible viewport. Added lowercase Unicode vowel normalization and explicit short/long/Spanish u/plain vowel shortcuts to the original and side Said handwriting fields. All 248 automated tests, sample layout and input checks, and isolated Stage chart/save/backup/reload checks passed.
+- Placed the actual Section 4 Save control and score below the notes in both pilots and fitted the dock to the visible viewport. Added lowercase Unicode vowel normalization and explicit short/long/Spanish u/plain vowel shortcuts to the original and side Said handwriting fields. All 248 automated tests, sample layout and input checks, and isolated Stage chart/save/backup/reload checks passed. Published in `dc485d7`; all 17 public responses matched and both hosted workflows passed.
 
 - Guarded Section 4 timer Start against a previously pending chart finalization. A deterministic delayed-save browser regression verifies the same attempt survives, alongside the existing notes, decoding, student switching, and backup/reload checks. All 248 automated checks passed. Published in `923da3f`; all 17 public responses matched and the hosted synthetic Stage workflow passed on retry with unrelated media blocked.
 
