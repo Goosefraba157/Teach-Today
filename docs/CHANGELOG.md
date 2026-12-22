@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
+- Added subtle color cues for Clear, Backspace, Remove, Skip and enabled Undo in the Section 8 detail picker. All 247 automated and isolated synthetic Stage checks passed.
+
 - Widened Miss/Missed by 6 px so its text fits with padding while preserving the compact six-sound row. All 247 automated and local synthetic Stage checks passed. Published in `648e70e` and verified the public practice workflow.
 
 - Stacked multiword Section 8 picker buttons and narrowed Order and Miss/Missed. Four-column checks confirmed that the six-sound word and the four-letter syllable's Skip whole control fit without an isolated action row. All 247 checks and isolated practice/Stage workflows passed locally and against the published assets (live Stage retry restricted third-party requests). Published in `027a6d0`.

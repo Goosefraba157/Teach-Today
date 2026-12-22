@@ -102,6 +102,10 @@ const blocks = [
     const mark = item => page.evaluate(item => ttActiveGroup().encodingObservations.filter(r=>r.item===item),item);
     const undo = first.getByRole('button',{name:'Undo last spelling mark'});
     await tile(0,'1:2').tap(); // t wrong, then p substituted in the same observation
+    const buttonColor=button=>button.evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.equal(await buttonColor(pick(0,'clear')),'rgb(255, 240, 237)');
+    assert.equal(await buttonColor(pick(0,'omit')),'rgb(255, 246, 231)');
+    assert.equal(await buttonColor(undo),'rgb(232, 245, 243)');
     const firstId = (await mark('struck'))[0].id;
     assert.deepEqual((await mark('struck'))[0].spellingDetails.parts,[{start:1,end:2,expected:'t',unspecified:true}]);
     assert.equal(await tile(0,'1:2').locator('.tt-detail-slashed[data-error-kind="unspecified"]').count(),1);
@@ -313,6 +317,7 @@ const blocks = [
     await row(0).getByRole('button',{name:'Show mini keyboard'}).tap();
     const keyboard = row(0).getByRole('group',{name:'Mini keyboard'});
     assert.equal(await writeField(0).isVisible(),false);
+    assert.equal(await buttonColor(keyboard.getByRole('button',{name:'Backspace'})),'rgb(255, 240, 237)');
     assert.equal(await keyboard.getByRole('button',{name:/^Type (short|long|oo sound)/}).count(),11);
     await keyboard.getByRole('button',{name:'Type n',exact:true}).tap();
     await keyboard.getByRole('button',{name:'Move cursor left'}).tap();
