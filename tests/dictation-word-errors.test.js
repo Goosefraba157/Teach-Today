@@ -110,3 +110,29 @@ test('detailed evidence remains one Section 8 word miss without inferring a writ
   assert.deepEqual(profile.score(assessment,'5 real words',[mark]), profile.score(assessment,'5 real words',[{...mark,spellingDetails:details}]));
   assert.equal(profile.score(assessment,'5 real words',[{...mark,spellingDetails:details}]).correct,4);
 });
+
+test('insertions use independent letter-boundary offsets and can be refined or cleared', () => {
+  const base=pilot.readDetail('scolds',null);
+  const generic=pilot.editInsertion(base,1,'mark');
+  assert.deepEqual(generic.insertions,[{offset:1}]);
+  assert.equal(pilot.savedValue(generic).missed,true);
+  const specified=pilot.editInsertion(generic,1,'written','e');
+  let multiple=pilot.editInsertion(specified,0,'mark');
+  multiple=pilot.editInsertion(multiple,6,'written','s');
+  multiple=pilot.editDetail(multiple,old.children[0],'heard','ŭ');
+  assert.deepEqual(multiple.insertions,[{offset:0},{offset:1,written:'e'},{offset:6,written:'s'}]);
+  assert.deepEqual(pilot.readDetail('scolds',{spellingDetails:multiple}),multiple);
+  assert.equal(pilot.readDetail('scolds',{spellingDetails:{...multiple,insertions:[{offset:1},{offset:1}]}}),null);
+  assert.equal(pilot.editInsertion(base,-1,'mark'),null);
+  assert.equal(pilot.editInsertion(base,7,'mark'),null);
+  assert.equal(pilot.editInsertion(base,1,'written',''),null);
+  assert.deepEqual(pilot.savedValue(pilot.editInsertion(generic,1,'clear')),{missed:false,spellingDetails:undefined});
+  const previousMiss=pilot.editInsertion(pilot.readDetail('scolds',{id:'old'}),1,'mark');
+  assert.deepEqual(pilot.savedValue(pilot.editInsertion(previousMiss,1,'clear')),{missed:true,spellingDetails:undefined});
+  assert.deepEqual(pilot.insertionChoices('scolds',1).slice(0,2),['s','c']);
+  const whole=pilot.editDetail(base,old,'wrong');
+  const refined=pilot.editInsertion(whole,3,'mark',undefined,old);
+  assert.equal(refined.parts.length,0);
+  assert.deepEqual(refined.insertions,[{offset:3}]);
+  assert.deepEqual(pilot.cardSegments(old,[],[{offset:3,written:'e'}]),[{text:'o'},{insertion:{offset:3,written:'e'}},{text:'ld'}]);
+});

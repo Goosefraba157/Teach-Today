@@ -132,7 +132,7 @@
     const data = record.spellingDetails;
     if (data?.version !== 1 || data.targetLetters !== letters || typeof data.baseMiss !== "boolean"
       || typeof data.sequence !== "boolean" || !Array.isArray(data.parts)
-      || Object.keys(data).some(key => !["version", "targetLetters", "baseMiss", "sequence", "parts"].includes(key))) return null;
+      || Object.keys(data).some(key => !["version", "targetLetters", "baseMiss", "sequence", "parts", "insertions"].includes(key))) return null;
     const parts = [];
     for (const part of data.parts) {
       if (!part || !Number.isInteger(part.start) || !Number.isInteger(part.end) || part.start < 0
@@ -145,7 +145,20 @@
         || parts.some(other => intersects(other, part))) return null;
       parts.push(copy(part));
     }
-    return { ...data, parts: parts.sort((a, b) => a.start - b.start) };
+    const result = { ...data, parts: parts.sort((a, b) => a.start - b.start) };
+    if (own(data, "insertions")) {
+      if (!Array.isArray(data.insertions)) return null;
+      const insertions = [];
+      for (const insertion of data.insertions) {
+        if (!insertion || !Number.isInteger(insertion.offset) || insertion.offset < 0 || insertion.offset > letters.length
+          || Object.keys(insertion).some(key => !["offset", "written"].includes(key))
+          || (own(insertion, "written") && (typeof insertion.written !== "string" || !/^[a-z]{1,10}$/.test(insertion.written)))
+          || insertions.some(mark => mark.offset === insertion.offset)) return null;
+        insertions.push(copy(insertion));
+      }
+      result.insertions = insertions.sort((a, b) => a.offset - b.offset);
+    }
+    return result;
   }
 
   function editDetail(detail, part, operation, value) {
@@ -182,8 +195,33 @@
   }
 
   function savedValue(detail) {
-    const hasDetails = Boolean(detail?.sequence || detail?.parts.length);
+    const hasDetails = Boolean(detail?.sequence || detail?.parts.length || detail?.insertions?.length);
     return { missed: Boolean(detail?.baseMiss || hasDetails), spellingDetails: hasDetails ? detail : undefined };
+  }
+
+  function editInsertion(detail, offset, operation, value, refinePart) {
+    if (!detail || !Number.isInteger(offset) || offset < 0 || offset > detail.targetLetters.length) return null;
+    const next = copy(detail);
+    const insertions = (next.insertions || []).filter(mark => mark.offset !== offset);
+    if (operation === "mark") insertions.push({ offset });
+    else if (operation === "written" && typeof value === "string" && /^[a-z]{1,10}$/.test(value)) insertions.push({ offset, written: value });
+    else if (operation !== "clear") return null;
+    if (refinePart && operation === "mark") {
+      next.parts = next.parts.filter(mark => !(mark.unspecified && exactPart(mark, refinePart)));
+    }
+    if (insertions.length) next.insertions = insertions.sort((a, b) => a.offset - b.offset);
+    else delete next.insertions;
+    return next;
+  }
+
+  function insertionChoices(letters, offset) {
+    return [...new Set([letters[offset - 1], letters[offset], "e", "a", "i", "o", "u", "s"].filter(Boolean))];
+  }
+
+  function insertionLocation(letters, offset) {
+    if (!offset) return `before ${letters[0]}`;
+    if (offset === letters.length) return `after ${letters[offset - 1]}`;
+    return `between ${letters[offset - 1]} and ${letters[offset]}`;
   }
 
   function markText(mark, part) {
@@ -205,9 +243,10 @@
 
   // Place the correction directly below the marked letters, using the saved
   // offsets even if the teacher has corrected the card split since recording it.
-  function cardSegments(part, marks) {
-    if (!marks.length) return [{ text: part.label }];
-    if (marks.length === 1 && exactPart(marks[0], part)) {
+  function cardSegments(part, marks, insertions = []) {
+    const interior = insertions.filter(mark => mark.offset > part.start && mark.offset < part.end);
+    if (!marks.length && !interior.length) return [{ text: part.label }];
+    if (!interior.length && marks.length === 1 && exactPart(marks[0], part)) {
       return [{ text: part.label, mark: marks[0], correction: markText(marks[0], part) }];
     }
     const segments = [];
@@ -215,15 +254,18 @@
     const appendText = text => { if (text) segments.push({ text }); };
     const letters = (start, end) => part.text.slice(start - part.start, end - part.start);
     appendText(part.label.slice(0, labelOffset));
-    let cursor = part.start;
-    for (const mark of marks) {
-      const start = Math.max(part.start, mark.start);
-      const end = Math.min(part.end, mark.end);
-      appendText(letters(cursor, start));
-      segments.push({ text: letters(start, end), mark, correction: mark.start >= part.start ? markText(mark) : "" });
-      cursor = end;
+    const boundaries = [...new Set([part.start, part.end,
+      ...marks.flatMap(mark => [Math.max(part.start, mark.start), Math.min(part.end, mark.end)]),
+      ...interior.map(mark => mark.offset)])].sort((a,b) => a-b);
+    for (let index = 0; index < boundaries.length - 1; index++) {
+      const start = boundaries[index];
+      const end = boundaries[index + 1];
+      const insertion = interior.find(mark => mark.offset === start);
+      if (insertion) segments.push({ insertion });
+      const mark = marks.find(item => item.start <= start && item.end >= end);
+      if (mark) segments.push({ text: letters(start, end), mark, correction: mark.start === start ? markText(mark, exactPart(mark, part) ? part : undefined) : "" });
+      else appendText(letters(start, end));
     }
-    appendText(letters(cursor, part.end));
     appendText(part.label.slice(labelOffset + part.text.length));
     return segments;
   }
@@ -265,6 +307,9 @@
     let bankFor = "";
     let undoStack = [];
     let freshMark = null;
+    let insertionOffset = null;
+    let insertionScope = null;
+    let freshInsertion = false;
     let status = "";
     let failed = false;
     let saveNumber = 0;
@@ -281,6 +326,8 @@
       group = selected = null;
       bankFor = "";
       freshMark = null;
+      insertionOffset = insertionScope = null;
+      freshInsertion = false;
     }
 
     function activate(index) {
@@ -348,20 +395,50 @@
         && overlapping[0].start <= part.start && overlapping[0].end >= part.end
         && !exactPart(overlapping[0], part) ? overlapping[0] : null;
       const combine = Boolean(freshMark && enclosing && exactPart(freshMark, enclosing));
-      freshMark = (!overlapping.length || enclosing) && edit(index, previous, part, "wrong", undefined, combine) ? part : null;
+      const hasInsertion = previous.detail.insertions?.some(mark => mark.offset > part.start && mark.offset < part.end);
+      freshMark = ((!overlapping.length && !hasInsertion) || enclosing) && edit(index, previous, part, "wrong", undefined, combine) ? part : null;
     }
 
     function tileHTML(part, detail, index, parent) {
       const marks = marksForCard(detail, part, parent);
+      const insertions = (detail.insertions || []).filter(mark => mark.offset > part.start && mark.offset < part.end);
       const current = active === index && (selected === part || group === part);
-      const description = [part.label, ...marks.map(markDescription)].join(", ");
-      const inner = cardSegments(part, marks).map(({ text, mark, correction }) => {
+      const description = [part.label, ...marks.map(markDescription), ...insertions.map(mark => `Insertion ${insertionLocation(detail.targetLetters, mark.offset)}${mark.written ? `: ${mark.written}` : ""}`)].join(", ");
+      const inner = cardSegments(part, marks, insertions).map(({ text, mark, correction, insertion }) => {
+        if (insertion) return `<span class="tt-detail-inline-insertion" aria-hidden="true"><span>⌃</span>${insertion.written ? `<span>${escape(insertion.written)}</span>` : ""}</span>`;
         const kind = mark ? mark.written === "" ? "omitted" : mark.unspecified ? "unspecified" : "replacement" : "";
         return `<span class="tt-detail-segment"><span class="tt-detail-letter${mark ? " tt-detail-slashed" : ""}"${kind ? ` data-error-kind="${kind}"` : ""}>${escape(text)}</span>${correction ? `<span class="tt-detail-annotation">${escape(correction)}</span>` : ""}</span>`;
       }).join("");
       return `<button type="button" class="tt-detail-tile tt-detail-${part.type}" data-action="tile" data-index="${index}" data-key="${partKey(part)}"
-        data-marked="${Boolean(marks.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
+        data-marked="${Boolean(marks.length || insertions.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
         <span class="tt-detail-spelling">${inner}</span>${part.children.length ? '<span class="tt-detail-chevron" aria-hidden="true">⌄</span>' : ""}</button>`;
+    }
+
+    function insertionButton(detail, index, offset, side, parent) {
+      const mark = detail.insertions?.find(item => item.offset === offset);
+      const label = `Insertion ${insertionLocation(detail.targetLetters, offset)}${mark?.written ? `: ${mark.written}` : mark ? ": unspecified" : ""}`;
+      const current = active === index && insertionOffset === offset;
+      const rows = mark?.written ? Math.ceil(mark.written.length / 3) : 0;
+      return `<button type="button" class="tt-detail-insert" data-action="insertion" data-index="${index}" data-offset="${offset}" data-side="${side}"${parent ? ` data-parent="${partKey(parent)}"` : ""} data-marked="${Boolean(mark)}" aria-pressed="${current}" aria-label="${escape(label)}" style="--tt-insertion-rows:${rows}"><span class="tt-detail-insert-caret" aria-hidden="true">⌃</span>${mark?.written ? `<span class="tt-detail-insert-written">${escape(mark.written)}</span>` : ""}</button>`;
+    }
+
+    function cardRun(cards, detail, index, parent) {
+      return cards.map((part, cardIndex) => {
+        const before = !parent && cardIndex === 0;
+        const after = !parent || cardIndex < cards.length - 1;
+        const offsets = [before ? part.start : -1, after ? part.end : -1];
+        const rows = Math.max(0, ...(detail.insertions || []).filter(mark => offsets.includes(mark.offset)).map(mark => Math.ceil((mark.written || "").length / 3)));
+        return `<span class="tt-detail-card-slot" style="--tt-insertion-rows:${rows}">${tileHTML(part, detail, index, parent)}${before ? insertionButton(detail, index, part.start, "before") : ""}${after ? insertionButton(detail, index, part.end, cardIndex === cards.length - 1 ? "end" : "between", parent) : ""}</span>`;
+      }).join("");
+    }
+
+    function insertionOption(value, type = "consonant") {
+      return `<button type="button" class="tt-detail-tile tt-detail-${type}" data-action="insert-written" data-value="${escape(value)}" aria-label="Insert ${escape(value)}"><span class="tt-detail-letter">${escape(value)}</span></button>`;
+    }
+
+    function insideInsertionHTML(part, detail, index) {
+      const text = part.text;
+      return `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Insert inside ${escape(part.label)}</span><span class="tt-detail-inside-insert">${Array.from(text, (letter, pos) => `<span class="tt-detail-inside-letter">${escape(letter)}</span>${pos < text.length - 1 ? insertionButton(detail, index, part.start + pos + 1, "inside", part) : ""}`).join("")}</span></div>`;
     }
 
     function option(value, type, part, action = "written") {
@@ -376,23 +453,25 @@
     }
 
     function pickerHTML(item, detail, index) {
-      const whole = group && !selected;
-      const target = selected || (whole ? group : null);
+      const inserting = insertionOffset !== null;
+      const whole = group && !selected && !inserting;
+      const target = inserting ? null : selected || (whole ? group : null);
       const expanded = target && bankFor === partKey(target);
       const overlapping = target ? detail.parts.filter(mark => intersects(mark, target)) : [];
       const exact = overlapping.find(mark => exactPart(mark, target));
+      const targetHasInsertion = target && detail.insertions?.some(mark => mark.offset > target.start && mark.offset < target.end);
       const closeButton = control("close", "×", "Close choices");
       const actions = target ? `<span class="tt-detail-picker-actions">`
         + (!target.children.length && exact?.written !== "" ? control("omit", "Skip", "Mark this part skipped") : "")
         + control("bank", "All sounds", "All sounds", `aria-expanded="${Boolean(expanded)}"`)
-        + (overlapping.length && !exact?.unspecified ? control("wrong", "Wrong", "Mark wrong without details") : "")
+        + ((overlapping.length || targetHasInsertion) && !exact?.unspecified ? control("wrong", "Wrong", "Mark wrong without details") : "")
         + (overlapping.length ? control("clear", "Clear", "Clear selected mark") : "")
         + "</span>" : "";
       const groupControls = group ? `<div class="tt-detail-choice-row">
         ${parentPart(item.cards, group) ? control("back", "‹", "Back to larger part") : ""}
         ${control("whole", "Whole", `Select whole ${group.label}`, `aria-pressed="${Boolean(whole)}"`)}
         <span class="tt-detail-row-label">Parts</span>
-        ${group.children.map(child => tileHTML(child, detail, index, group)).join("")}
+        <span class="tt-detail-part-run">${cardRun(group.children, detail, index, group)}</span>
         ${control("skip-group", detail.parts.some(mark => exactPart(mark, group) && mark.written === "") ? "Clear skip" : "Skip whole")}
         ${closeButton}</div>` : "";
       const vowelControls = target?.type === "vowel" ? `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Short</span>
@@ -407,8 +486,17 @@
       const bankHTML = expanded ? `<div class="tt-detail-bank" role="group" aria-label="All sounds">
         ${target.type === "vowel" ? `<div><span class="tt-detail-row-label">Other vowel sound</span><div class="tt-detail-choice-row">${option("ə", "vowel", target, "heard")}</div></div>` : ""}
         ${bank.map(([label, type, values]) => `<div><span class="tt-detail-row-label">${escape(label)}</span><div class="tt-detail-choice-row">${values.split(" ").map(value => option(value, type, target)).join("")}</div></div>`).join("")}</div>` : "";
-      const remove = !group && !selected ? `<div class="tt-detail-choice-row">${control("remove", "Remove miss")}${closeButton}</div>` : "";
-      return `<div class="tt-detail-picker" role="group" aria-label="Error choices for ${escape(item.value)}">${groupControls}${vowelControls}${otherControls}${bankHTML}${remove}</div>`;
+      const insidePart = inserting ? insertionScope : target;
+      const inside = insidePart && !insidePart.children.length && insidePart.text.length > 1 ? insideInsertionHTML(insidePart, detail, index) : "";
+      const insertionMark = inserting ? detail.insertions?.find(mark => mark.offset === insertionOffset) : null;
+      const insertionBank = inserting && bankFor === `insert:${insertionOffset}`;
+      const insertionControls = inserting ? `<div class="tt-detail-choice-row"><span class="tt-detail-row-label">Added ${escape(insertionLocation(detail.targetLetters, insertionOffset))}</span>
+        ${insertionBank ? "" : insertionChoices(detail.targetLetters, insertionOffset).map(value => insertionOption(value, "aeiouy".includes(value) ? "vowel" : "consonant")).join("")}
+        <span class="tt-detail-picker-actions">${control("insert-bank", "All sounds", "All insertion choices", `aria-expanded="${insertionBank}"`)}${insertionMark?.written ? control("insert-unspecified", "Unknown", "Insertion without known letters") : ""}${control("insert-clear", "Clear", "Clear insertion")}</span>${group ? "" : closeButton}</div>` : "";
+      const insertionBankHTML = insertionBank ? `<div class="tt-detail-bank" role="group" aria-label="All insertion choices">
+        ${bank.map(([label,type,values]) => `<div><span class="tt-detail-row-label">${escape(label)}</span><div class="tt-detail-choice-row">${values.split(" ").map(value => insertionOption(value,type)).join("")}</div></div>`).join("")}</div>` : "";
+      const remove = !group && !selected && !inserting ? `<div class="tt-detail-choice-row">${control("remove", "Remove miss")}${closeButton}</div>` : "";
+      return `<div class="tt-detail-picker" role="group" aria-label="Error choices for ${escape(item.value)}">${groupControls}${vowelControls}${otherControls}${inside}${insertionControls}${bankHTML}${insertionBankHTML}${remove}</div>`;
     }
 
     function render(focus) {
@@ -423,7 +511,7 @@
           const fallback = previous.ambiguous || !usable ? "Quick marks available" : "Word mark available";
           return `${heading}<div class="tt-detail-word" data-index="${index}" data-active="${active === index}">
             <div class="tt-detail-word-row"><div class="tt-detail-cards">
-              ${usable && item.cards.length ? item.cards.map(part => tileHTML(part, previous.detail, index)).join("")
+              ${usable && item.cards.length ? cardRun(item.cards, previous.detail, index)
                 : `<strong>${escape(item.value)}</strong><small>${escape(fallback)}</small>`}
             </div><div class="tt-detail-row-actions">
               <button type="button" class="tt-detail-control" data-action="sequence" data-index="${index}" aria-label="Out of order: ${escape(item.value)}"
@@ -465,10 +553,49 @@
       }
       if (!previous.detail || previous.ambiguous) { statusText("Use quick marks for this word."); return; }
       let focus = "";
-      if (action === "tile") {
+      if (action === "insertion") {
+        const offset = Number(button.dataset.offset);
+        if (!Number.isInteger(offset) || offset < 0 || offset > previous.detail.targetLetters.length) return;
+        if (active === index && insertionOffset === offset) {
+          close(); render(); return;
+        }
+        activate(index);
+        const origin = button.dataset.parent ? findPart(items[index].cards, button.dataset.parent) : null;
+        const refine = freshMark && offset > freshMark.start && offset < freshMark.end ? freshMark : null;
+        group = origin?.children.length ? origin : origin ? parentPart(items[index].cards, origin) : null;
+        selected = null;
+        insertionScope = origin && !origin.children.length ? origin : null;
+        insertionOffset = offset;
+        bankFor = "";
+        freshInsertion = false;
+        if (!previous.detail.insertions?.some(mark => mark.offset === offset)) {
+          const next = editInsertion(previous.detail, offset, "mark", undefined, refine);
+          freshInsertion = change(index, previous, savedValue(next), `Insertion ${insertionLocation(previous.detail.targetLetters, offset)}`, Boolean(refine));
+        }
+        freshMark = null;
+        focus = `[data-action="insertion"][data-index="${index}"][data-offset="${offset}"]`;
+      } else if (["insert-written", "insert-unspecified", "insert-clear"].includes(action)) {
+        if (insertionOffset === null) return;
+        const operation = action === "insert-written" ? "written" : action === "insert-clear" ? "clear" : "mark";
+        const next = editInsertion(previous.detail, insertionOffset, operation, button.dataset.value);
+        if (!next) return;
+        const message = operation === "clear" ? "Insertion cleared" : operation === "written" ? `${button.dataset.value} inserted ${insertionLocation(previous.detail.targetLetters, insertionOffset)}` : "Insertion marked";
+        change(index, previous, savedValue(next), message, freshInsertion && operation === "written");
+        insertionOffset = insertionScope = null;
+        freshInsertion = false;
+        bankFor = "";
+        if (!group) close();
+      } else if (action === "insert-bank") {
+        if (insertionOffset === null) return;
+        const key = `insert:${insertionOffset}`;
+        bankFor = bankFor === key ? "" : key;
+        focus = "[data-action='insert-bank']";
+      } else if (action === "tile") {
         const part = findPart(items[index].cards, button.dataset.key);
         if (!part) return;
         activate(index);
+        insertionOffset = insertionScope = null;
+        freshInsertion = false;
         if (part.children.length) {
           if (group === part) close();
           else {
@@ -495,9 +622,11 @@
         if (!group || whole) close();
       } else if (action === "whole") {
         selected = null; bankFor = ""; freshMark = null;
+        insertionOffset = insertionScope = null; freshInsertion = false;
       } else if (action === "back") {
         group = parentPart(items[index].cards, group);
         selected = null; bankFor = ""; freshMark = null;
+        insertionOffset = insertionScope = null; freshInsertion = false;
         if (!group) close();
       } else if (action === "skip-group") {
         const skipped = previous.detail.parts.some(mark => exactPart(mark, group) && mark.written === "");
@@ -530,7 +659,7 @@
     return { refresh() { close(); render(); } };
   }
 
-  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, savedValue, markText, cardSegments, marksForCard, mount };
+  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, editInsertion, insertionChoices, savedValue, markText, cardSegments, marksForCard, mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TeachTodayDictationWordErrors = api;
 })(typeof window !== "undefined" ? window : globalThis);

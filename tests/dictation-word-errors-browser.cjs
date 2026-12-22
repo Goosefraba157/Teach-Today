@@ -104,7 +104,7 @@ const blocks = [
     for (const size of [{width:1194,height:834},{width:834,height:1194}]) {
       await page.setViewportSize(size);
       assert(await area.locator('.tt-detail-word').evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1)), 'word rows fit at '+size.width);
-      assert(await row(0).locator('.tt-detail-picker button').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=34)), 'replacement targets stay touch sized');
+      assert(await row(0).locator('.tt-detail-picker button:not(.tt-detail-insert)').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=34)), 'replacement targets stay touch sized');
     }
     await page.setViewportSize({width:1194,height:834});
     if(process.env.TT_DICTATION_SCREENSHOT) await row(0).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-choices.png')});
@@ -190,6 +190,46 @@ const blocks = [
     await row(4).locator('.tt-detail-picker [data-key="2:3"]').tap();
     await pick(4,'heard','ŏ').tap();
     await pick(4,'close').tap();
+    // A caret records only an insertion, then refines its written letters on the same observation.
+    const gap = (index,offset) => row(index).locator(`.tt-detail-word-row [data-action="insertion"][data-offset="${offset}"]`);
+    assert(await gap(0,1).evaluate(button=>button.getBoundingClientRect().width>=18&&button.getBoundingClientRect().height>=16));
+    await gap(0,1).tap();
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:1}]);
+    assert.equal((await mark('struck'))[0].id,firstId);
+    await pick(0,'insert-written','e').tap();
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:1,written:'e'}]);
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.length,3);
+    await undo.tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.insertions,undefined);
+    await gap(0,0).tap();
+    await pick(0,'close').tap();
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:0}]);
+    await gap(0,6).tap();
+    await pick(0,'insert-written','s').tap();
+    assert.equal(await gap(0,6).locator('.tt-detail-insert-written').innerText(),'s');
+    await gap(0,6).tap();
+    await pick(0,'insert-clear').tap();
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:0}]);
+    // An insertion inside a glued sound refines the initial generic whole mark without losing other errors.
+    await tile(2,'2:5').tap();
+    await row(2).locator('.tt-detail-picker [data-action="insertion"][data-offset="3"]').tap();
+    assert.deepEqual((await mark('scolds'))[0].spellingDetails.insertions,[{offset:3}]);
+    assert.deepEqual((await mark('scolds'))[0].spellingDetails.parts,[{start:5,end:6,expected:'s',written:'es'}]);
+    await pick(2,'insert-bank').tap();
+    await pick(2,'insert-written','h').tap();
+    await pick(2,'close').tap();
+    assert.equal(await tile(2,'2:5').locator('.tt-detail-inline-insertion').innerText(),'⌃\nh');
+    // Syllable interiors and multi-letter atomic cards support the same caret.
+    await tile(4,'0:3').tap();
+    await row(4).locator('.tt-detail-picker [data-action="insertion"][data-offset="2"]').tap();
+    await pick(4,'insert-written','e').tap();
+    await pick(4,'close').tap();
+    assert.equal(await tile(4,'0:3').locator('.tt-detail-inline-insertion').innerText(),'⌃\ne');
+    assert.equal(await tile(4,'0:3').locator('.tt-detail-annotation').innerText(),'ŏ');
+    await tile(0,'4:6').tap();
+    await row(0).locator('.tt-detail-picker [data-action="insertion"][data-offset="5"]').tap();
+    await pick(0,'insert-written','e').tap();
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.insertions,[{offset:0},{offset:5,written:'e'}]);
     // Nonsense has the same actions, and a second student's marks are independent.
     await row(5).getByRole('button',{name:'Mark missed: plimpt'}).tap();
     assert.equal((await mark('plimpt')).length,1);
@@ -204,7 +244,17 @@ const blocks = [
     assert.equal((await mark('struck')).length,1);
     await page.waitForFunction(() => ![...document.querySelectorAll('.tt-detail-status')].some(el=>el.textContent==='Saving…'));
     // A failed detailed write remains visible and retryable through the same writer.
-    await page.evaluate(()=>{ window.savedWriterForTest=saveState; saveState=()=>Promise.reject(new Error('synthetic write failure')); });
+    await page.evaluate(()=>{
+      window.savedWriterForTest=saveState;
+      saveState=(...args)=>{
+        const record=ttActiveGroup().encodingObservations.find(mark=>mark.item==='struck'&&mark.studentId==='synthetic-a');
+        if(record?.spellingDetails?.parts.some(part=>part.start===0&&part.end===1)) {
+          saveState=window.savedWriterForTest;
+          return Promise.reject(new Error('synthetic write failure'));
+        }
+        return window.savedWriterForTest(...args);
+      };
+    });
     await tile(0,'0:1').tap();
     await first.getByRole('button',{name:'Retry save'}).waitFor({state:'visible'});
     assert.equal(await first.locator('.tt-detail-status').textContent(),'Save needs attention');

@@ -6,7 +6,9 @@
 ---
 
 ## Last Updated
-2026-12-17
+2026-12-21
+
+- V1 release candidate `20261221-dictation-insertions-1` adds small upward carets at word-card boundaries, including the beginning and end, and within expanded grouped or multi-letter cards. One tap saves an unspecified insertion; nearby letters, vowels, and the full existing sound bank can specify what was added. A red caret and any added letters remain visible at the saved boundary, including inside collapsed syllables. The optional `spellingDetails.insertions` array stores normalized letter offsets and an optional written string independently of the existing substitution/omission ranges. Insertions still count as a single existing word miss, participate in Undo/Clear, and use the same verified state and backup writer. All 246 checks and isolated synthetic iPad-size browser regression passed. The local interactive demo was refreshed with a sample insertion picker. Exact next step: publish and verify the existing pilot release.
 
 - Published V1 release `20261217-dictation-slashes-1` in `68fcecb` via Pages run `50215455384`. It is a display refinement for the optional Section 8 card pilot: each incorrect card or letter range is diagonally slashed red, with the written replacement or heard vowel directly underneath the affected letters. Syllable/glued/affix cards place each correction within the original word without repeating its target, arrows, or phonetic delimiters. Existing saved offsets, error types, scoring, and state/backup paths remain unchanged; a whole-group error does not visually identify its child sounds as separately incorrect. All 245 automated checks and the isolated synthetic iPad-size Stage touch/save/reload/backup workflow passed, including exact placement of ŏ under o in pho, simultaneous distinct marks, and four-column layout. All nine public responses matched the tested bytes, including both native iPad entries, and the isolated live-site workflow passed. Exact next step: reopen Stage online. Physical iPad interaction and real-account backup delivery remain teacher checks.
 

@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-21
+
+- Added small upward insertion carets to the optional real/nonsense spelling cards. Tap a position to record an unspecified insertion or select the extra written letters. Beginning, ending, and inner syllable/digraph positions are supported, with the marked caret visible at the original offset. Existing word-miss scoring and backup mechanisms retain their format with optional insertion details. All 246 checks and the synthetic Stage regression passed.
+
 ## 2026-12-17
 
 - Refined optional Section 8 error annotations to use a diagonal red slash on the exact incorrect card or inner letter range and place the replacement or vowel symbol directly below it. Multiple marks remain visible at their own offsets. Data capture and verified backups retain their established fields and behavior. All 245 checks and the synthetic Stage regression passed. Published in `68fcecb`, with nine public responses and the live synthetic workflow verified.
