@@ -7,6 +7,7 @@ This file records decisions future chats should not accidentally reverse. Curren
 - **Decision:** Continue V1 as the active product and preserve its visual design.
 - **Reason:** V1 already has the strongest working teacher-to-lesson-to-presenter experience and has been tested with students.
 - **Boundary:** `/v2/` remains intact but paused. Its ideas may be reviewed later; it is not the active route.
+- **Public entry and sign-in:** The website root and `index.html` open `TeachToday.html` directly, retaining query/fragment and the same origin. The original dashboard is a byte-preserved legacy reference at `legacy-teacher-shell.html` in Creator Tools. The welcome screen starts Google popup sign-in from a direct tap, stays available through preparation/failure, and allows local continuation. Browser sign-in keeps the existing protected legacy Firebase workflow; native Stage remains local-only. The welcome screen never promises the planned cross-device Stage Sync Center is active.
 
 ## Incremental modernization (2026-12-22)
 

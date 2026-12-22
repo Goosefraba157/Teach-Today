@@ -4,9 +4,7 @@ A local browser app for managing reading groups and generating ready-to-teach we
 
 ## Open it
 
-Open `index.html` in a browser.
-
-For the live iPad-style lesson flow, open `TeachToday.html`.
+Open `TeachToday.html` in a browser for the live lesson flow. The website root and `index.html` also open this V1 app.
 
 From Teach Today, use `Student profile` to open a separate student data tab.
 

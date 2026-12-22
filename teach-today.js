@@ -16698,6 +16698,9 @@ const ttIndependentDriveFolderName = "Teach Today Backups";
 const ttIndependentBackupEnabledKey = "teachToday.independentDriveBackupsEnabled.v1";
 const ttIndependentBackupStatusKey = "teachToday.independentBackupStatus.v1";
 let ttFirebaseSdkPromise = null;
+let ttFirebaseSdkModules = null;
+let ttFirebaseAuthObserverReady = false;
+let ttFirebaseSignInInFlight = null;
 let ttFirebaseTimer = null;
 let ttFirebaseBusy = false;
 let ttFirebasePending = false;
@@ -17030,7 +17033,11 @@ async function ttFirebaseSdk() {
     const firestoreDb = firestoreModule.getFirestore(firebaseApp);
     const firebaseAuth = authModule.getAuth(firebaseApp);
     const firebaseStorage = storageModule.getStorage(firebaseApp);
-    return { ...firestoreModule, ...authModule, ...storageModule, firestoreDb, firebaseAuth, firebaseStorage };
+    ttFirebaseSdkModules = { ...firestoreModule, ...authModule, ...storageModule, firestoreDb, firebaseAuth, firebaseStorage };
+    return ttFirebaseSdkModules;
+  }).catch((error) => {
+    ttFirebaseSdkPromise = null;
+    throw error;
   });
   return ttFirebaseSdkPromise;
 }
@@ -18436,24 +18443,66 @@ async function ttStartFirebaseRevisionListener() {
   });
 }
 
-async function ttFirebaseSignIn() {
-  try {
-    const { firebaseAuth, GoogleAuthProvider, signInWithPopup } = await ttFirebaseSdk();
-    const provider = new GoogleAuthProvider();
-    provider.addScope(ttDriveScope);
-    const result = await signInWithPopup(firebaseAuth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    ttDriveAccessToken = credential?.accessToken || "";
-    if (ttDriveAccessToken) {
-      localStorage.setItem("teachToday.driveStatus", "Google Drive audio is connected.");
-      ttUploadPendingAudioToDrive().catch(() => {});
-      if (localStorage.getItem(ttIndependentBackupEnabledKey) === "true") {
-        ttRunIndependentBackup().catch((error) => ttSetIndependentBackupStatus(`Backup needs attention. ${ttFriendlyDriveError(error)}`, { notify: true }));
+function ttFirebaseSignInErrorMessage(error) {
+  switch (error?.code) {
+    case "auth/popup-blocked":
+      return "The Google sign-in window was blocked. Open Teach Today in Safari and try again.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Google sign-in was closed. Tap Sign in with Google to try again.";
+    case "auth/network-request-failed":
+      return "Google sign-in needs an internet connection. Please try again.";
+    case "auth/unauthorized-domain":
+      return "Google sign-in is unavailable for this website address.";
+    case "auth/operation-not-supported-in-this-environment":
+    case "auth/web-storage-unsupported":
+      return "This browser could not open Google sign-in. Open Teach Today in Safari and try again.";
+    default:
+      return "Google sign-in did not finish. Try again or continue without signing in.";
+  }
+}
+
+async function ttFirebaseSignIn({ fromWelcome = false } = {}) {
+  if (ttFirebaseSignInInFlight) return ttFirebaseSignInInFlight;
+  const attempt = async () => {
+    try {
+      if (!ttFirebaseSdkModules) {
+        // Importing modules can outlive a phone's popup activation. Prepare
+        // sign-in first and let the teacher provide a new direct tap.
+        await ttFirebaseSdk();
+        await ttInitFirebaseSync();
+        const message = "Google sign-in is ready. Tap Sign in with Google again.";
+        if (!fromWelcome) ttShowBackupToast(message, "success");
+        return { ok: false, retry: true, message };
       }
+      const { firebaseAuth, GoogleAuthProvider, signInWithPopup } = ttFirebaseSdkModules;
+      const provider = new GoogleAuthProvider();
+      provider.addScope(ttDriveScope);
+      const result = await signInWithPopup(firebaseAuth, provider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      ttDriveAccessToken = credential?.accessToken || "";
+      if (ttDriveAccessToken) {
+        localStorage.setItem("teachToday.driveStatus", "Google Drive audio is connected.");
+        ttUploadPendingAudioToDrive().catch(() => {});
+        if (localStorage.getItem(ttIndependentBackupEnabledKey) === "true") {
+          ttRunIndependentBackup().catch((error) => ttSetIndependentBackupStatus(`Backup needs attention. ${ttFriendlyDriveError(error)}`, { notify: true }));
+        }
+      }
+      return { ok: true };
+    } catch (error) {
+      const message = ttFirebaseSignInErrorMessage(error);
+      localStorage.setItem("teachToday.firebaseSyncStatus", `Sign-in failed: ${message}`);
+      ttRenderDataCenter();
+      ttUpdateHomeFirebaseStatus();
+      if (!fromWelcome) ttShowBackupToast(message, "warning");
+      return { ok: false, message };
     }
-  } catch (err) {
-    localStorage.setItem("teachToday.firebaseSyncStatus", `Sign-in failed: ${err.message}`);
-    ttRenderDataCenter();
+  };
+  ttFirebaseSignInInFlight = attempt();
+  try {
+    return await ttFirebaseSignInInFlight;
+  } finally {
+    ttFirebaseSignInInFlight = null;
   }
 }
 
@@ -18488,7 +18537,9 @@ async function ttFirebaseMigrateLegacyData() {
 
 async function ttInitFirebaseSync() {
   try {
+    if (ttFirebaseAuthObserverReady) return;
     const { firebaseAuth, onAuthStateChanged } = await ttFirebaseSdk();
+    if (ttFirebaseAuthObserverReady) return;
     onAuthStateChanged(firebaseAuth, async (user) => {
       const wasSignedIn = !!ttFirebaseUser;
       ttFirebaseUser = user;
@@ -18538,6 +18589,7 @@ async function ttInitFirebaseSync() {
       ttRenderDataCenter();
       if (user && !ttById("ttDataPanel")?.hidden) ttLoadFirebaseTimeline({ force: true });
     });
+    ttFirebaseAuthObserverReady = true;
   } catch (error) {
     const detail = error?.code || error?.message || "unknown error";
     console.warn("Teach Today Firebase startup failed:", error);

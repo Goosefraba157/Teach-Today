@@ -33,6 +33,14 @@
 
   let currentStep = 0;
 
+  function readPreference(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+
+  function savePreference(key) {
+    try { localStorage.setItem(key, '1'); } catch { /* The welcome controls remain usable. */ }
+  }
+
   /* ── Initialise after DOM is ready ───────────────────────── */
   function init() {
     setupLoginScreen();
@@ -45,20 +53,38 @@
     const btnSignIn    = document.getElementById('ttLoginSignIn');
     const btnContinue  = document.getElementById('ttLoginContinue');
     const userBadge    = document.getElementById('ttFirebaseUserBadge');
+    const status       = document.getElementById('ttLoginStatus');
 
     if (!screen) return;
 
     // Hide immediately if already visited before
-    if (localStorage.getItem(LOGIN_DONE_KEY)) {
+    if (readPreference(LOGIN_DONE_KEY)) {
       screen.classList.add('tt-hidden');
       return;
     }
 
-    // "Sign in with Google" — dismiss screen then trigger Firebase flow
-    btnSignIn?.addEventListener('click', () => {
-      dismissLogin(screen);
-      // Delegate to the existing Firebase sign-in button in the header
-      setTimeout(() => document.getElementById('ttFirebaseSignIn')?.click(), 350);
+    function showStatus(message, error = false) {
+      if (!status) return;
+      status.textContent = message;
+      status.hidden = !message;
+      status.classList.toggle('is-error', error);
+    }
+
+    // Start authentication from the original tap, while Safari still permits
+    // the popup. Keep the welcome screen available if Google is unavailable.
+    btnSignIn?.addEventListener('click', async () => {
+      if (btnSignIn.disabled) return;
+      btnSignIn.disabled = true;
+      showStatus('Opening Google sign-in…');
+      try {
+        const result = await window.ttFirebaseSignIn?.({ fromWelcome: true });
+        if (result?.ok) dismissLogin(screen);
+        else showStatus(result?.message || 'Sign-in is unavailable. Try again or continue without signing in.', !result?.retry);
+      } catch {
+        showStatus('Sign-in did not finish. Try again or continue without signing in.', true);
+      } finally {
+        btnSignIn.disabled = false;
+      }
     });
 
     // "Continue without signing in" — just dismiss
@@ -66,20 +92,21 @@
 
     // Auto-dismiss if Firebase restores a signed-in session
     if (userBadge && userBadge.nodeType === 1) {
-      const obs = new MutationObserver(() => {
-        if (!userBadge.hidden && !screen.classList.contains('tt-hidden')) {
-          dismissLogin(screen);
-        }
-      });
+      const dismissWhenSignedIn = () => {
+        if (!userBadge.hidden) dismissLogin(screen);
+      };
+      const obs = new MutationObserver(dismissWhenSignedIn);
       obs.observe(userBadge, { attributes: true, attributeFilter: ['hidden'] });
+      dismissWhenSignedIn();
     }
   }
 
   function dismissLogin(screen) {
+    if (screen.classList.contains('tt-hidden')) return;
     screen.classList.add('tt-hidden');
-    localStorage.setItem(LOGIN_DONE_KEY, '1');
+    savePreference(LOGIN_DONE_KEY);
     // Offer the tour if never seen
-    if (!localStorage.getItem(TOUR_DONE_KEY)) {
+    if (!readPreference(TOUR_DONE_KEY)) {
       setTimeout(showTour, 420);
     }
   }
@@ -155,7 +182,7 @@
   function dismissTour() {
     const el = document.getElementById('ttOnboarding');
     if (el) el.setAttribute('hidden', '');
-    localStorage.setItem(TOUR_DONE_KEY, '1');
+    savePreference(TOUR_DONE_KEY);
   }
 
   /* ── Boot ─────────────────────────────────────────────────── */

@@ -187,7 +187,7 @@
         {
           title: "Legacy Teacher Shell",
           description: "Original dashboard-style shell kept around for comparison with the live Teach Today app.",
-          href: "index.html",
+          href: "legacy-teacher-shell.html",
           status: "Legacy"
         },
         {
