@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Stacked multiword Section 8 picker buttons and narrowed Order and Miss/Missed. Four-column checks confirmed that the six-sound word and the four-letter syllable's Skip whole control fit without an isolated action row. All 247 checks and isolated practice/Stage workflows passed.
+- Stacked multiword Section 8 picker buttons and narrowed Order and Miss/Missed. Four-column checks confirmed that the six-sound word and the four-letter syllable's Skip whole control fit without an isolated action row. All 247 checks and isolated practice/Stage workflows passed locally and against the published assets (live Stage retry restricted third-party requests). Published in `027a6d0`.
 
 - Compacted the Section 8 detail picker by grouping Close with the error controls, removing the extra row beneath grouped sound cards while retaining the writing area and keyboard. Confirmed exact grouped-keyboard responses, existing observations, Undo and backup/reload in the synthetic Stage workflow. All 247 automated checks and both public browser workflows passed; published in `7a2798f`.
 
