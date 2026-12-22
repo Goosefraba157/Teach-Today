@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Added two optional Section 4 pilots with Original as the default: the existing chart plus a side mini keyboard, and canonical clickable cards in the existing word positions. Additive decoding details retain the spoken evidence in the same chart attempt, and appear in the read-only Student Profile. All 248 automated checks, both charting pilots, exact backup/reload and separate-rechart checks, and the Section 8 regression passed.
+- Added two optional Section 4 pilots with Original as the default: the existing chart plus a side mini keyboard, and canonical clickable cards in the existing word positions. Additive decoding details retain the spoken evidence in the same chart attempt, and appear in the read-only Student Profile. All 248 automated checks, live charting and dictation regressions, exact backup/reload and separate-rechart checks passed. Published in `4c8624f`.
 
 - Added an isolated Section 4 charting practice page with a stable timed chart, reusable mini keyboard for whole spoken responses, and optional sound-level marks. Verified that the chart stays in place and both kinds of evidence remain independent. All 247 automated checks, both live practice workflows, and the isolated public Section 8 save/backup/reload regression passed; live Section 4 remains unchanged. Published in `319929d`.
 
