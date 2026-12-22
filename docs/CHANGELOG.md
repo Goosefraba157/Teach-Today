@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Fixed the mobile website entry to open active V1 directly, retaining the original dashboard as a Creator Tools reference. The welcome screen starts Google sign-in from the original tap, displays retryable failures, and permits local entry during pending authentication. All 253 Node checks and isolated phone login plus Stage chart/dictation save and backup regressions passed.
+- Fixed the mobile website entry to open active V1 directly, retaining the original dashboard as a Creator Tools reference. The welcome screen starts Google sign-in from the original tap, displays retryable failures, and permits local entry during pending authentication. All 253 Node checks and isolated phone login plus Stage chart/dictation save and backup regressions passed. Published in `87b18ae`. All 11 checked public responses matched and the live phone-sized browser checks passed with simulated Google sign-in.
 
 - Defined a staged cross-device Lesson Sync Center design and added a development-only reservation/revision model. Its 12 synthetic tests verify distinct same-day lesson identities and numbers, combined-group reservations, idempotent retries, offline dependencies, independent device focus and evidence-preserving conflicts. All 253 checks in the full Node test run passed. No app runtime, classroom data, backup paths or deployed Firebase rules changed.
 
