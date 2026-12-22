@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Added an isolated Section 4 charting practice page with a stable timed chart, reusable mini keyboard for whole spoken responses, and optional sound-level marks. Verified that the chart stays in place and both kinds of evidence remain independent. All 247 automated checks and the Section 8 regression passed; live Section 4 remains unchanged.
+- Added an isolated Section 4 charting practice page with a stable timed chart, reusable mini keyboard for whole spoken responses, and optional sound-level marks. Verified that the chart stays in place and both kinds of evidence remain independent. All 247 automated checks, both live practice workflows, and the isolated public Section 8 save/backup/reload regression passed; live Section 4 remains unchanged. Published in `319929d`.
 
 - Enlarged insertion labels and tightened their spacing beneath the caret while retaining alignment and all longer inserted text. All 247 automated tests and isolated phone, tablet and Stage checks passed. Published in `9dcccd4` and verified the public practice layout.
 
