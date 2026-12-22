@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-22
 
-- V1 release `20261222-dictation-insertion-labels-1` increases insertion labels to 13 px, places them close below the caret, and reduces the extra gutter for the first annotation line. Longer inserted responses use compact two-letter annotation lines while retaining the exact saved string. All 247 automated tests, phone/four-column practice checks and isolated Stage save/backup/reload passed. Exact next step: publish, verify and reopen online on the iPad.
+- V1 release `20261222-dictation-insertion-labels-1` increases insertion labels to 13 px, places them close below the caret, and reduces the extra gutter for the first annotation line. Longer inserted responses use compact two-letter annotation lines while retaining the exact saved string. All 247 automated tests, phone/four-column practice checks and isolated Stage save/backup/reload passed. Published in `9dcccd4` via Pages run `51043016229`; all ten public responses matched and public practice alignment checks passed. Exact next step: reopen online on the iPad.
 
 - V1 release `20261222-dictation-insertion-alignment-1` reserves a common annotation gutter underneath a sound-card run and anchors each caret to the card baseline. Inserted letters no longer raise individual cards or stretch their neighbors. Insertions and existing corrections remain visible at the exact offsets. All 247 automated checks, synthetic Stage backup/reload, and phone/four-column practice alignment checks passed. Published in `07b9343` via Pages run `51041828776`; all ten public responses matched and live practice alignment checks passed. Exact next step: reopen online on the iPad.
 
