@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Compacted the Section 8 detail picker by grouping Close with the error controls, removing the extra row beneath grouped sound cards while retaining the writing area and keyboard. Confirmed exact grouped-keyboard responses, existing observations, Undo and backup/reload in the synthetic Stage workflow; all 247 automated checks passed.
+- Compacted the Section 8 detail picker by grouping Close with the error controls, removing the extra row beneath grouped sound cards while retaining the writing area and keyboard. Confirmed exact grouped-keyboard responses, existing observations, Undo and backup/reload in the synthetic Stage workflow. All 247 automated checks and both public browser workflows passed; published in `7a2798f`.
 
 - Added a compact optional keyboard for Section 8 detailed spelling responses with short/long vowel symbols, QWERTY keys, cursor placement and accent-aware backspace. The Pen field and shared response draft remain available, and moving to the next student commits without losing their tap. The practice page uses the same controls. All 247 automated checks and isolated Stage/practice browser workflows passed locally and on the public site. Published in `a27e2a3`.
 
