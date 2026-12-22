@@ -22949,7 +22949,18 @@ function ttBind() {
     });
   });
   ttById("section4").querySelector(".start-timer").addEventListener("click", async () => {
-    if (await ttEnsureSection4AttemptReady()) startLiveTimer(ttChartCard, false);
+    const chart = ttChartCard;
+    const identity = chart?._ttChartIdentity;
+    const sameChart = () => chart === ttChartCard && chart?._ttChartIdentity === identity;
+    // A scroll-triggered final save can still be awaiting audio cleanup.
+    // Finish that attempt before starting the timer again on the same chart.
+    try {
+      if (ttSection4FinalizePromise) await ttSection4FinalizePromise;
+    } catch (error) {
+      ttShowBackupToast(`Could not finish the prior chart save. ${error.message || error}`, "warning");
+      return;
+    }
+    if (chart && sameChart() && await ttEnsureSection4AttemptReady() && sameChart()) startLiveTimer(chart, false);
   });
   ttById("section4").querySelector(".pause-timer").addEventListener("click", () => pauseLiveTimer(ttChartCard));
   ttById("section4").querySelector(".stop-timer").addEventListener("click", async () => {

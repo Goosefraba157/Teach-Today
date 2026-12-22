@@ -72,8 +72,11 @@ const words = [
     await cell('struck').locator('.score-one').tap();
     await cell('struck').locator('.said-input').fill('strak');
     const notes = section.locator('.live-notes');
-    await notes.fill('Synthetic note: vowel contrasts and blending.');
-    await page.evaluate(() => { window.syntheticChartNotes = document.querySelector('#section4 .live-notes'); });
+    await notes.evaluate(input => {
+      input.value = 'Synthetic note: vowel contrasts and blending.';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      window.syntheticChartNotes = input;
+    });
     await section.locator('.start-timer').tap();
     await page.waitForFunction(() => document.getElementById('section4').classList.contains('is-timing'));
     const started = await section.getAttribute('data-started-at');
@@ -139,6 +142,28 @@ const words = [
     assert.deepEqual(a.wordRecords.find(w => w.word === 'scolds').decodingDetails.parts, [{ start: 2, end: 5, expected: 'old', said: 'olt' }]);
     assert.equal(a.wordRecords.find(w => w.word === 'pocket-size').decodingDetails.parts[0].heard, 'ĕ');
     assert.equal(await page.evaluate(() => JSON.stringify(appState.masterRecords.find(r => r.id === 'synthetic-legacy'))), legacy);
+    // Delay audio cleanup in a real final save and start the same attempt while it is pending.
+    await page.evaluate(async () => {
+      await ttFinalizeSection4Record({ automatic: true });
+      const original = stopAudioRecording;
+      stopAudioRecording = (...args) => {
+        stopAudioRecording = original;
+        return new Promise(resolve => { window.finishSyntheticChartSave = () => Promise.resolve(original(...args)).then(resolve); });
+      };
+      window.pendingSyntheticChartSave = ttFinalizeSection4Record({ automatic: true, force: true });
+    });
+    await section.locator('.start-timer').evaluate(button => button.click());
+    assert.equal(await section.getAttribute('data-started-at'), '', 'Start waits for a pending chart save');
+    await page.evaluate(async () => {
+      await window.finishSyntheticChartSave();
+      await window.pendingSyntheticChartSave;
+    });
+    await page.waitForFunction(() => document.getElementById('section4').classList.contains('is-timing'));
+    await page.evaluate(async () => {
+      await ttFinalizeSection4Record({ automatic: true, force: true });
+      ttSection4ExitOverride = true;
+    });
+    assert.equal(await section.getAttribute('data-active-chart-record-id'), recordId);
     // Repeated saves with Original selected retain new evidence and the same attempt ID.
     await mode('original').tap();
     await cell('struck').locator('.said-input').fill('straps');
