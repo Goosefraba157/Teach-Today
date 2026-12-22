@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-21
 
-- Added small upward insertion carets to the optional real/nonsense spelling cards. Tap a position to record an unspecified insertion or select the extra written letters. Beginning, ending, and inner syllable/digraph positions are supported, with the marked caret visible at the original offset. Existing word-miss scoring and backup mechanisms retain their format with optional insertion details. All 246 checks and the synthetic Stage regression passed.
+- Added small upward insertion carets to the optional real/nonsense spelling cards. Tap a position to record an unspecified insertion or select the extra written letters. Beginning, ending, and inner syllable/digraph positions are supported, with the marked caret visible at the original offset. Existing word-miss scoring and backup mechanisms retain their format with optional insertion details. All 246 checks and the synthetic Stage regression passed. Published in `66a1fd1`; nine public files and the live synthetic workflow verified.
 
 ## 2026-12-17
 
