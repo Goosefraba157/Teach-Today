@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
-- Added subtle color cues for Clear, Backspace, Remove, Skip and enabled Undo in the Section 8 detail picker. All 247 automated and isolated synthetic Stage checks passed.
+- Added subtle color cues for Clear, Backspace, Remove, Skip and enabled Undo in the Section 8 detail picker. All 247 automated and isolated synthetic Stage checks passed. Published in `9a9963b` and verified the public practice workflow.
 
 - Widened Miss/Missed by 6 px so its text fits with padding while preserving the compact six-sound row. All 247 automated and local synthetic Stage checks passed. Published in `648e70e` and verified the public practice workflow.
 

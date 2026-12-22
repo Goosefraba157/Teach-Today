@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-22
 
-- V1 CSS release `20261222-dictation-control-colors-1` distinguishes the frequently used Section 8 editing controls with gentle rose Clear/Backspace/Remove, amber Skip, and teal enabled Undo. Save retains its green checkmark and disabled Undo remains subdued. Existing sizes and behavior are preserved. All 247 automated checks and the isolated Stage interaction, layout, save and backup/reload workflow passed. Exact next step: publish and verify the public assets and practice page, then reopen online on the iPad.
+- V1 CSS release `20261222-dictation-control-colors-1` distinguishes the frequently used Section 8 editing controls with gentle rose Clear/Backspace/Remove, amber Skip, and teal enabled Undo. Save retains its green checkmark and disabled Undo remains subdued. Existing sizes and behavior are preserved. All 247 automated checks and the isolated Stage interaction, layout, save and backup/reload workflow passed. Published in `9a9963b` via Pages run `51035077724`; all ten public responses matched and the live practice workflow passed. Exact next step: reopen online on the iPad.
 
 - V1 CSS release `20261222-dictation-missed-width-1` widens Miss/Missed from 32 to 38 px for comfortable label fit. The four-column six-sound row still fits. All 247 automated checks and the local synthetic Stage layout/save/backup/reload workflow passed. Published in `648e70e` via Pages run `51032933501`. All ten public responses matched the tested files and the live practice workflow passed. Exact next step: reopen online on the iPad.
 
