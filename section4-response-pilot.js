@@ -101,6 +101,7 @@
     dock.setAttribute("aria-label", "Charting response panel");
     dock.innerHTML = `<div class="tt-chart-response-box"><div class="tt-chart-dock-head"><strong>Reading response</strong><button type="button" data-chart-close aria-label="Close response panel">×</button></div><p class="tt-chart-dock-prompt">Tap a word, its score, or its said field.</p><div class="tt-chart-dock-content" hidden><div class="tt-chart-dock-tabs" role="group" aria-label="Reading response type"><button type="button" data-chart-tab="said" aria-pressed="true">Said</button><button type="button" data-chart-tab="sounds" aria-pressed="false">Sounds</button></div><div class="tt-chart-said-panel"><div class="tt-chart-said-tools"><span>What the student said</span><button type="button" data-chart-clear-said>Clear</button></div><div class="tt-chart-said-editor"></div></div><div class="tt-chart-sounds-panel" hidden></div><p class="tt-chart-dock-status" aria-live="polite"></p></div></div><div class="tt-chart-note-box"${notesLabel ? "" : " hidden"}></div>`;
     const notesBox = dock.querySelector(".tt-chart-note-box");
+    const responseBox = dock.querySelector(".tt-chart-response-box");
     const head = dock.querySelector(".tt-chart-dock-head strong");
     const content = dock.querySelector(".tt-chart-dock-content");
     const prompt = dock.querySelector(".tt-chart-dock-prompt");
@@ -253,6 +254,8 @@
       if (tab === "sounds") viewFor(selected).controller.refresh();
       for (const [cell, view] of detailViews) view.container.hidden = cell !== selected || tab !== "sounds";
       status.textContent = "";
+      responseBox.scrollTop = 0;
+      requestAnimationFrame(fitResponseKeyboard);
     }
 
     function selectCell(cell, nextTab = tab) {
@@ -306,10 +309,31 @@
       if (!dock.isConnected) return;
       const viewport = root.visualViewport;
       const height = viewport?.height || root.innerHeight;
+      const strip = card.querySelector(".live-strip");
+      const stickyTop = strip && getComputedStyle(strip).position === "sticky" ? Math.max(8, strip.getBoundingClientRect().bottom + 4) : 8;
+      dock.style.setProperty("--tt-chart-dock-sticky-top", `${Math.round(stickyTop)}px`);
       const top = dock.getBoundingClientRect().top - (viewport?.offsetTop || 0);
       dock.style.setProperty("--tt-chart-viewport-height", `${Math.round(height)}px`);
       dock.style.setProperty("--tt-chart-dock-top", `${Math.max(0, Math.round(top))}px`);
     }
+    function fitResponseKeyboard() {
+      const keyboard = [...responseBox.querySelectorAll(".tt-detail-custom[data-keyboard='true']")].find(editor => editor.getClientRects().length);
+      if (!keyboard) return;
+      // Bring the chart a little higher when the editor would otherwise be
+      // clipped below the visible viewport. Preserve the chart's document grid.
+      const overflow = responseBox.scrollHeight - responseBox.clientHeight;
+      const stickyTop = parseFloat(dock.style.getPropertyValue("--tt-chart-dock-sticky-top")) || 8;
+      const roomAbove = Math.max(0, dock.getBoundingClientRect().top - stickyTop);
+      if (overflow > 1 && roomAbove > 1 && root.innerWidth >= 680) {
+        root.scrollBy({ top: Math.ceil(Math.min(overflow, roomAbove)), behavior: "instant" });
+        updateDockHeight();
+      }
+      const box = responseBox.getBoundingClientRect();
+      const editor = keyboard.getBoundingClientRect();
+      if (editor.bottom > box.bottom && editor.height <= box.height) responseBox.scrollTop += editor.bottom - box.bottom;
+      else if (responseBox.scrollHeight <= responseBox.clientHeight + 1) responseBox.scrollTop = 0;
+    }
+    dock.addEventListener("click", () => requestAnimationFrame(fitResponseKeyboard));
     root.visualViewport?.addEventListener("resize", updateDockHeight, { passive: true });
     root.visualViewport?.addEventListener("scroll", updateDockHeight, { passive: true });
     root.addEventListener("scroll", updateDockHeight, { passive: true });
@@ -342,6 +366,17 @@
     });
     card.addEventListener("input", event => {
       if (!updatingInput && selected && event.target === inputFor(selected)) editor.setValue(event.target.value);
+    });
+    api.bindHold(card, '.tt-chart-inline-cards button[data-action], [data-chart-pilot="keyboard"] .chart-cell .score-one, [data-chart-pilot="cards"] .chart-cell .score-one', (button, hit) => {
+      if (mode === "original") return;
+      const cell = button.closest(".chart-cell[data-word][data-section]");
+      if (!cell) return;
+      if (button.matches(".score-one")) {
+        if (cell.dataset.correct === "false") button.click();
+        return;
+      }
+      if (button.dataset.marked !== "true" || !selectCell(cell, "sounds")) return;
+      viewFor(cell).controller.clearHeld(button, hit);
     });
     card.addEventListener("click", event => {
       const cell = event.target.closest(".chart-cell[data-word][data-section]");

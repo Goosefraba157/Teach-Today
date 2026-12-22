@@ -100,6 +100,14 @@ const blocks = [
     const tile = (index,key) => row(index).locator(`.tt-detail-word-row [data-key="${key}"]`);
     const pick = (index,action,value) => row(index).locator(`.tt-detail-picker [data-action="${action}"]${value ? `[data-value="${value}"]` : ''}`).first();
     const mark = item => page.evaluate(item => ttActiveGroup().encodingObservations.filter(r=>r.item===item),item);
+    const cdp = await context.newCDPSession(page);
+    async function hold(locator) {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{x:box.x+box.width/2,y:box.y+box.height/2}] });
+      await page.waitForTimeout(520);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
     const undo = first.getByRole('button',{name:'Undo last spelling mark'});
     await tile(0,'1:2').tap(); // t wrong, then p substituted in the same observation
     const buttonColor=button=>button.evaluate(el=>getComputedStyle(el).backgroundColor);
@@ -138,6 +146,16 @@ const blocks = [
     assert.equal((await mark('struck'))[0].spellingDetails.parts.at(-1).unspecified,true);
     await undo.tap();
     assert.equal((await mark('struck'))[0].spellingDetails.parts.at(-1).written,'');
+    await hold(tile(0,'1:2'));
+    assert.deepEqual((await mark('struck'))[0].spellingDetails.parts.map(mark=>mark.expected),['u','ck']);
+    await undo.tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.parts[0].written,'p');
+    const finalCaret=row(0).locator('.tt-detail-word-row [data-offset="6"]');
+    await finalCaret.tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.insertions.length,1);
+    await hold(finalCaret);
+    assert.equal((await mark('struck'))[0].spellingDetails.insertions,undefined);
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.length,3);
     // Suffixes record a whole-unit error and show the reciprocal suffix choice.
     await tile(1,'4:6').tap();
     assert.deepEqual((await mark('wishes'))[0].spellingDetails.parts,[{start:4,end:6,expected:'es',unspecified:true}]);

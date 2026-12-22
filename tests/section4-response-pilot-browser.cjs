@@ -112,6 +112,16 @@ const words = [
     assert.deepEqual(rowOrder, words);
     await cell('struck').locator('.chart-word [data-key="3:4"]').tap();
     await section.getByRole('button', { name: 'Heard short a (ă)', exact: true }).tap();
+    await cell('struck').locator('.chart-word [data-key="1:2"]').tap();
+    await section.getByRole('button', { name: 'Replace t with p', exact: true }).tap();
+    const cdp = await context.newCDPSession(page);
+    const extra = cell('struck').locator('.chart-word [data-key="1:2"]');
+    await extra.scrollIntoViewIfNeeded();
+    const extraBox = await extra.boundingBox();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{x:extraBox.x+extraBox.width/2,y:extraBox.y+extraBox.height/2}] });
+    await page.waitForTimeout(520);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.deepEqual(await cell('struck').evaluate(el => el._ttDecodingDetails.parts), [{start:3,end:4,expected:'u',heard:'ă'}]);
     await cell('scolds').locator('.chart-word [data-key="2:5"]').tap();
     await section.getByRole('button', { name: 'Replace old with olt', exact: true }).tap();
     assert.equal(await cell('scolds').locator('.score-one').innerText(), 'X');

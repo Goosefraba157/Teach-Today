@@ -8742,6 +8742,18 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-detail-inline-insertion { display: inline-flex; flex-direction: column; align-items: center; color: #982e2e; font: 700 11px/1 Georgia, serif; padding-top: 14px; min-width: 6px; max-width: 24px; overflow-wrap: anywhere; }
 .tt-detail-row-actions { margin-left: auto; flex: 0 0 auto; gap: 2px; }
 
+/* Keep editing controls free of Safari's text-selection and lookup menu. */
+.tt-dictation-detail-list button, .tt-chart-pilot-workspace .score-one,
+.tt-chart-pilot-dock button, .tt-chart-accent-bar button {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tt-dictation-detail-list button *, .tt-chart-pilot-workspace .score-one * {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.tt-dictation-detail-list button[data-hold-ready="true"], .tt-chart-pilot-workspace button[data-hold-ready="true"] {
+  outline: 2px solid #0d9488; outline-offset: -2px;
+}
 .tt-dictation-detail-list button.tt-detail-tile,
 .tt-dictation-detail-list button.tt-detail-control {
   min-height: 34px;
@@ -8856,6 +8868,7 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-detail-custom[data-keyboard="true"] .tt-detail-entry > button[data-action="custom-delete"],
 .tt-detail-custom [hidden] { display: none; }
 .tt-detail-key-preview {
+  position: relative;
   display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; min-width: 0; min-height: 40px;
   padding: 2px 5px; border: 1px solid #0d9488; border-radius: 6px; background: #fff;
   color: #172033; font: 700 17px/1.2 Georgia, serif;
@@ -8870,6 +8883,13 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 }
 .tt-detail-key-char[data-caret="true"]::after { position: absolute; right: 0; top: 4px; }
 .tt-detail-key-placeholder { margin-left: 3px; color: var(--muted); }
+/* The key plane owns a Pencil/finger glide; the rest of the dock still scrolls. */
+.tt-detail-keyboard, .tt-detail-keyboard button { touch-action: none; }
+.tt-detail-key-preview[data-glide]::after {
+  content: attr(data-glide); position: absolute; inset: auto 3px 2px auto;
+  max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis;
+  padding: 1px 4px; border-radius: 4px; background: #ccfbf1; color: #11645f; font-size: 13px;
+}
 .tt-detail-keyboard { display: grid; gap: 3px; min-width: 0; padding-top: 2px; }
 .tt-detail-key-row { display: flex; justify-content: center; gap: 2px; min-width: 0; }
 .tt-dictation-detail-list button.tt-detail-key,
@@ -8883,7 +8903,9 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-detail-key-row:nth-child(4) { padding-inline: 15%; }
 .tt-dictation-detail-list .tt-detail-edit-keys button[data-value=" "] { flex-grow: 2; font-size: 12px; }
 .tt-dictation-detail-list .tt-detail-edit-keys button[data-action="custom-delete"] { flex-grow: 1.5; font-size: 20px; }
-.tt-dictation-detail-list .tt-detail-keyboard button:active { background: #99e4d9; }
+.tt-dictation-detail-list .tt-detail-keyboard button { touch-action: none; }
+.tt-dictation-detail-list .tt-detail-keyboard button:active,
+.tt-dictation-detail-list .tt-detail-keyboard button[data-glide-hit="true"] { background: #99e4d9; border-color: #0d9488; }
 .tt-dictation-detail-list button.tt-detail-control:is([data-action="clear"], [data-action="insert-clear"], [data-action="remove"], [data-action="custom-delete"], [data-action="skip-group"][aria-label="Clear skip"]) {
   background: #fff0ed;
   color: #92372f;
@@ -9425,18 +9447,24 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-chart-pilot-workspace .chart-word { overflow-wrap: anywhere; }
 .tt-chart-pilot-workspace .said-input { min-width: 0; }
 .tt-chart-pilot-dock {
-  --tt-chart-dock-space: max(300px, calc(var(--tt-chart-viewport-height, 100vh) - var(--tt-chart-dock-top, 132px) - 12px));
-  position: sticky; top: 132px; display: flex; flex-direction: column; gap: 8px;
+  --tt-chart-dock-space: max(300px, calc(var(--tt-chart-viewport-height, 100vh) - var(--tt-chart-dock-top, 8px) - 12px));
+  position: sticky; top: var(--tt-chart-dock-sticky-top, 8px); display: flex; flex-direction: column; gap: 5px;
   max-height: var(--tt-chart-dock-space); overflow: auto; min-width: 0; margin-top: 12px;
 }
 .tt-chart-response-box, .tt-chart-note-box { min-width: 0; padding: 8px; border: 1px solid #ddd6fe; border-radius: 10px; background: #fff; box-shadow: 0 3px 10px rgb(76 29 149 / 8%); }
-.tt-chart-response-box { flex: 0 1 auto; min-height: 64px; max-height: max(64px, calc(var(--tt-chart-dock-space) - 210px)); overflow: auto; }
-.tt-chart-note-box { display: flex; flex-direction: column; flex: 0 1 170px; min-height: 132px; overflow: hidden; }
+.tt-chart-response-box { flex: 0 1 auto; min-height: 64px; overflow: auto; padding: 6px; }
+.tt-chart-response-box .tt-detail-bank { max-height: 116px; overflow-y: auto; }
+.tt-chart-response-box .tt-detail-custom { flex-basis: 100%; }
+.tt-chart-note-box { display: flex; flex-direction: column; flex: 0 10 150px; min-height: 78px; overflow: hidden; }
+.tt-chart-note-box:has(.section4-note-status) { min-height: 116px; }
+.tt-chart-pilot-dock:has(.tt-chart-said-panel:not([hidden]) .tt-detail-custom[data-keyboard="true"], .tt-chart-sounds-panel:not([hidden]) > div:not([hidden]) .tt-detail-custom[data-keyboard="true"]) .tt-chart-note-box { flex-basis: 100px; }
+.tt-chart-pilot-dock:has(.tt-chart-said-panel:not([hidden]) .tt-detail-custom[data-keyboard="true"], .tt-chart-sounds-panel:not([hidden]) > div:not([hidden]) .tt-detail-custom[data-keyboard="true"]) .tt-chart-note-box:has(.section4-note-status) { flex-basis: 116px; }
 .tt-chart-note-box .notes-label { display: flex; flex: 1; flex-direction: column; gap: 3px; min-height: 0; margin: 0; font-size: 13px; line-height: 1.2; }
 .tt-chart-note-box .live-notes { flex: 1 1 46px; min-height: 40px; height: auto; padding: 6px; font-size: 16px; resize: none; }
-.tt-chart-note-box .section4-note-help, .tt-chart-note-box .section4-note-status { margin: 0; font-size: 11px; line-height: 1.1; }
+.tt-chart-note-box .section4-note-help { display: none; }
+.tt-chart-note-box .section4-note-status { margin: 0; font-size: 11px; line-height: 1.1; }
 .tt-chart-note-box:focus-within { flex-basis: 195px; }
-.tt-chart-pilot-dock:has(.tt-chart-note-box:focus-within) .tt-chart-response-box { max-height: max(64px, calc(var(--tt-chart-dock-space) - 244px)); }
+
 .tt-chart-pilot-dock .save-row { flex: 0 0 auto; gap: 4px; margin: 0; }
 .tt-chart-pilot-dock .live-score { font-size: 12px; line-height: 1.25; }
 .tt-chart-pilot-dock .save-live-record { width: 100%; min-height: 36px; padding: 5px 8px; font-size: 13px; }
@@ -9448,15 +9476,22 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-chart-accent-bar button:last-child { background: #fff; color: #334155; border-color: var(--line); }
 .tt-chart-pilot-dock [hidden] { display: none; }
 .tt-chart-dock-head, .tt-chart-dock-tabs, .tt-chart-said-tools { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.tt-chart-dock-head { margin-bottom: 5px; color: #4c1d95; }
-.tt-chart-dock-head button { min-width: 30px; min-height: 32px; padding: 2px; }
+.tt-chart-dock-head { margin-bottom: 3px; color: #4c1d95; }
+.tt-chart-dock-head button { min-width: 28px; min-height: 28px; padding: 2px; }
 .tt-chart-dock-prompt, .tt-chart-said-tools span { color: var(--muted); font-size: 12px; }
-.tt-chart-dock-tabs { margin-bottom: 5px; }
-.tt-chart-dock-tabs button { flex: 1; min-height: 34px; }
+.tt-chart-dock-tabs { margin-bottom: 3px; }
+.tt-chart-dock-tabs button { flex: 1; min-height: 30px; }
 .tt-chart-dock-tabs button[aria-pressed="true"] { background: #ede9fe; border-color: #b9a8eb; color: #4c1d95; }
 .tt-chart-said-tools { margin-bottom: 4px; }
 .tt-chart-said-tools button { min-height: 32px; padding: 2px 6px; background: #fff0ed; border-color: #e1b3ac; color: #92372f; }
-.tt-chart-dock-status { min-height: 14px; margin: 5px 0 0; color: #176c64; font-size: 11px; font-weight: 700; }
+.tt-chart-dock-status { min-height: 14px; margin: 3px 0 0; color: #176c64; font-size: 11px; font-weight: 700; }
+.tt-chart-dock-status:empty { display: none; }
+.tt-chart-response-box .tt-detail-keyboard button { min-height: 30px; }
+.tt-chart-response-box .tt-detail-keyboard { gap: 2px; }
+.tt-chart-response-box .tt-detail-entry > button, .tt-chart-response-box .tt-detail-key-preview, .tt-chart-response-box .tt-detail-custom-input { min-height: 36px; }
+.tt-chart-response-box .tt-detail-toolbar button, .tt-chart-response-box .tt-detail-picker button.tt-detail-control { min-height: 30px; }
+.tt-chart-response-box .tt-detail-picker button.tt-detail-tile { min-height: 30px; }
+
 .tt-chart-sounds-panel .tt-dictation-detail-list h4,
 .tt-chart-sounds-panel .tt-detail-row-actions button[data-action="miss"] { display: none; }
 .chart-cell.tt-chart-pilot-selected { outline: 2px solid #7c3aed; outline-offset: -2px; background: #f5f3ff; }
@@ -9477,7 +9512,7 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   .tt-chart-pilot-workspace { grid-template-columns: 1fr; }
   .chart-card .tt-chart-pilot-workspace > .chart-halves { grid-template-columns: 1fr; }
   .tt-chart-pilot-dock { position: static; max-height: none; overflow: visible; margin-top: 0; }
-  .tt-chart-response-box, .tt-chart-pilot-dock:has(.tt-chart-note-box:focus-within) .tt-chart-response-box { max-height: none; }
+  .tt-chart-response-box .tt-detail-bank { max-height: none; }
 }
 
 @media (max-width: 820px) {

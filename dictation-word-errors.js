@@ -364,6 +364,127 @@
     if (input.hidden) updateKeyboardPreview(input);
   }
 
+  // Suppress the compatibility click from a completed pointer gesture, even
+  // when clearing the mark replaces the button beneath the pointer.
+  function consumePointerClick(event) {
+    const { clientX, clientY } = event;
+    const cleanup = () => {
+      document.removeEventListener("click", suppress, true);
+      document.removeEventListener("pointerdown", cleanup, true);
+      clearTimeout(timeout);
+    };
+    const suppress = click => {
+      if (!click.isTrusted || Math.hypot(click.clientX - clientX, click.clientY - clientY) > 12) return;
+      click.preventDefault();
+      click.stopImmediatePropagation();
+      cleanup();
+    };
+    const timeout = setTimeout(cleanup, 700);
+    document.addEventListener("click", suppress, true);
+    document.addEventListener("pointerdown", cleanup, { capture: true, once: true });
+  }
+
+  function bindHold(container, selector, onHold) {
+    let press = null;
+    function cancel() {
+      if (!press) return;
+      clearTimeout(press.timer);
+      press.button.removeAttribute("data-hold-ready");
+      press = null;
+    }
+    container.addEventListener("contextmenu", event => {
+      if (event.target.closest(selector)) event.preventDefault();
+    });
+    container.addEventListener("pointerdown", event => {
+      cancel();
+      const button = event.target.closest(selector);
+      if (!button || button.disabled || !event.isPrimary || event.button !== 0) return;
+      press = { button, hit: event.target, id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now() };
+      press.timer = setTimeout(() => press?.button.setAttribute("data-hold-ready", "true"), 450);
+    });
+    container.addEventListener("pointermove", event => {
+      if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) {
+        press.moved = true;
+        clearTimeout(press.timer);
+        press.button.removeAttribute("data-hold-ready");
+      }
+    });
+    container.addEventListener("pointercancel", cancel);
+    container.addEventListener("pointerleave", cancel);
+    container.addEventListener("pointerup", event => {
+      if (press?.id !== event.pointerId) return;
+      const held = press;
+      cancel();
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      const moved = held.moved || Math.hypot(event.clientX - held.x, event.clientY - held.y) > 8;
+      if (!moved && performance.now() - held.start < 450) return;
+      event.preventDefault();
+      consumePointerClick(event);
+      if (!moved && held.button.isConnected && hit?.closest(selector) === held.button) onHold(held.button, held.hit);
+    });
+  }
+
+  // A glide records the letters deliberately visited by the Pencil or finger.
+  // Keep the literal path so nonsense words and student errors stay editable.
+  function bindMiniKeyboard(container, onChange) {
+    let gesture = null;
+    const letterKey = 'button[data-action="custom-key"]';
+    const isLetter = key => key && /^\p{L}$/u.test(key.dataset.value || "");
+    function visit(point) {
+      const key = document.elementFromPoint(point.clientX, point.clientY)?.closest(letterKey);
+      if (!isLetter(key) || !gesture.keyboard.contains(key) || gesture.last === key) return;
+      const rect = key.getBoundingClientRect();
+      if (Math.abs(point.clientX - (rect.left + rect.width / 2)) > rect.width * .38
+        || Math.abs(point.clientY - (rect.top + rect.height / 2)) > rect.height * .38) return;
+      gesture.last = key;
+      gesture.keys.push(key);
+      gesture.path += key.dataset.value;
+      key.setAttribute("data-glide-hit", "true");
+      gesture.preview.dataset.glide = gesture.path;
+    }
+    function reset() {
+      if (!gesture) return;
+      for (const key of gesture.keys) key.removeAttribute("data-glide-hit");
+      delete gesture.preview.dataset.glide;
+      gesture = null;
+    }
+    container.addEventListener("contextmenu", event => {
+      if (event.target.closest(".tt-detail-keyboard")) event.preventDefault();
+    });
+    container.addEventListener("pointerdown", event => {
+      const key = event.target.closest(letterKey);
+      const keyboard = key?.closest(".tt-detail-keyboard");
+      if (!keyboard || !isLetter(key) || !event.isPrimary || event.button !== 0) return;
+      reset();
+      event.preventDefault();
+      const editor = keyboard.closest(".tt-detail-custom");
+      gesture = { keyboard, input: editor.querySelector(".tt-detail-custom-input"), preview: editor.querySelector(".tt-detail-key-preview"),
+        id: event.pointerId, path: key.dataset.value, keys: [key], last: key };
+      key.setAttribute("data-glide-hit", "true");
+      gesture.preview.dataset.glide = gesture.path;
+      keyboard.setPointerCapture?.(event.pointerId);
+    });
+    container.addEventListener("pointermove", event => {
+      if (gesture?.id !== event.pointerId) return;
+      for (const point of event.getCoalescedEvents?.() || []) visit(point);
+      visit(event);
+    });
+    for (const type of ["pointercancel", "lostpointercapture"]) container.addEventListener(type, event => {
+      if (gesture?.id === event.pointerId) reset();
+    });
+    container.addEventListener("pointerup", event => {
+      if (gesture?.id !== event.pointerId) return;
+      visit(event);
+      const { keyboard, input, path } = gesture;
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      reset();
+      consumePointerClick(event);
+      if (!keyboard.contains(hit) || !input.isConnected || !input.hidden) return;
+      editDraft(input, "custom-key", path);
+      onChange(input);
+    });
+  }
+
   function setKeyboardView(input, open) {
     const editor = input.closest(".tt-detail-custom");
     const toggle = editor.querySelector('[data-action="custom-keyboard"]');
@@ -398,6 +519,7 @@
     selectEnd();
     setKeyboardView(input, Boolean(config.keyboard));
     input.addEventListener("input", notify);
+    bindMiniKeyboard(container, notify);
     input.addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); saveButton.click(); }
     });
@@ -427,9 +549,9 @@
     const current = selection.active === index && (selection.selected === part || selection.group === part);
     const description = [part.label, ...marks.map(markDescription), ...insertions.map(mark => `Insertion ${insertionLocation(detail.targetLetters, mark.offset)}${mark.written ? `: ${mark.written}` : ""}`)].join(", ");
     const inner = cardSegments(part, marks, insertions).map(({ text, mark, correction, insertion }) => {
-      if (insertion) return `<span class="tt-detail-inline-insertion" aria-hidden="true"><span>⌃</span>${insertion.written ? `<span>${escape(insertion.written)}</span>` : ""}</span>`;
+      if (insertion) return `<span class="tt-detail-inline-insertion" data-insertion-offset="${insertion.offset}" aria-hidden="true"><span>⌃</span>${insertion.written ? `<span>${escape(insertion.written)}</span>` : ""}</span>`;
       const kind = mark ? mark.written === "" ? "omitted" : mark.unspecified ? "unspecified" : "replacement" : "";
-      return `<span class="tt-detail-segment"><span class="tt-detail-letter${mark ? " tt-detail-slashed" : ""}"${kind ? ` data-error-kind="${kind}"` : ""}>${escape(text)}</span>${correction ? `<span class="tt-detail-annotation">${escape(correction)}</span>` : ""}</span>`;
+      return `<span class="tt-detail-segment"${mark ? ` data-mark-key="${partKey(mark)}"` : ""}><span class="tt-detail-letter${mark ? " tt-detail-slashed" : ""}"${kind ? ` data-error-kind="${kind}"` : ""}>${escape(text)}</span>${correction ? `<span class="tt-detail-annotation">${escape(correction)}</span>` : ""}</span>`;
     }).join("");
     return `<button type="button" class="tt-detail-tile tt-detail-${part.type}" data-action="tile" data-index="${index}" data-key="${partKey(part)}"
       data-marked="${Boolean(marks.length || insertions.length)}" aria-label="${escape(description)}" ${part.children.length ? "aria-expanded" : "aria-pressed"}="${current}">
@@ -728,6 +850,56 @@
       if (focus) container.querySelector(focus)?.focus({ preventScroll: true });
     }
 
+    function clearHeld(button, hit) {
+      if (failed || button.disabled) return;
+      const action = button.dataset.action;
+      const index = button.dataset.index === undefined ? active : Number(button.dataset.index);
+      if (!items[index]) return;
+      const internalInsertion = hit.closest?.("[data-insertion-offset]");
+      const segment = hit.closest?.("[data-mark-key]");
+      const target = action === "tile" ? findPart(items[index].cards, button.dataset.key)
+        : action === "skip-group" ? group : selected || group;
+      const offset = internalInsertion ? Number(internalInsertion.dataset.insertionOffset)
+        : action === "insertion" ? Number(button.dataset.offset)
+        : ["insert-written", "insert-unspecified"].includes(action) ? insertionOffset : null;
+      const sameTarget = index === active && !["miss", "sequence"].includes(action)
+        && (offset !== null ? offset === insertionOffset : target && target === (selected || group));
+      if (!sameTarget && !commitCustom(container.querySelector(".tt-detail-custom-input"))) return;
+      const previous = snapshot(index);
+      if (previous.ambiguous) return;
+      if (action === "miss" && previous.quickOnly && previous.record) {
+        if (change(index, previous, { missed: false, spellingDetails: undefined }, "Miss removed")) { close(); render(); }
+        return;
+      }
+      if (!previous.detail) return;
+      const next = copy(previous.detail);
+      let message = "Mark cleared";
+      if (action === "sequence") {
+        if (!next.sequence) return;
+        next.sequence = false;
+        message = "Order mark cleared";
+      } else if (action === "miss") {
+        if (!next.baseMiss) return;
+        next.baseMiss = false;
+        message = "Miss mark cleared";
+      } else if (offset !== null) {
+        if (!next.insertions?.some(mark => mark.offset === offset)) return;
+        next.insertions = next.insertions.filter(mark => mark.offset !== offset);
+        if (!next.insertions.length) delete next.insertions;
+        message = "Insertion cleared";
+      } else if (target) {
+        const matches = next.parts.filter(mark => intersects(mark, target));
+        const mark = segment ? matches.find(mark => partKey(mark) === segment.dataset.markKey)
+          : matches.find(mark => exactPart(mark, target)) || (matches.length === 1 ? matches[0] : null);
+        if (!mark) return;
+        next.parts = next.parts.filter(other => other !== mark);
+      } else return;
+      if (change(index, previous, savedValue(next), message)) { close(); render(); }
+    }
+
+    bindHold(container, 'button[data-action="tile"], button[data-action="insertion"], button[data-action="sequence"], button[data-action="miss"], button[data-action="written"], button[data-action="heard"], button[data-action="wrong"], button[data-action="omit"], button[data-action="skip-group"], button[data-action="insert-written"], button[data-action="insert-unspecified"]', clearHeld);
+    bindMiniKeyboard(container, () => {});
+
     container.addEventListener("pointerdown", event => {
       if (event.target.closest('.tt-detail-entry [data-action="custom-delete"]')) event.preventDefault();
     });
@@ -908,6 +1080,7 @@
     });
     render();
     return {
+      clearHeld,
       refresh() { close(); render(); },
       finish() {
         if (!commitCustom(container.querySelector(".tt-detail-custom-input"))) return false;
@@ -916,7 +1089,7 @@
     };
   }
 
-  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, editInsertion, insertionChoices, savedValue, markText, cardSegments, marksForCard, mount, mountTextResponse, renderCardRun };
+  const api = { enabled, setEnabled, isWordCategory, lettersFor, buildCards, readDetail, editDetail, editInsertion, insertionChoices, savedValue, markText, cardSegments, marksForCard, mount, mountTextResponse, renderCardRun, bindHold };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TeachTodayDictationWordErrors = api;
 })(typeof window !== "undefined" ? window : globalThis);

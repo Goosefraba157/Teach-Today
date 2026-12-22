@@ -11,6 +11,26 @@ const { chromium } = require(process.env.TT_PLAYWRIGHT_MODULE || 'playwright');
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => requests.push(request.url()));
     await page.goto(process.env.TT_CHARTING_PRACTICE_URL || 'http://127.0.0.1:8896/charting-practice.html', { waitUntil: 'networkidle' });
+    const cdp = await context.newCDPSession(page);
+    async function point(locator) {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    async function hold(locator, move = false) {
+      const at = await point(locator);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      if (move) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + 15, y: at.y }] });
+      await page.waitForTimeout(520);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    async function glide(keys) {
+      const points = [];
+      for (const key of keys) points.push(await point(key));
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...points[0], button: 'left', buttons: 1, clickCount: 1, pointerType: 'pen' });
+      for (const at of points.slice(1)) await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at, buttons: 1, pointerType: 'pen' });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...points.at(-1), button: 'left', buttons: 0, clickCount: 1, pointerType: 'pen' });
+    }
     const board = page.locator('.chart-cell[data-word]');
     const struck = page.locator('.chart-cell[data-word="struck"]');
     const positions = () => board.evaluateAll(cells => cells.map(cell => {
@@ -53,6 +73,16 @@ const { chromium } = require(process.env.TT_PLAYWRIGHT_MODULE || 'playwright');
     assert.match(await page.locator('#score').innerText(), /14\/15 correct/);
     const keyboard = page.locator('.tt-chart-said-editor').getByRole('group', { name: 'Mini keyboard' });
     const input = page.locator('.tt-chart-said-editor input');
+    await glide(['s', 't', 'r'].map(key => keyboard.getByRole('button', { name: `Type ${key}`, exact: true })));
+    assert.equal(await input.inputValue(), 'str', 'Pencil glide captures the visited letters exactly once');
+    await page.getByRole('button', { name: 'Clear', exact: true }).tap();
+    const touchKeys = [];
+    for (const key of ['b', 'l', 'p']) touchKeys.push(await point(keyboard.getByRole('button', { name: `Type ${key}`, exact: true })));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchKeys[0]] });
+    for (const at of touchKeys.slice(1)) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(await input.inputValue(), 'blp', 'finger glide retains a nonsense response without dictionary correction');
+    await page.getByRole('button', { name: 'Clear', exact: true }).tap();
     for (const key of ['s', 't', 'r', 'a', 'k']) await keyboard.getByRole('button', { name: `Type ${key}`, exact: true }).tap();
     await keyboard.getByRole('button', { name: 'Backspace' }).tap();
     await keyboard.getByRole('button', { name: 'Type p', exact: true }).tap();
@@ -74,6 +104,10 @@ const { chromium } = require(process.env.TT_PLAYWRIGHT_MODULE || 'playwright');
     await page.locator('.tt-chart-sounds-panel .tt-detail-word-row [data-key="3:4"]').tap();
     await page.getByRole('button', { name: 'Heard short e (ĕ)', exact: true }).tap();
     assert.equal(await struck.evaluate(el => el._ttDecodingDetails.parts[0].heard), 'ĕ');
+    await hold(page.locator('.tt-chart-sounds-panel .tt-detail-word-row [data-key="3:4"]'));
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails), undefined, 'holding the side card clears its exact error');
+    await page.getByRole('button', { name: 'Undo last spelling mark' }).tap();
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.parts[0].heard), 'ĕ');
     assert.equal(await page.locator('.chart-cell .tt-detail-tile').count(), 0, 'Keyboard pilot keeps the chart words plain while offering sound cards in the dock');
     await page.locator('.tt-chart-sounds-panel .tt-detail-word-row [data-key="3:4"]').tap();
     await page.getByRole('button', { name: 'All sounds', exact: true }).tap();
@@ -83,7 +117,7 @@ const { chromium } = require(process.env.TT_PLAYWRIGHT_MODULE || 'playwright');
       const notes = dock.querySelector('.tt-chart-note-box').getBoundingClientRect();
       const frame = dock.getBoundingClientRect();
       const save = dock.querySelector('.save-live-record').getBoundingClientRect();
-      return notes.top >= response.bottom && notes.height >= 120 && save.top >= notes.bottom && save.bottom <= frame.bottom + 1;
+      return notes.top >= response.bottom && notes.height >= 78 && save.top >= notes.bottom && save.bottom <= frame.bottom + 1;
     }), 'the notes box remains within the side dock when the options expand and viewport shrinks');
     await page.setViewportSize({ width: 1194, height: 834 });
     await notes.fill('Practise vowel contrasts and blending.');
@@ -108,6 +142,48 @@ const { chromium } = require(process.env.TT_PLAYWRIGHT_MODULE || 'playwright');
     assert.deepEqual(await struck.evaluate(el => el._ttDecodingDetails.parts), [{start: 3, end: 4, expected: 'u', heard: 'ă'}]);
     assert.equal(await struck.locator('.said-input').inputValue(), 'strap');
     if (process.env.TT_CHARTING_SCREENSHOT) await page.screenshot({ path: process.env.TT_CHARTING_SCREENSHOT.replace('.png', '-cards.png') });
+    const inline = struck.locator('.chart-word [data-key="3:4"]');
+    assert.equal(await inline.locator('.tt-detail-letter').evaluate(letter => getComputedStyle(letter).userSelect), 'none');
+    assert(await inline.evaluate(button => !button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))));
+    await struck.locator('.chart-word [data-key="1:2"]').tap();
+    await page.getByRole('button', { name: 'Replace t with p', exact: true }).tap();
+    await hold(inline, true);
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.parts.length), 2, 'moving cancels a hold');
+    await hold(inline);
+    assert.deepEqual(await struck.evaluate(el => el._ttDecodingDetails.parts), [{start: 1, end: 2, expected: 't', said: 'p'}]);
+    await page.getByRole('button', { name: 'Undo last spelling mark' }).tap();
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.parts.length), 2);
+    await hold(struck.locator('.chart-word [data-key="1:2"]'));
+    assert.deepEqual(await struck.evaluate(el => el._ttDecodingDetails.parts), [{start: 3, end: 4, expected: 'u', heard: 'ă'}]);
+    const caret = struck.locator('.chart-word [data-offset="6"]');
+    await caret.tap();
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.insertions.length), 1);
+    await hold(caret);
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.insertions), undefined, 'holding a caret clears only its insertion');
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.parts[0].heard), 'ă');
+    await hold(caret);
+    assert.equal(await struck.evaluate(el => el._ttDecodingDetails.insertions), undefined, 'holding an unmarked caret does not create an error');
+    // A grouped sound exposes more controls than a single letter. Scroll the
+    // chart into view and check every key fits above the compact notes.
+    const frand = page.locator('.chart-cell[data-word="frand"]');
+    await frand.locator('.chart-word [data-key="2:4"]').tap();
+    await page.getByRole('button', { name: 'Show mini keyboard' }).tap();
+    await page.locator('.tt-chart-pilot-workspace').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await page.waitForFunction(() => {
+      const dock = document.querySelector('.tt-chart-pilot-dock');
+      const active = dock.querySelector('.tt-chart-sounds-panel > div:not([hidden])');
+      const keyboard = active.querySelector('.tt-detail-keyboard');
+      const frame = dock.querySelector('.tt-chart-response-box').getBoundingClientRect();
+      const keys = keyboard.getBoundingClientRect();
+      const notes = dock.querySelector('.tt-chart-note-box').getBoundingClientRect();
+      const save = dock.querySelector('.save-live-record').getBoundingClientRect();
+      const head = dock.querySelector('.tt-chart-dock-head').getBoundingClientRect();
+      const board = document.querySelector('.chart-section').getBoundingClientRect();
+      return head.top >= frame.top && keys.top >= frame.top - 1 && keys.bottom <= frame.bottom + 1 && notes.top >= keys.bottom && save.bottom <= innerHeight + 1 && dock.getBoundingClientRect().top <= board.top + 16;
+    });
+    if (process.env.TT_CHARTING_SCREENSHOT) await page.screenshot({ path: process.env.TT_CHARTING_SCREENSHOT.replace('.png', '-full-keyboard.png') });
+    await hold(frand.locator('.chart-word [data-key="2:4"]'));
+
     const scolds = page.locator('.chart-cell[data-word="scolds"]');
     await scolds.locator('.chart-word [data-key="2:5"]').tap();
     await page.getByRole('button', { name: 'Replace old with olt', exact: true }).tap();
