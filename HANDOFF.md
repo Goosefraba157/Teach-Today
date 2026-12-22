@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-22
 
-- V1 release `20261222-dictation-insertion-alignment-1` reserves a common annotation gutter underneath a sound-card run and anchors each caret to the card baseline. Inserted letters no longer raise individual cards or stretch their neighbors. Insertions and existing corrections remain visible at the exact offsets. All 247 automated checks, synthetic Stage backup/reload, and phone/four-column practice alignment checks passed. Exact next step: publish verification and reopen online on the iPad.
+- V1 release `20261222-dictation-insertion-alignment-1` reserves a common annotation gutter underneath a sound-card run and anchors each caret to the card baseline. Inserted letters no longer raise individual cards or stretch their neighbors. Insertions and existing corrections remain visible at the exact offsets. All 247 automated checks, synthetic Stage backup/reload, and phone/four-column practice alignment checks passed. Published in `07b9343` via Pages run `51041828776`; all ten public responses matched and live practice alignment checks passed. Exact next step: reopen online on the iPad.
 
 - V1 CSS release `20261222-dictation-control-colors-1` distinguishes the frequently used Section 8 editing controls with gentle rose Clear/Backspace/Remove, amber Skip, and teal enabled Undo. Save retains its green checkmark and disabled Undo remains subdued. Existing sizes and behavior are preserved. All 247 automated checks and the isolated Stage interaction, layout, save and backup/reload workflow passed. Published in `9a9963b` via Pages run `51035077724`; all ten public responses matched and the live practice workflow passed. Exact next step: reopen online on the iPad.
 
