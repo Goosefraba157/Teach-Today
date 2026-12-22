@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
+- Documented account-independent Codex continuity: inspect local and remote Git state before resuming, checkpoint the existing handoff during work, distinguish pending tests/deployment from completed work, and keep private material out of shared history. Documentation only; no runtime or data changes.
+
 - Fixed the mobile website entry to open active V1 directly, retaining the original dashboard as a Creator Tools reference. The welcome screen starts Google sign-in from the original tap, displays retryable failures, and permits local entry during pending authentication. All 253 Node checks and isolated phone login plus Stage chart/dictation save and backup regressions passed.
 
 - Defined a staged cross-device Lesson Sync Center design and added a development-only reservation/revision model. Its 12 synthetic tests verify distinct same-day lesson identities and numbers, combined-group reservations, idempotent retries, offline dependencies, independent device focus and evidence-preserving conflicts. All 253 checks in the full Node test run passed. No app runtime, classroom data, backup paths or deployed Firebase rules changed.
