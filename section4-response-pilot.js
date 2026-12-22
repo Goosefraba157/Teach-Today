@@ -46,6 +46,36 @@
       || changed(previous?.insertions, next.insertions);
   }
 
+  // Scribble delivers ordinary Unicode text. Accept the program's explicit
+  // vowel notation and preserve all other recognized characters as entered.
+  function normalizeSpokenResponse(value) {
+    const accents = { "˘": "\u0306", "¯": "\u0304", "ˉ": "\u0304", "\u0305": "\u0304", "¨": "\u0308" };
+    return value.toLowerCase().replace(/([aeiou])([˘¯ˉ\u0305¨])/gu, (_, vowel, accent) => vowel + accents[accent]).normalize("NFC");
+  }
+
+  function normalizeResponseInput(input) {
+    const value = normalizeSpokenResponse(input.value);
+    if (value === input.value) return false;
+    const start = normalizeSpokenResponse(input.value.slice(0, input.selectionStart)).length;
+    const end = normalizeSpokenResponse(input.value.slice(0, input.selectionEnd)).length;
+    input.value = value;
+    input.setSelectionRange(start, end);
+    return true;
+  }
+
+  function markVowel(input, accent) {
+    const vowels = Array.from(input.value.matchAll(/\P{M}\p{M}*/gu))
+      .filter(letter => /^[aeiou]/i.test(letter[0].normalize("NFD")));
+    const start = input.selectionStart, end = input.selectionEnd;
+    const vowel = vowels.find(letter => letter.index < end && letter.index + letter[0].length > start)
+      || vowels.findLast(letter => letter.index < start) || vowels[0];
+    if (!vowel) return;
+    const base = vowel[0].normalize("NFD")[0].toLowerCase();
+    if (accent === "\u0308" && base !== "u") return;
+    input.setRangeText((base + accent).normalize("NFC"), vowel.index, vowel.index + vowel[0].length, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   function attach(card, config) {
     if (!card?.querySelector(".chart-halves") || !card.querySelector(".section-action-row") || !editorApi()) return;
     const existing = controllers.get(card);
@@ -62,6 +92,8 @@
     const halves = card.querySelector(".chart-halves");
     const notesLabel = card.querySelector(".live-notes")?.closest(".notes-label");
     const notesAnchor = document.createComment("Original charting notes position");
+    const saveRow = card.querySelector(".save-live-record")?.closest(".save-row");
+    const saveAnchor = document.createComment("Original charting save position");
     const workspace = document.createElement("div");
     workspace.className = "tt-chart-pilot-workspace";
     const dock = document.createElement("aside");
@@ -98,6 +130,38 @@
         updatingInput = false;
       },
       onCommit() { status.textContent = "Response recorded for this chart"; }
+    });
+
+    // Keep the original Pencil input and its native caret. These three
+    // shortcuts correct an accent explicitly without another Scribble attempt.
+    const accentBar = document.createElement("div");
+    accentBar.className = "tt-chart-accent-bar";
+    accentBar.setAttribute("role", "group");
+    accentBar.setAttribute("aria-label", "Vowel marks");
+    accentBar.innerHTML = `<button type="button" data-accent="\u0306" aria-label="Mark vowel short">ă ˘</button><button type="button" data-accent="\u0304" aria-label="Mark vowel long">ā ¯</button><button type="button" data-accent="\u0308" aria-label="Mark Spanish u">ü</button><button type="button" data-accent="" aria-label="Remove vowel mark">a</button>`;
+    let accentInput = null;
+    const isResponse = input => input.matches?.(".chart-cell .said-input, .tt-chart-said-editor .tt-detail-custom-input");
+    function hideAccents() { accentBar.remove(); accentInput = null; }
+    card.addEventListener("focusin", event => {
+      const input = event.target;
+      if (isResponse(input) && !input.readOnly && !input.hidden) {
+        accentInput = input;
+        (input.closest(".chart-cell") || input.closest(".tt-detail-custom")).append(accentBar);
+      } else if (!accentBar.contains(input)) hideAccents();
+    });
+    card.addEventListener("focusout", event => {
+      if ((event.target === accentInput || accentBar.contains(event.target)) && !accentBar.contains(event.relatedTarget) && event.relatedTarget !== accentInput) hideAccents();
+    });
+    accentBar.addEventListener("pointerdown", event => event.preventDefault());
+    accentBar.addEventListener("click", event => {
+      const button = event.target.closest("button[data-accent]");
+      if (button && accentInput) markVowel(accentInput, button.dataset.accent);
+    });
+    card.addEventListener("input", event => {
+      if (isResponse(event.target) && !event.isComposing) normalizeResponseInput(event.target);
+    }, true);
+    card.addEventListener("compositionend", event => {
+      if (isResponse(event.target) && normalizeResponseInput(event.target)) event.target.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
     function splitFor(cell) {
@@ -219,6 +283,7 @@
       if (mode === "original") {
         if (workspace.isConnected) {
           if (notesAnchor.isConnected) { notesAnchor.after(notesLabel); notesAnchor.remove(); }
+          if (saveAnchor.isConnected) { saveAnchor.after(saveRow); saveAnchor.remove(); }
           workspace.before(halves);
           workspace.remove();
         }
@@ -228,6 +293,7 @@
         // Move the actual notes control. Its value, event handlers, and existing
         // chart record/save lifecycle are shared with Original mode.
         if (notesLabel) { notesLabel.before(notesAnchor); notesBox.append(notesLabel); }
+        if (saveRow) { saveRow.before(saveAnchor); dock.append(saveRow); }
       }
       for (const cell of cells()) {
         inputFor(cell).readOnly = mode !== "original";
@@ -238,14 +304,20 @@
 
     function updateDockHeight() {
       if (!dock.isConnected) return;
-      const height = root.visualViewport?.height || root.innerHeight;
+      const viewport = root.visualViewport;
+      const height = viewport?.height || root.innerHeight;
+      const top = dock.getBoundingClientRect().top - (viewport?.offsetTop || 0);
       dock.style.setProperty("--tt-chart-viewport-height", `${Math.round(height)}px`);
+      dock.style.setProperty("--tt-chart-dock-top", `${Math.max(0, Math.round(top))}px`);
     }
     root.visualViewport?.addEventListener("resize", updateDockHeight, { passive: true });
+    root.visualViewport?.addEventListener("scroll", updateDockHeight, { passive: true });
+    root.addEventListener("scroll", updateDockHeight, { passive: true });
     root.addEventListener("resize", updateDockHeight, { passive: true });
 
     function setMode(nextMode) {
       if (nextMode === mode || !finish()) return;
+      hideAccents();
       mode = nextMode;
       tab = mode === "cards" ? "sounds" : "said";
       if (mode === "original") clearSelection();
@@ -293,6 +365,7 @@
     });
 
     function resetViews() {
+      hideAccents();
       selected?.classList.remove("tt-chart-pilot-selected");
       selected = null;
       for (const view of detailViews.values()) view.controller.refresh();

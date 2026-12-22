@@ -9425,18 +9425,27 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 .tt-chart-pilot-workspace .chart-word { overflow-wrap: anywhere; }
 .tt-chart-pilot-workspace .said-input { min-width: 0; }
 .tt-chart-pilot-dock {
-  --tt-chart-dock-space: max(204px, calc(var(--tt-chart-viewport-height, 100vh) - 150px));
+  --tt-chart-dock-space: max(300px, calc(var(--tt-chart-viewport-height, 100vh) - var(--tt-chart-dock-top, 132px) - 12px));
   position: sticky; top: 132px; display: flex; flex-direction: column; gap: 8px;
-  max-height: var(--tt-chart-dock-space); overflow: hidden; min-width: 0; margin-top: 12px;
+  max-height: var(--tt-chart-dock-space); overflow: auto; min-width: 0; margin-top: 12px;
 }
 .tt-chart-response-box, .tt-chart-note-box { min-width: 0; padding: 8px; border: 1px solid #ddd6fe; border-radius: 10px; background: #fff; box-shadow: 0 3px 10px rgb(76 29 149 / 8%); }
-.tt-chart-response-box { flex: 0 0 auto; max-height: max(64px, calc(var(--tt-chart-dock-space) - 140px)); overflow: auto; }
+.tt-chart-response-box { flex: 0 1 auto; min-height: 64px; max-height: max(64px, calc(var(--tt-chart-dock-space) - 210px)); overflow: auto; }
 .tt-chart-note-box { display: flex; flex-direction: column; flex: 0 1 170px; min-height: 132px; overflow: hidden; }
 .tt-chart-note-box .notes-label { display: flex; flex: 1; flex-direction: column; gap: 3px; min-height: 0; margin: 0; font-size: 13px; line-height: 1.2; }
 .tt-chart-note-box .live-notes { flex: 1 1 46px; min-height: 40px; height: auto; padding: 6px; font-size: 16px; resize: none; }
 .tt-chart-note-box .section4-note-help, .tt-chart-note-box .section4-note-status { margin: 0; font-size: 11px; line-height: 1.1; }
 .tt-chart-note-box:focus-within { flex-basis: 195px; }
-.tt-chart-pilot-dock:has(.tt-chart-note-box:focus-within) .tt-chart-response-box { max-height: max(64px, calc(var(--tt-chart-dock-space) - 174px)); }
+.tt-chart-pilot-dock:has(.tt-chart-note-box:focus-within) .tt-chart-response-box { max-height: max(64px, calc(var(--tt-chart-dock-space) - 244px)); }
+.tt-chart-pilot-dock .save-row { flex: 0 0 auto; gap: 4px; margin: 0; }
+.tt-chart-pilot-dock .live-score { font-size: 12px; line-height: 1.25; }
+.tt-chart-pilot-dock .save-live-record { width: 100%; min-height: 36px; padding: 5px 8px; font-size: 13px; }
+.chart-card[data-chart-pilot="original"] .chart-cell:focus-within { position: relative; z-index: 2; }
+.tt-chart-accent-bar { display: flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid #d7b3ad; border-radius: 7px; background: #fff; box-shadow: 0 3px 9px rgb(30 41 59 / 15%); }
+.chart-cell > .tt-chart-accent-bar { position: absolute; top: calc(100% - 1px); left: 0; z-index: 3; width: max-content; }
+.chart-cell:nth-child(3n) > .tt-chart-accent-bar { left: auto; right: 0; }
+.tt-chart-accent-bar button { min-width: 30px; min-height: 30px; padding: 2px 5px; border: 1px solid #e5b7b2; background: #f8d9d5; color: #783b35; font-size: 15px; font-family: Georgia, serif; line-height: 1; }
+.tt-chart-accent-bar button:last-child { background: #fff; color: #334155; border-color: var(--line); }
 .tt-chart-pilot-dock [hidden] { display: none; }
 .tt-chart-dock-head, .tt-chart-dock-tabs, .tt-chart-said-tools { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .tt-chart-dock-head { margin-bottom: 5px; color: #4c1d95; }

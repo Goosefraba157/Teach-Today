@@ -70,7 +70,11 @@ const words = [
     assert.equal(await section.locator('.chart-cell[data-word] .tt-detail-tile').count(), 0);
     await section.locator('.half-toggle[data-half="top"]').tap();
     await cell('struck').locator('.score-one').tap();
-    await cell('struck').locator('.said-input').fill('strak');
+    await cell('struck').locator('.said-input').fill('STRa¯K');
+    assert.equal(await cell('struck').locator('.said-input').inputValue(), 'strāk');
+    await cell('struck').locator('.said-input').evaluate(field => field.setSelectionRange(4, 4));
+    await section.getByRole('button', { name: 'Remove vowel mark' }).tap();
+    assert.equal(await cell('struck').locator('.said-input').inputValue(), 'strak');
     const notes = section.locator('.live-notes');
     await notes.evaluate(input => {
       input.value = 'Synthetic note: vowel contrasts and blending.';
@@ -82,6 +86,7 @@ const words = [
     const started = await section.getAttribute('data-started-at');
     await mode('keyboard').tap();
     assert.equal(await section.locator('.tt-chart-note-box .live-notes').count(), 1);
+    assert.equal(await section.locator('.tt-chart-pilot-dock .save-live-record').count(), 1);
     assert.equal(await notes.inputValue(), 'Synthetic note: vowel contrasts and blending.');
     await cell('struck').locator('.said-input').tap();
     const keyboard = section.locator('.tt-chart-said-editor').getByRole('group', { name: 'Mini keyboard' });
@@ -166,9 +171,10 @@ const words = [
     assert.equal(await section.getAttribute('data-active-chart-record-id'), recordId);
     // Repeated saves with Original selected retain new evidence and the same attempt ID.
     await mode('original').tap();
-    await cell('struck').locator('.said-input').fill('straps');
+    await cell('struck').locator('.said-input').fill('STRa¯PS');
+    assert.equal(await cell('struck').locator('.said-input').inputValue(), 'strāps');
     await section.locator('.save-live-record').tap();
-    await page.waitForFunction(id => appState.masterRecords.find(r => r.id === id)?.wordRecords.find(w => w.word === 'struck')?.said === 'straps', recordId);
+    await page.waitForFunction(id => appState.masterRecords.find(r => r.id === id)?.wordRecords.find(w => w.word === 'struck')?.said === 'strāps', recordId);
     assert.deepEqual((await getRecord(recordId)).wordRecords.find(w => w.word === 'struck').decodingDetails, struck.decodingDetails);
     assert.equal(await page.evaluate(() => appState.masterRecords.length), 2);
     await page.evaluate(() => ttSelectStudent('Demo B.'));
@@ -181,7 +187,7 @@ const words = [
     await section.locator('.half-toggle[data-half="top"]').tap();
     await section.locator('.save-live-record').tap();
     await page.waitForFunction(() => appState.masterRecords.some(r => r.studentId === 'synthetic-b' && r.wordRecords?.some(w => w.decodingDetails)));
-    assert.equal((await getRecord(recordId)).wordRecords.find(w => w.word === 'struck').said, 'straps');
+    assert.equal((await getRecord(recordId)).wordRecords.find(w => w.word === 'struck').said, 'strāps');
     await section.locator('#ttStudentPills button[data-student="Demo A."]').tap();
     await page.getByRole('button', { name: 'Keep existing chart' }).tap();
     assert.equal(await page.evaluate(() => ttActiveGroup().activeStudent), 'Demo B.');
