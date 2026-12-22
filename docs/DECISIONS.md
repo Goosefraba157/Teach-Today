@@ -8,6 +8,11 @@ This file records decisions future chats should not accidentally reverse. Curren
 - **Reason:** V1 already has the strongest working teacher-to-lesson-to-presenter experience and has been tested with students.
 - **Boundary:** `/v2/` remains intact but paused. Its ideas may be reviewed later; it is not the active route.
 
+## Incremental modernization (2026-12-22)
+
+- The teacher wants existing V1 designs and infrastructure continually improved when a newer technique offers a genuine benefit. During related feature work, check the surrounding interaction, performance, accessibility, and code structure. Favor fewer taps, responsive and stable controls, clear feedback, reusable existing primitives, and simpler maintainable code. Judge modernization by demonstrated improvements in the actual teaching workflow.
+- Make focused, reviewable changes with compatibility for the installed iPad and existing local-first classroom data. Reuse the verified save and backup paths, preserve historical evidence and scoring, and test the normal classroom workflow with synthetic data. Evaluate broader architectural or dependency changes against concrete needs such as reliability, duplication, performance, or maintainability before undertaking them.
+
 ## Section 8 spelling detail pilot (2026-12-17)
 
 - Quick marks remain the default on each device. Detailed cards are an optional local preference (`teachToday.dictationWordDetails.v1`) for the existing real-word and nonsense-word assessment grid only. Preserve the remaining Section 8 category controls. Use the shared canonical Section 2/7 card splitter and corrections; normalized letter offsets anchor detail across subsequent split edits. Unrecognized splits retain plain word marking.
