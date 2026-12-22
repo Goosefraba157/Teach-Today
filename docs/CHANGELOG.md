@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
+- Added a compact optional keyboard for Section 8 detailed spelling responses with short/long vowel symbols, QWERTY keys, cursor placement and accent-aware backspace. The Pen field and shared response draft remain available, and moving to the next student commits without losing their tap. The practice page uses the same controls. All 247 automated checks and isolated Stage/practice browser workflows passed.
+
 - Added an independent, no-login dictation practice page using the production detailed cards with synthetic students and in-memory marks, for iPad touch and handwriting testing.
 
 - Recorded the teacher’s preference for ongoing evidence-based usability and infrastructure improvements during related V1 work.

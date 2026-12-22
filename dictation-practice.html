@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'">
   <title>Teach Today — Dictation practice</title>
-  <link rel="stylesheet" href="teach-today.css?v=20261222-dictation-written-response-1">
+  <link rel="stylesheet" href="teach-today.css?v=20261222-dictation-mini-keyboard-1">
   <style>
     .practice { max-width: 1500px; margin: auto; padding: 12px; }
     .practice-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -26,13 +26,13 @@
       <h1>Dictation practice</h1>
       <button type="button" id="reset">Reset practice</button>
     </header>
-    <p class="practice-note">Four sample students. Tap a card or insertion caret, choose an error or handwrite into Write… with your Apple Pencil. Practice marks disappear on reload.</p>
+    <p class="practice-note">Four sample students. Tap a card or insertion caret, choose an error, handwrite into Write… or tap Keys. Practice marks disappear on reload.</p>
     <div class="encoding-bar">
       <div class="encoding-row"><strong class="encoding-selected">Real words and nonsense words</strong></div>
       <div class="encoding-student-grid tt-dictation-pilot-grid" id="students"></div>
     </div>
   </main>
-  <script src="dictation-word-errors.js?v=20261222-dictation-written-response-1"></script>
+  <script src="dictation-word-errors.js?v=20261222-dictation-mini-keyboard-1"></script>
   <script>
     // Only the production spelling-card component is loaded. All sample marks
     // belong to these in-memory maps and disappear when the page is reloaded.

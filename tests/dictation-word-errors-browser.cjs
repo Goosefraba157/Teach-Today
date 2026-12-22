@@ -104,7 +104,7 @@ const blocks = [
     for (const size of [{width:1194,height:834},{width:834,height:1194}]) {
       await page.setViewportSize(size);
       assert(await area.locator('.tt-detail-word').evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1)), 'word rows fit at '+size.width);
-      assert(await row(0).locator('.tt-detail-picker button:not(.tt-detail-insert)').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=34)), 'replacement targets stay touch sized');
+      assert(await row(0).locator('.tt-detail-picker button:not(.tt-detail-insert):visible').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=34)), 'replacement targets stay touch sized');
     }
     await page.setViewportSize({width:1194,height:834});
     if(process.env.TT_DICTATION_SCREENSHOT) await row(0).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-choices.png')});
@@ -269,6 +269,51 @@ const blocks = [
     assert.equal((await mark('struck'))[1].studentId,'synthetic-b');
     await second.getByRole('button',{name:'Undo last spelling mark'}).tap();
     assert.equal((await mark('struck')).length,1);
+    // The mini keyboard shares the native field's draft, including an explicit
+    // editing cursor and the previously established short/long vowel evidence.
+    await tile(0,'1:2').tap();
+    await writeField(0).fill('bax');
+    await row(0).getByRole('button',{name:'Backspace',exact:true}).tap();
+    assert.equal(await writeField(0).inputValue(),'ba');
+    await writeField(0).fill('ba\u0304');
+    await row(0).getByRole('button',{name:'Backspace',exact:true}).tap();
+    assert.equal(await writeField(0).inputValue(),'b','a decomposed vowel and its mark are deleted together');
+    await writeField(0).fill('ba');
+    await row(0).getByRole('button',{name:'Show mini keyboard'}).tap();
+    const keyboard = row(0).getByRole('group',{name:'Mini keyboard'});
+    assert.equal(await writeField(0).isVisible(),false);
+    assert.equal(await keyboard.getByRole('button',{name:/^Type (short|long|oo sound)/}).count(),11);
+    await keyboard.getByRole('button',{name:'Type n',exact:true}).tap();
+    await keyboard.getByRole('button',{name:'Move cursor left'}).tap();
+    await keyboard.getByRole('button',{name:'Backspace'}).tap();
+    assert.equal(await writeField(0).inputValue(),'bn');
+    await row(0).getByRole('button',{name:'Move cursor after b'}).tap();
+    await keyboard.getByRole('button',{name:'Type r',exact:true}).tap();
+    assert.equal(await writeField(0).inputValue(),'brn');
+    if(process.env.TT_DICTATION_SCREENSHOT) await row(0).screenshot({path:process.env.TT_DICTATION_SCREENSHOT.replace('.png','-keyboard.png')});
+    await row(0).getByRole('button',{name:'Return to handwriting'}).tap();
+    assert.equal(await writeField(0).isVisible(),true);
+    assert.equal(await writeField(0).inputValue(),'brn');
+    await row(0).getByRole('button',{name:'Show mini keyboard'}).tap();
+    await pick(0,'custom-response').tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.find(part=>part.start===1).written,'brn');
+    await tile(0,'3:4').tap();
+    assert.equal(await keyboard.isVisible(),true,'selected keyboard mode follows the next active correction');
+    // Edit the existing vowel response to one precise sound symbol.
+    await keyboard.getByRole('button',{name:'Backspace'}).tap();
+    await keyboard.getByRole('button',{name:'Type long a (ā)'}).tap();
+    await second.locator('.tt-detail-word').first().getByRole('button',{name:'Mark missed: struck'}).tap();
+    assert.equal((await mark('struck'))[0].spellingDetails.parts.find(part=>part.start===3).heard,'ā');
+    assert.equal((await mark('struck')).length,2,'cross-student keyboard draft commits without losing the next tap');
+    await second.getByRole('button',{name:'Undo last spelling mark'}).tap();
+    await gap(6,4).tap();
+    const insertionKeyboard=row(6).getByRole('group',{name:'Mini keyboard'});
+    await insertionKeyboard.getByRole('button',{name:'Type short a (ă)'}).tap();
+    await pick(6,'custom-response').tap();
+    assert.equal((await mark('scret'))[0].spellingDetails.insertions.find(part=>part.offset===4).written,'ă');
+    await tile(0,'1:2').tap();
+    await row(0).getByRole('button',{name:'Return to handwriting'}).tap();
+    await pick(0,'close').tap();
     await page.waitForFunction(() => ![...document.querySelectorAll('.tt-detail-status')].some(el=>el.textContent==='Saving…'));
     // A failed detailed write remains visible and retryable through the same writer.
     await page.evaluate(()=>{

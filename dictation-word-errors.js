@@ -50,6 +50,7 @@
   const escape = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   let preference;
+  let preferMiniKeyboard = false;
 
   function enabled() {
     if (preference === undefined) {
@@ -320,6 +321,7 @@
     let status = "";
     let failed = false;
     let saveNumber = 0;
+    let keyboardOutsideClick = null;
     container.classList.add("tt-dictation-detail-list");
 
     function snapshot(index) {
@@ -460,7 +462,90 @@
     }
 
     function customResponse(value, label) {
-      return `<span class="tt-detail-custom"><input class="said-input tt-detail-custom-input" type="text" placeholder="Write…" value="${escape(value || "")}" aria-label="${escape(label)}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">${control("custom-response", "✓", "Save written response")}</span>`;
+      const key = (text, name = `Type ${text}`) => `<button type="button" class="tt-detail-key" data-action="custom-key" data-value="${escape(text)}" aria-label="${escape(name)}">${escape(text === " " ? "Space" : text)}</button>`;
+      const vowelKeys = [...shortVowels, ...longVowels].map(value => key(value, `Type ${vowelNames[value]} (${value})`)).join("");
+      return `<div class="tt-detail-custom" data-keyboard="false">
+        <div class="tt-detail-entry">
+          <input class="said-input tt-detail-custom-input" type="text" placeholder="Write…" value="${escape(value || "")}" aria-label="${escape(label)}" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
+          <span class="tt-detail-key-preview" role="group" aria-label="Typed response and cursor" hidden></span>
+          ${control("custom-keyboard", "⌨ Keys", "Show mini keyboard", 'aria-expanded="false"')}
+          ${control("custom-delete", "⌫", "Backspace")}
+          ${control("custom-response", "✓", "Save written response")}
+        </div>
+        <div class="tt-detail-keyboard" role="group" aria-label="Mini keyboard" hidden>
+          <div class="tt-detail-key-row tt-detail-vowel-keys">${vowelKeys}</div>
+          ${["qwertyuiop", "asdfghjkl", "zxcvbnm"].map(row => `<div class="tt-detail-key-row">${Array.from(row, letter => key(letter)).join("")}</div>`).join("")}
+          <div class="tt-detail-key-row tt-detail-edit-keys">
+            ${control("custom-left", "‹", "Move cursor left")}${control("custom-right", "›", "Move cursor right")}
+            ${key("-", "Type hyphen")}${key("'", "Type apostrophe")}${key(" ", "Type space")}${control("custom-delete", "⌫", "Backspace")}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // A letter plus its combining marks is one editable unit, including when
+    // native handwriting produces decomposed accented text.
+    function draftLetters(input) {
+      return Array.from(input.value.matchAll(/\P{M}\p{M}*|\p{M}+/gu));
+    }
+
+    function updateKeyboardPreview(input) {
+      const preview = input.closest(".tt-detail-custom").querySelector(".tt-detail-key-preview");
+      const start = input.selectionStart, end = input.selectionEnd;
+      preview.innerHTML = `${start === 0 ? '<span class="tt-detail-key-caret" aria-hidden="true"></span>' : ""}`
+        + draftLetters(input).map(letter => {
+          const after = letter.index + letter[0].length;
+          return `<button type="button" class="tt-detail-key-char" data-action="custom-caret" data-value="${after}" aria-label="Move cursor after ${escape(letter[0])}" data-selected="${letter.index >= start && after <= end && start !== end}" data-caret="${after === end && start === end}">${escape(letter[0] === " " ? "␣" : letter[0])}</button>`;
+        }).join("") + (!input.value ? '<span class="tt-detail-key-placeholder">Type…</span>' : "");
+    }
+
+    function stopKeyboardOutsideClick() {
+      if (keyboardOutsideClick) document.removeEventListener("click", keyboardOutsideClick, true);
+      keyboardOutsideClick = null;
+    }
+
+    function setKeyboard(input, open) {
+      stopKeyboardOutsideClick();
+      const editor = input.closest(".tt-detail-custom");
+      const toggle = editor.querySelector('[data-action="custom-keyboard"]');
+      const preview = editor.querySelector(".tt-detail-key-preview");
+      if (open) input.blur();
+      editor.dataset.keyboard = String(open);
+      input.hidden = open;
+      preview.hidden = !open;
+      editor.querySelector(".tt-detail-keyboard").hidden = !open;
+      toggle.textContent = open ? "✎ Pen" : "⌨ Keys";
+      toggle.setAttribute("aria-label", open ? "Return to handwriting" : "Show mini keyboard");
+      toggle.setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      updateKeyboardPreview(input);
+      // Commit a keyboard draft before the next student's tap. Collapse only
+      // after that tap has been delivered to its original target.
+      keyboardOutsideClick = event => {
+        if (!input.isConnected) { stopKeyboardOutsideClick(); return; }
+        if (container.contains(event.target) || !commitCustom(input)) return;
+        stopKeyboardOutsideClick();
+        setTimeout(() => { if (input.isConnected) { close(); render(); } }, 0);
+      };
+      document.addEventListener("click", keyboardOutsideClick, true);
+    }
+
+    function editDraft(input, action, value) {
+      const start = input.selectionStart, end = input.selectionEnd;
+      const positions = [0, ...draftLetters(input).map(letter => letter.index + letter[0].length)];
+      if (action === "custom-key") {
+        if (input.value.length - (end - start) + value.length <= input.maxLength) input.setRangeText(value, start, end, "end");
+      } else if (action === "custom-delete") {
+        const from = positions.findLast(position => position < start || (start !== end && position === start)) ?? 0;
+        const to = positions.find(position => position >= end) ?? input.value.length;
+        input.setRangeText("", from, to, "end");
+      } else {
+        const position = action === "custom-caret" ? Number(value)
+          : action === "custom-left" ? (start !== end ? start : positions.findLast(position => position < start) ?? 0)
+          : (start !== end ? end : positions.find(position => position > end) ?? input.value.length);
+        input.setSelectionRange(position, position);
+      }
+      if (input.hidden) updateKeyboardPreview(input);
     }
 
     function commitCustom(input, required = false) {
@@ -551,6 +636,7 @@
     }
 
     function render(focus) {
+      stopKeyboardOutsideClick();
       const snapshots = items.map((_, index) => snapshot(index));
       container.innerHTML = `<div class="tt-detail-toolbar"><span class="tt-detail-status" aria-live="polite">${escape(status)}</span>
         ${control("retry", "Retry save", "Retry save", failed ? "" : "hidden")}
@@ -571,8 +657,17 @@
                 data-marked="${Boolean(previous.record || previous.ambiguous)}" ${usable || previous.quickOnly ? "" : "disabled"}>${previous.record || previous.ambiguous ? "Missed" : "Miss"}</button>
             </div></div>${active === index && usable ? pickerHTML(item, previous.detail, index) : ""}</div>`;
         }).join("")}`;
+      const draft = container.querySelector(".tt-detail-custom-input");
+      if (draft) {
+        draft.setSelectionRange(draft.value.length, draft.value.length);
+        if (preferMiniKeyboard) setKeyboard(draft, true);
+      }
       if (focus) container.querySelector(focus)?.focus({ preventScroll: true });
     }
+
+    container.addEventListener("pointerdown", event => {
+      if (event.target.closest('.tt-detail-entry [data-action="custom-delete"]')) event.preventDefault();
+    });
 
     container.addEventListener("click", event => {
       const button = event.target.closest("button[data-action]");
@@ -585,6 +680,15 @@
       }
       if (failed) { statusText("Retry the save before editing."); return; }
       const draft = container.querySelector(".tt-detail-custom-input");
+      if (action === "custom-keyboard" && draft) {
+        preferMiniKeyboard = !draft.hidden;
+        setKeyboard(draft, preferMiniKeyboard);
+        return;
+      }
+      if (draft && ["custom-key", "custom-delete", "custom-left", "custom-right", "custom-caret"].includes(action)) {
+        editDraft(draft, action, value);
+        return;
+      }
       if (action === "custom-response") {
         if (!commitCustom(draft, true)) { draft?.focus(); return; }
         const whole = !selected;
@@ -723,7 +827,7 @@
     container.addEventListener("keydown", event => {
       if (event.key === "Enter" && !event.isComposing && event.target.matches?.(".tt-detail-custom-input")) {
         event.preventDefault();
-        event.target.closest(".tt-detail-custom")?.querySelector("button")?.click();
+        event.target.closest(".tt-detail-custom")?.querySelector('[data-action="custom-response"]')?.click();
         return;
       }
       if (event.key === "Escape" && active >= 0) { event.preventDefault(); close(); render(); }

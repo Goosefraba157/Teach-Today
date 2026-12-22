@@ -8827,7 +8827,9 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
 }
 .tt-detail-choice-row { flex-wrap: wrap; }
 .tt-detail-picker-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; }
-.tt-detail-custom { display: inline-flex; align-items: stretch; gap: 3px; flex: 1 1 132px; min-width: 112px; max-width: 100%; }
+.tt-detail-custom { display: grid; gap: 3px; flex: 1 1 184px; min-width: min(100%, 184px); max-width: 100%; }
+.tt-detail-custom[data-keyboard="true"] { flex-basis: 100%; order: 1; }
+.tt-detail-entry { display: flex; align-items: stretch; gap: 3px; min-width: 0; }
 .tt-detail-custom .tt-detail-custom-input {
   flex: 1 1 0;
   width: 0;
@@ -8844,7 +8846,40 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   touch-action: auto;
 }
 .tt-detail-custom .tt-detail-custom-input:focus { outline: 2px solid #0d9488; outline-offset: -2px; }
-.tt-dictation-detail-list .tt-detail-custom button { min-width: 32px; min-height: 40px; background: #ccfbf1; color: #11645f; font-size: 17px; border-color: #99d1ca; }
+.tt-dictation-detail-list .tt-detail-entry > button { min-width: 32px; min-height: 40px; font-size: 13px; white-space: nowrap; }
+.tt-dictation-detail-list .tt-detail-entry > button[data-action="custom-response"] { background: #ccfbf1; color: #11645f; font-size: 17px; border-color: #99d1ca; }
+.tt-dictation-detail-list .tt-detail-entry > button[data-action="custom-delete"] { font-size: 18px; }
+.tt-detail-custom[data-keyboard="true"] .tt-detail-entry > button[data-action="custom-delete"],
+.tt-detail-custom [hidden] { display: none; }
+.tt-detail-key-preview {
+  display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; min-width: 0; min-height: 40px;
+  padding: 2px 5px; border: 1px solid #0d9488; border-radius: 6px; background: #fff;
+  color: #172033; font: 700 17px/1.2 Georgia, serif;
+}
+.tt-dictation-detail-list button.tt-detail-key-char {
+  position: relative; min-width: 19px; min-height: 32px; padding: 2px; border: 0; border-radius: 3px;
+  background: transparent; color: inherit; font: inherit; touch-action: manipulation;
+}
+.tt-dictation-detail-list button.tt-detail-key-char[data-selected="true"] { background: #ccfbf1; }
+.tt-detail-key-char[data-caret="true"]::after, .tt-detail-key-caret {
+  content: ""; width: 2px; height: 23px; background: #0d9488;
+}
+.tt-detail-key-char[data-caret="true"]::after { position: absolute; right: 0; top: 4px; }
+.tt-detail-key-placeholder { margin-left: 3px; color: var(--muted); }
+.tt-detail-keyboard { display: grid; gap: 3px; min-width: 0; padding-top: 2px; }
+.tt-detail-key-row { display: flex; justify-content: center; gap: 2px; min-width: 0; }
+.tt-dictation-detail-list button.tt-detail-key,
+.tt-dictation-detail-list .tt-detail-edit-keys button {
+  flex: 1 1 0; min-width: 0; min-height: 34px; padding: 1px; border: 1px solid #cbd5e1;
+  border-radius: 5px; background: #fff; color: #172033; font: 700 16px/1 Arial, sans-serif; touch-action: manipulation;
+}
+.tt-dictation-detail-list .tt-detail-vowel-keys button { background: #efc5bd; border-color: #d9a49a; font: 700 16px/1 Georgia, serif; }
+.tt-detail-vowel-keys button:nth-child(5) { margin-right: 2px; }
+.tt-detail-key-row:nth-child(3) { padding-inline: 5%; }
+.tt-detail-key-row:nth-child(4) { padding-inline: 15%; }
+.tt-dictation-detail-list .tt-detail-edit-keys button[data-value=" "] { flex-grow: 2; font-size: 12px; }
+.tt-dictation-detail-list .tt-detail-edit-keys button[data-action="custom-delete"] { flex-grow: 1.5; font-size: 20px; }
+.tt-dictation-detail-list .tt-detail-keyboard button:active { background: #99e4d9; }
 .tt-detail-annotation { overflow-wrap: anywhere; }
 .tt-detail-choice-row button[data-action="close"] { margin-left: auto; }
 .tt-detail-row-label { font-size: 11px; color: #475569; font-weight: 800; }
