@@ -1,24 +1,13 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
 const { createServer } = require("node:http");
 const { once } = require("node:events");
 const { test } = require("node:test");
 const { chromium, devices } = require(process.env.TT_PLAYWRIGHT_MODULE || "playwright");
 const { openDemoService } = require("./service.cjs");
 const { signIn } = require("./fictional-auth.cjs");
-
-function browserModule(path, resolve) {
-  const source = readFileSync(require.resolve(path), "utf8");
-  return `(function (require) { const module = { exports: {} };\n${source}\nreturn module.exports; })(${resolve})`;
-}
-
-const browserSource = `(() => {
-  const safety = ${browserModule("../../sync-safety.js", "undefined")};
-  const model = ${browserModule("../lesson-sync-center-model.cjs", "() => safety")};
-  window.demoOutbox = ${browserModule("./outbox.cjs", `path => path.includes("sync-safety") ? safety : model`)};
-})();`;
+const { browserSource } = require("./browser-outbox-source.cjs");
 
 async function openDevice(browser, origin, size, deviceId, session) {
   const context = await browser.newContext({ ...devices[size], serviceWorkers: "block" });

@@ -32,6 +32,8 @@ npm install --prefix "$tt_run" --cache "$tt_run/npm-cache" --ignore-scripts --no
 
 To include real IndexedDB in phone- and tablet-sized Chromium contexts, install Playwright and Chrome, set `TT_PLAYWRIGHT_MODULE` to the installed Playwright module path, and add `scripts/lesson-sync-pilot/browser.test.cjs` to the `node --test` command using its absolute path. Both tests use fictional data and the same isolated emulator project.
 
+For the fictional V1 teaching/checkpoint slice, start `python3 -m http.server 18879 --bind 127.0.0.1` from the repository root in a separate terminal. Then add the absolute path of `scripts/lesson-sync-pilot/v1-checkpoint.test.cjs` to that emulator command. The test uses fresh browser profiles, disables service workers and external requests, and stops if the app origin is outside loopback.
+
 ## Fast backup recovery
 
 Use the newest `teach-today-daily-YYYY-MM-DD.json` from Google Drive -> Teach Today Backups -> Daily or iPad Files -> On My iPad -> Teach Today Stage -> Backups -> Daily. Stop edits on every device, preserve the current Firebase revision, compare stable IDs and counts, and recover additively. Never replace newer valid data with an older whole-app file, and do not broadly search Firebase when the teacher has supplied a dated checkpoint.
