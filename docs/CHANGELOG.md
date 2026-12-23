@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-22
 
+- Renewed native iPad Stage development signing, installed the signed build in place, and verified launch and a fresh local checkpoint. Preserved the prior checkpoint privately and verified retained records and lesson revision evidence. The renewed profile expires December 29 at 9:51 PM Central.
+
 - Added a local-only Firebase emulator pilot for the Lesson Sync Center. Owner-scoped transactions reserve lesson numbers, preserve immutable changes and competing revisions, and accept exact retries. The IndexedDB outbox preserves verified local evidence through disconnection, reload and missing receipts. All 253 Node checks and seven emulator/phone-sized and tablet-sized Chromium checks passed. The live app, classroom data, backups and Firebase rules were untouched.
 
 - Fixed the mobile website entry to open active V1 directly, retaining the original dashboard as a Creator Tools reference. The welcome screen starts Google sign-in from the original tap, displays retryable failures, and permits local entry during pending authentication. All 253 Node checks and isolated phone login plus Stage chart/dictation save and backup regressions passed. Published in `87b18ae`. All 11 checked public responses matched and the live phone-sized browser checks passed with simulated Google sign-in.
