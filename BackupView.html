@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c4a47">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <title>iPad Backup Viewer · Teach Today</title>
+    <link rel="icon" href="assets/morrocoy-logo.png">
+    <link rel="stylesheet" href="backup-view.css?v=1">
+    <script src="backup-view.js?v=1" defer></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="shell brand"><img src="assets/morrocoy-logo.png" width="40" height="40" alt=""> Teach Today</div>
+    </header>
+    <main class="shell">
+      <section class="entry" aria-labelledby="viewer-title">
+        <div class="entry-heading">
+          <div>
+            <h1 id="viewer-title">iPad Backup Viewer</h1>
+            <p>Read saved lessons, student records and attendance.</p>
+          </div>
+          <label class="open-button" for="backup-file">
+            <span id="file-label">Open backup</span>
+            <input id="backup-file" type="file" accept=".json,application/json" aria-describedby="file-help">
+          </label>
+        </div>
+        <p id="file-help" class="file-help">Choose the newest Daily JSON from <strong>Teach Today Backups</strong> in Google Drive or Files. The viewer reads it in this tab.</p>
+        <p id="file-status" class="file-status" role="status" hidden></p>
+      </section>
+
+      <section id="backup-view" aria-label="Classroom backup" hidden>
+        <div class="backup-summary">
+          <div>
+            <span class="summary-label">Backup created</span>
+            <time id="backup-date"></time>
+            <p id="backup-counts"></p>
+          </div>
+          <button id="close-backup" type="button" class="secondary-button">Close backup</button>
+        </div>
+        <div class="content-panel">
+          <nav class="view-switch" aria-label="Classroom views">
+            <button type="button" data-view="lessons" aria-pressed="true">Lessons</button>
+            <button type="button" data-view="students" aria-pressed="false">Student records</button>
+            <button type="button" data-view="attendance" aria-pressed="false">Attendance</button>
+          </nav>
+          <div class="filters">
+            <label>Group<select id="group-filter"></select></label>
+            <label id="student-label" hidden>Student<select id="student-filter"></select></label>
+          </div>
+          <div class="results-heading">
+            <h2 id="result-title">Lessons</h2>
+            <span id="result-count" role="status"></span>
+          </div>
+          <div id="results" aria-labelledby="result-title"></div>
+          <button id="show-more" type="button" class="secondary-button show-more" hidden>Show more</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

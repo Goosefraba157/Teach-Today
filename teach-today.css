@@ -11591,6 +11591,26 @@ body.home-mode .home-screen {
 
 .tt-login-status.is-error { color: #9f1239; }
 
+.tt-ipad-backup-link {
+  margin: 8px 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.tt-ipad-backup-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #0f6059;
+  font-weight: 750;
+}
+
+html[data-teach-today-native="ipad"] .tt-ipad-backup-link { display: none; }
+
 /* ============================================================
    ONBOARDING TOUR
    ============================================================ */

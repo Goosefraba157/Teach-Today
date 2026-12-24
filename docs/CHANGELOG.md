@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-23
+
+- Added a read-only iPad Backup Viewer in browser Records. It opens a selected Stage Daily or Weekly JSON in tab memory, shows its date, and displays lessons, student records, and attendance. All 253 Node checks and fictional phone-sized viewer checks passed. No changes to live data or backups.
+
 ## 2026-12-22
 
 - Verified the first isolated V1 lesson-to-sync checkpoint slice with real browser attendance, charting and Section 8 evidence saves, synthetic native backup verification, exact selected-record handoff and independent device histories after reload. All 253 Node checks and eight emulator/browser pilot checks passed. Actual student data and production paths were untouched by the pilot.
