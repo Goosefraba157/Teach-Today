@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-23
 
-- Added a read-only iPad Backup Viewer in browser Records. It opens a selected Stage Daily or Weekly JSON in tab memory, shows its date, and displays lessons, student records, and attendance. All 253 Node checks and fictional phone-sized viewer checks passed. No changes to live data or backups.
+- Added a read-only iPad Backup Viewer in browser Records. It opens a selected Stage Daily or Weekly JSON in tab memory, shows its date, and displays lessons, student records, and attendance. All 253 Node checks passed. Published in `d8b400e` with seven matching hosted assets and a passing phone-sized browser test using fictional data. No changes to live data or backups.
 
 ## 2026-12-22
 
