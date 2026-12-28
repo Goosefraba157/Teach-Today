@@ -9,6 +9,10 @@ This file records decisions future chats should not accidentally reverse. Curren
 - **Boundary:** `/v2/` remains intact but paused. Its ideas may be reviewed later; it is not the active route.
 - **Public entry and sign-in:** The website root and `index.html` open `TeachToday.html` directly, retaining query/fragment and the same origin. The original dashboard is a byte-preserved legacy reference at `legacy-teacher-shell.html` in Creator Tools. The welcome screen starts Google popup sign-in from a direct tap, stays available through preparation/failure, and allows local continuation. Browser sign-in keeps the existing protected legacy Firebase workflow; native Stage remains local-only. The welcome screen never promises the planned cross-device Stage Sync Center is active.
 
+## Simulator lab (2026-12-28)
+
+- Use a dedicated simulator, separate bundle identifier, generated local Xcode project and bundled web resources for fictional Stage tests. No production origin, account authentication, cloud transfers or physical targets. Never include backups, private inputs or test containers in Git. Simulator checks do not establish physical-device or Drive readiness.
+
 ## Stage backup history (2026-12-28)
 
 - The newest requested checkpoint owns the overall result. Each destination independently retains its last outcome. Delayed verification of an earlier Drive file cannot advance the overall success time or replace a newer digest. The native writer must verify the 512 MiB reserve before writing a backup file.
