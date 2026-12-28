@@ -265,6 +265,7 @@
   // Only stable IDs participate. Names are for display and never become join keys.
   function comparisonRows(state) {
     const rows = new Map();
+    let uncovered = 0;
     const roster = new Map(state.rosterStudents.filter(object).map(row =>
       [row.studentId, shortName(row.displayName || row.name)]));
     const student = id => roster.get(id) || "Student";
@@ -274,23 +275,45 @@
     }
     for (const kind of ["masterRecords", "readingFluencyRecords"]) {
       for (const row of list(state[kind])) {
-        if (!text(row?.id)) continue;
+        if (!text(row?.id)) { uncovered++; continue; }
         const label = kind === "masterRecords" ? "Score" : "Fluency";
         add([kind, row.id], student(row.studentId) + " · " + label + " · " + displayDate(dateOf(row)), row);
       }
     }
     for (const group of state.groups) {
       for (const row of list(group.history)) {
-        if (!text(row?.id)) continue;
+        if (!text(row?.id)) { uncovered++; continue; }
         add(["lesson", group.id, row.id], "Lesson " + (row.lessonNumber || "") + " · " + displayDate(dateOf(row)), row);
       }
       for (const [day, session] of Object.entries(own(state.attendanceSessions, group.id) || {})) {
+        const marks = new Map();
+        const aliases = new Set();
+        const ids = group.studentIds || {};
+        for (const [name, present] of Object.entries(session?.attendance || {})) {
+          const id = text(own(ids, name));
+          if (!id || typeof present !== "boolean" || aliases.has(id)
+              || Object.values(ids).filter(value => value === id).length !== 1) {
+            uncovered++;
+            continue;
+          }
+          aliases.add(id);
+          marks.set(id, present);
+        }
         for (const [id, present] of Object.entries(session?.attendanceByStudentId || {})) {
+          if (!text(id) || typeof present !== "boolean") { uncovered++; continue; }
+          // Stable marks are authoritative, as in the attendance viewer.
+          if (marks.has(id) && marks.get(id) !== present) uncovered++;
+          marks.set(id, present);
+        }
+        for (const [id, present] of marks) {
           add(["attendance", group.id, day, id], student(id) + " · " + displayDate(day), { present });
         }
       }
     }
-    return rows;
+    for (const [groupId, days] of Object.entries(state.attendanceSessions || {})) {
+      if (!state.groups.some(group => group.id === groupId)) uncovered += Object.keys(days || {}).length;
+    }
+    return { rows, uncovered };
   }
 
   function compareCopies(first, second) {
@@ -299,9 +322,10 @@
     const rows = [];
     const visible = new Set(["correct", "total", "wcpm", "present", "status", "lessonNumber", "scheduledDate"]);
     const format = value => value === undefined ? "unset" : value === true ? "yes" : value === false ? "no" : String(value).slice(0, 60);
-    for (const id of new Set([...before.comparison.keys(), ...after.comparison.keys()])) {
-      const a = before.comparison.get(id), b = after.comparison.get(id);
-      if (a === null || b === null) { rows.push("Duplicate ID. Review this record manually."); continue; }
+    let missing = before.comparison.uncovered + after.comparison.uncovered;
+    for (const id of new Set([...before.comparison.rows.keys(), ...after.comparison.rows.keys()])) {
+      const a = before.comparison.rows.get(id), b = after.comparison.rows.get(id);
+      if (a === null || b === null) { missing++; continue; }
       if (!a || !b) { rows.push((a || b).label + (a ? " · Only in earlier copy" : " · Only in later copy")); continue; }
       const changed = [];
       for (const field of new Set([...Object.keys(a.fields), ...Object.keys(b.fields)])) {
@@ -313,7 +337,8 @@
       if (changed.length) rows.push(b.label + " · " + changed.join(", "));
     }
     byId("compare-summary").textContent = displayDate(before.exportedAt, true) + " → " + displayDate(after.exportedAt, true)
-      + " · " + rows.length + " differences in compared records" + (rows.length > 200 ? " (first 200 shown)" : "");
+      + (missing ? " · Incomplete comparison. " + missing + " unresolved marks or records. Review both copies." : "")
+      + (missing && !rows.length ? "" : " · " + rows.length + " differences in compared records") + (rows.length > 200 ? " (first 200 shown)" : "");
     byId("compare-results").replaceChildren(...rows.slice(0, 200).map(row => element("li", row)));
   }
 

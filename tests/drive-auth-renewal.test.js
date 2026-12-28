@@ -65,3 +65,11 @@ test('interactive native reconnect can recover a revoked Keychain grant in one c
   assert.equal(await context.ttEnsureDrivePermission({interactive:true}),true);
   assert.equal(calls,2);
 });
+
+test("Drive bounds both transfer attempts including the retry after token renewal", async () => {
+  const f = fixture([401, 200]);
+  f.context.AbortSignal = { timeout: delay => ({ delay }) };
+  await f.context.ttDriveFetch("fictional");
+  assert.deepEqual(f.calls.map(call => call.signal.delay), [90000, 90000]);
+  assert.notEqual(f.calls[0].signal, f.calls[1].signal);
+});

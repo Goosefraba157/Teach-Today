@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-28
 
+- Followed up on PR #5 review. Isolated native saves from Drive transfers, persisted outstanding verification receipts, compared legacy attendance with ambiguity warnings and added storage usage, growth and low-space indicators. Added fictional stall, restart, comparison and native writer regression coverage.
+
 - Prepared append-only daily Stage checkpoints, independent weekly anchors, Drive monthly archives and verification receipts. Added idle backup timing, destination-aware manual backup, Records health and read-only comparison of two Stage snapshots. Native history requires a new Stage build.
 
 - Added task ownership, checkpoint verification and safe takeover steps for Original and Logos. Verified a two-account review and return on issue #2. Combined the recovery guidance from PR #1 with separate checkouts and a review-only handoff. No application or live data changes.

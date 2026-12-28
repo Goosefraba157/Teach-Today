@@ -158,13 +158,13 @@ test('archive failure keeps the last verified local file and reports the failed 
   assert.match(result.errors[0],/Files failure/);
 });
 
-test('a forced backup waits for a running copy and then saves the newer state',async()=>{
+test('a forced flush captures the newer state without waiting for Drive',async()=>{
   let release;const first=new Promise(resolve=>{release=resolve;});let copies=0;
   const context=runtime(`var ttStageBackupTimer=null,ttStageBackupPending=true,ttStageBackupInFlight=null;\n${functions('ttFlushStageNativeBackup','ttFirebaseDeviceId')}`,{
     clearTimeout:()=>{},ttStageLocalOnlyMode:()=>true,ttBackupCurrentStageState:()=>++copies===1?first:Promise.resolve(),ttQueueStageNativeBackup:()=>{}
   });
   context.ttFlushStageNativeBackup();const forced=context.ttFlushStageNativeBackup({force:true});
-  assert.equal(copies,1);release();await forced;assert.equal(copies,2);
+  assert.equal(copies,2);release();await forced;assert.equal(copies,2);
 });
 
 test('Reader review uses the reviewed index rather than old OCR fragments, with explicit fallback coverage',()=>{

@@ -270,8 +270,9 @@ final class TeacherWebViewController: UIViewController {
                     try Self.appendCheckpoint(data, to: weeklyURL)
                 }
             } catch { failures.append("Weekly: " + error.localizedDescription) }
+            let usage = Self.historyUsage([dailyFolder, weeklyFolder], day: String(dailyName.dropLast(5)))
             guard failures.isEmpty else {
-                dispatchBackupResult(["requestId": requestId, "ok": false, "error": failures.joined(separator: " ")])
+                dispatchBackupResult(["requestId": requestId, "ok": false, "usage": usage, "error": failures.joined(separator: " ")])
                 return
             }
 
@@ -279,6 +280,7 @@ final class TeacherWebViewController: UIViewController {
                 "requestId": requestId,
                 "ok": true,
                 "bytes": data.count,
+                "usage": usage,
                 "dailyPath": "Backups/Daily/\(historyName)",
                 "weeklyPath": "Backups/Weekly/\(anchorName)"
             ])
@@ -439,6 +441,39 @@ final class TeacherWebViewController: UIViewController {
         }
     }
 
+    // Called off the UI thread. Inspect filesystem metadata only.
+    private static func historyUsage(_ folders: [URL], day: String) -> [String: Int64] {
+        let manager = FileManager.default
+        var result = [String: Int64]()
+        if let first = folders.first,
+           let attributes = try? manager.attributesOfFileSystem(forPath: first.path),
+           let free = attributes[.systemFreeSize] as? NSNumber {
+            result["free"] = free.int64Value
+        }
+        do {
+            var total: Int64 = 0, today: Int64 = 0, count: Int64 = 0
+            for folder in folders {
+                let files = try manager.contentsOfDirectory(at: folder,
+                    includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey], options: [.skipsHiddenFiles])
+                for file in files where file.pathExtension == "json" {
+                    let info = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                    guard info.isRegularFile == true, let size = info.fileSize else { continue }
+                    total += Int64(size)
+                    count += 1
+                    if file.lastPathComponent.hasPrefix(day) { today += Int64(size) }
+                }
+            }
+            result["total"] = total
+            result["dailyBytes"] = today
+            result["count"] = count
+        } catch { /* A missing folder must not imply zero usage. */ }
+        return result
+    }
+
+    private static func hasBackupSpace(free: Int64, bytes: Int) -> Bool {
+        free >= Int64(bytes) + 512 * 1024 * 1024
+    }
+
     private static func appendCheckpoint(_ data: Data, to url: URL) throws {
         let manager = FileManager.default
         let folder = url.deletingLastPathComponent()
@@ -446,7 +481,7 @@ final class TeacherWebViewController: UIViewController {
         // Reserve space for classroom saves. Never prune history automatically.
         let attributes = try manager.attributesOfFileSystem(forPath: folder.path)
         if let free = attributes[.systemFreeSize] as? NSNumber,
-           free.int64Value < Int64(data.count) + 512 * 1024 * 1024 {
+           !hasBackupSpace(free: free.int64Value, bytes: data.count) {
             throw BackupError.lowSpace
         }
         let pending = folder.appendingPathComponent("." + UUID().uuidString + ".pending")

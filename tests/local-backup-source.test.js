@@ -56,8 +56,8 @@ test("a verified native checkpoint resolves even if its diagnostic markers canno
   assert.equal(result.ok, true);
 });
 
-function historyFixture() {
-  const values = new Map(), files = [], failures = new Set();
+function historyFixture(values = new Map(), files = []) {
+  const failures = new Set();
   const sha = async data => require("node:crypto").createHash("sha256").update(data).digest("hex");
   const context = vm.createContext({
     Blob, crypto: require("node:crypto"), ttSha256Hex: sha,
@@ -160,7 +160,7 @@ test("manual backup preserves native success when Drive fails and keeps Drive of
   for (const enabled of [false, true]) {
     const calls = [], messages = [];
     const context = vm.createContext({
-      ttIndependentBackupInFlight: null, ttIndependentBackupBusy: false,
+      ttNativeBackupTail: null, ttDriveBackupTail: null,
       ttStageLocalOnlyMode: () => true, ttIsNativeIpadShell: () => true,
       ttIndependentBackupEnabledKey: "enabled", ttLocalBackupSignature: () => "one",
       localStorage: { getItem: key => key === "enabled" ? String(enabled) : null, setItem() {} },
@@ -175,7 +175,7 @@ test("manual backup preserves native success when Drive fails and keeps Drive of
     vm.runInContext(source.slice(source.indexOf("async function ttEnsureIndependentBackups("),
       source.indexOf("async function ttDriveCreateMetadata(")), context);
     await context.ttRunNativeBackupNow();
-    assert.deepEqual(calls, enabled ? ["native","drive"] : ["native"]);
+    assert.deepEqual(calls.sort(), enabled ? ["drive","native"] : ["native"]);
     assert.match(messages.at(-1).message, /saved.json/);
     if (enabled) assert.match(messages.at(-1).message, /needs attention.*Google Drive/);
     else assert.equal(messages.at(-1).flags.success, true);
@@ -204,4 +204,56 @@ test("backup timers coalesce edits, bound continuous activity and do not loop wh
   [...timers.values()].find(timer => timer.ms === 60000).fn();
   assert.equal(copies, 2);
   assert.equal(timers.size, 0);
+});
+
+test("restart drains the original receipt including both anchors before indexing a correction", async () => {
+  const f = historyFixture();
+  f.failures.add("Recovery Index");
+  await assert.rejects(f.save(13), /Recovery index/);
+  const after = historyFixture(new Map(f.values), f.files);
+  await after.save(15);
+  const entries = after.inFolder("Recovery Index").map(item => JSON.parse(item.data));
+  assert.deepEqual(entries.map(entry => entry.verified.map(v => v.id)), [["1","2","3"],["5"]]);
+  for (const entry of entries) for (const copy of entry.verified) {
+    assert.equal(entry.sha256, require("node:crypto").createHash("sha256").update(after.files[copy.id - 1].data).digest("hex"));
+  }
+});
+
+test("receipt-only retry after restart does not upload the snapshot again", async () => {
+  const f = historyFixture();
+  f.failures.add("Recovery Index");
+  await assert.rejects(f.save(13));
+  const after = historyFixture(new Map(f.values), f.files);
+  await after.save(13);
+  assert.equal(after.inFolder("Daily").length, 1);
+  assert.equal(after.inFolder("Recovery Index").length, 1);
+});
+
+test("a stalled Drive job cannot hold the Stage flush or ordered native queue", async () => {
+  let release, score = 13;
+  const stalled = new Promise(resolve => { release = resolve; });
+  const copies = [];
+  const context = vm.createContext({
+    setTimeout, clearTimeout, ttStageBackupTimer: null, ttStageBackupPending: false, ttStageBackupInFlight: null,
+    ttNativeBackupTail: null, ttDriveBackupTail: null,
+    ttStageLocalOnlyMode: () => true, ttIsNativeIpadShell: () => true,
+    ttIndependentBackupEnabledKey: "enabled", ttLocalBackupSignature: () => String(score),
+    localStorage: { getItem: key => key === "enabled" ? "true" : null, setItem() {} },
+    ttSetIndependentBackupStatus: () => {}, ttBackupSummaryText: () => "", formatDateTime: () => "",
+    ttLocalBackupArtifact: () => ({ exportedAt: new Date().toISOString(), score }),
+    ttBackupDateKey: () => "day", ttBackupWeekKey: () => "week", ttSha256Hex: async () => "digest",
+    ttSaveIndependentNativeBackup: async data => { copies.push(JSON.parse(data).score); return {}; },
+    ttEnsureDrivePermission: async () => true, ttSaveIndependentDriveBackup: () => stalled
+  });
+  vm.runInContext(functionBody("ttBackupCurrentStageState","ttSetNativeProjectionMode") +
+    functionBody("ttQueueStageNativeBackup","ttFirebaseDeviceId") +
+    source.slice(source.indexOf("async function ttEnsureIndependentBackups("), source.indexOf("async function ttRunIndependentBackup(")), context);
+  const save = nativeOnly => context.ttQueueStageNativeBackup({ immediate: true, force: true, nativeOnly });
+  const first = save(false);
+  await new Promise(resolve => setImmediate(resolve));
+  score = 15;
+  const second = save(true);
+  await new Promise(resolve => setImmediate(resolve));
+  try { assert.deepEqual(copies, [13, 15]); }
+  finally { release(); await Promise.all([first, second]); }
 });

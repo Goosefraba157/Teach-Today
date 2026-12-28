@@ -55,6 +55,21 @@ const fixture = {
     await page.getByRole("status").filter({ hasText: "made by the iPad Stage app" }).waitFor();
     assert.equal(await page.locator("#backup-view").isHidden(), true);
 
+    const legacy = structuredClone(fixture);
+    delete legacy.appState.attendanceSessions["fictional-a"]["2026-12-23"].attendanceByStudentId;
+    await upload(legacy);
+    await page.locator("#compare-panel summary").click();
+    const later = structuredClone(legacy);
+    later.exportedAt = "2026-12-23T19:05:00.000Z";
+    later.appState.attendanceSessions["fictional-a"]["2026-12-23"].attendance["Ada Example"] = true;
+    const compare = data => page.locator("#compare-file").setInputFiles({ name: "later.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+    await compare(later);
+    await page.locator("#compare-summary").getByText(/differences/).waitFor({timeout:3000});
+    assert.match(await page.locator("#compare-results").textContent(), /present no → yes/);
+    delete later.appState.groups[0].studentIds;
+    delete later.appState.masterRecords[0].id;
+    await compare(later);
+    await page.locator("#compare-summary").getByText(/Incomplete/).waitFor({timeout:3000});
     await upload(fixture);
     await page.locator("#compare-panel summary").click();
     const corrected = structuredClone(fixture);
