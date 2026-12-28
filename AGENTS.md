@@ -67,7 +67,16 @@ Do not place secrets or student-identifying information in any memory document.
 - GitHub Pages publication and Firebase rules deployment are separate operations.
 - For the current privacy rollout: publish application code, run and verify the signed-in legacy ownership migration, and only then deploy strict Firebase rules.
 
-## Fast recovery rule
+## Stage recovery for both accounts
+
+For iPad Stage, stop edits and preserve the device and existing files. Never re-enable Firebase, sign out, clear storage, reinstall, restore or merge during diagnosis. Stage uses local state. The Firebase runbook below applies only to the browser product.
+
+1. With authorized Drive access, list the private Teach Today Backups folder directly. Check Daily, Weekly, Monthly and Recovery Index. Search may omit JSON. Check Files → On My iPad → Teach Today Stage → Backups separately when available. Never publish folder IDs or private contents.
+2. Compare dates using exportedAt and source.savedAt. Filter index entries to stage-local. A later upload can contain older data. Include unindexed and legacy snapshots in discovery. Only read records as needed for the requested task.
+3. For indexed snapshots match file ID, byte count and SHA-256 against the entry before inspecting the Stage format and evidence counts. Report the newest verified checkpoint, last known good checkpoint and gaps. A file listing or a matching digest alone cannot establish completeness.
+4. Compare by stable IDs read-only. Preserve newer records and corrections. Preview counts and conflicts. Obtain explicit approval before any restoration or record change.
+
+## Fast recovery rule for browser Firebase only
 
 When the teacher reports missing or conflicting Teach Today data, use the lowest-token recovery path first:
 

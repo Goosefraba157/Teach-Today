@@ -3737,8 +3737,7 @@ function ttStageLocalOnlyStatus() {
 
 function ttBackupCurrentStageState(options = {}) {
   if (!ttStageLocalOnlyMode()) return Promise.resolve();
-  const driveReady = localStorage.getItem(ttIndependentBackupEnabledKey) === "true"
-    && (Boolean(ttDriveAccessToken) || ttNativeDriveAvailable());
+  const driveReady = localStorage.getItem(ttIndependentBackupEnabledKey) === "true";
   return ttEnsureIndependentBackups(null, {
     force: Boolean(options.force),
     manual: Boolean(options.manual),
@@ -4601,6 +4600,73 @@ function ttFillSectionRefs(lesson) {
   });
 }
 
+function ttRenderBackupHealth() {
+  const panel = ttById("ttBackupHealth");
+  if (!panel) return;
+  panel.hidden = false;
+  const get = key => localStorage.getItem("teachToday." + key);
+  const drive = get("independentDriveBackupsEnabled.v1") === "true";
+  const root = get("driveBackupFolder.root.Teach Today Backups");
+  const prefix = "history." + root + ".stage-local.";
+  let pendingCount = "Check queue";
+  try {
+    const queue = JSON.parse(get(prefix + "Pending") || "[]");
+    if (Array.isArray(queue)) pendingCount = String(queue.length);
+  } catch { /* Never report a malformed queue as empty. */ }
+  const time = value => value ? formatDateTime(new Date(value)) : "Not verified";
+  const action = ttById("ttIndependentBackupNow");
+  action.textContent = drive ? "Back up iPad and Drive" : "Back up iPad only";
+  const grid = ttById("ttBackupDestinations");
+  let usage = {};
+  try { usage = JSON.parse(get("nativeHistoryUsage") || "{}") || {}; } catch { /* Unknown. */ }
+  const checked = new Date(usage.checked || "");
+  const measured = Number.isFinite(checked.getTime());
+  const checkedLabel = measured ? checked.toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+  }) : "Date unavailable";
+  const warnings = [];
+  for (const [key, label] of [["native", "iPad Files"], ["drive", "Drive"]]) {
+    try {
+      const result = JSON.parse(get("backupOutcome." + key) || "null");
+      if (result?.failed) warnings.push(label + " backup failed for the " + time(result.exportedAt) + " checkpoint. Retry this destination.");
+    } catch { warnings.push(label + " status unavailable."); }
+  }
+  const size = bytes => !Number.isFinite(bytes) ? "Not measured"
+    : bytes >= 1073741824 ? (bytes / 1073741824).toFixed(2) + " GiB" : (bytes / 1048576).toFixed(1) + " MiB";
+  grid.replaceChildren();
+  for (const [label, value] of [
+    ["Last verified iPad file", time(get("lastIndependentNativeAt"))],
+    ["Last verified Drive file", drive ? time(get("lastIndependentDriveAt")) : "Drive off"],
+    ["Drive week starting", get(prefix + "Weekly") || "Not verified"],
+    ["Drive month", get(prefix + "Monthly") || "Not verified"],
+    ["Last Drive index entry", time(get(prefix + "Index"))],
+    ["Index entries pending", pendingCount],
+    ["Storage measured", checkedLabel],
+    ["iPad backup files · " + (usage.count ?? "unknown"), size(usage.total)],
+    ["Daily copies at measurement", size(usage.dailyBytes)],
+    ["Free at measurement", size(usage.free)]
+  ]) {
+    const tile = document.createElement("article");
+    const title = document.createElement("strong");
+    const caption = document.createElement("span");
+    title.textContent = value;
+    caption.textContent = label;
+    tile.append(title, caption);
+    grid.append(tile);
+  }
+  const history = document.documentElement.dataset.stageHistory === "1";
+  const spaceNote = warnings.map(message => message + " ").join("") + (usage.free < 1073741824
+    ? "Low space at last check. Free space outside Teach Today. " : "");
+  ttById("ttHistoryNote").textContent = spaceNote + (history
+    ? "Each checkpoint adds a full copy. Nothing is auto-deleted. The writer reserves 512 MiB. "
+      + (!Number.isFinite(usage.free) ? "Free space has not been measured. " : "")
+    : "This Stage build replaces local daily and weekly files. Update Stage for local history. ")
+    + (drive && appState.lastSavedAt && get(prefix + "SavedAt") !== appState.lastSavedAt
+      ? "Latest save not yet confirmed in the Drive index. " : "")
+    + (drive ? "Open Teach Today Backups → Recovery Index in Drive for verified copies."
+      : "Connect Google Drive backup for an off-device copy.");
+}
+
 function ttRenderDataCenter() {
   const lastSave = appState.lastSavedAt ? new Date(appState.lastSavedAt) : null;
   const lastManualBackup = localStorage.getItem("teachToday.lastBackupAt");
@@ -4680,6 +4746,7 @@ function ttRenderDataCenter() {
   if (driveStatusEl) driveStatusEl.textContent = `${driveStatus} Local browser storage is still saved first.`;
   if (firebaseStatusEl) firebaseStatusEl.textContent = `${ttStageLocalOnlyMode() ? ttStageLocalOnlyStatus() : firebaseStatus} Local browser storage is still saved first.`;
   if (independentStatusEl) independentStatusEl.textContent = independentStatus;
+  if (ttStageLocalOnlyMode()) ttRenderBackupHealth();
   if (secureLegacyButton) secureLegacyButton.hidden = !ttFirebaseUser || Boolean(localStorage.getItem("teachToday.privacyMigrationReceipt"));
   if (recoveryButton) recoveryButton.hidden = !ttRecoveryIndex().length;
   if (recoveryBundleButton) recoveryBundleButton.hidden = !ttRecoveryIndex().length;
@@ -16712,12 +16779,12 @@ let ttDriveFolderId = localStorage.getItem("teachToday.driveFolderId") || "";
 let ttWorkOffline = localStorage.getItem("teachToday.workOffline") === "true";
 let ttConnectionConflict = false;
 let ttFirebaseSafetyDbPromise = null;
-let ttIndependentBackupBusy = false;
-let ttIndependentBackupInFlight = null;
+let ttDriveBackupTail = null;
+let ttNativeBackupTail = null;
 let ttBackupToastTimer = null;
 let ttStageBackupTimer = null;
 let ttStageBackupPending = false;
-let ttStageBackupInFlight = null;
+
 
 function ttQueueStageNativeBackup(options = {}) {
   if (!ttStageLocalOnlyMode()) return Promise.resolve();
@@ -16742,20 +16809,10 @@ function ttFlushStageNativeBackup(options = {}) {
     clearTimeout(ttStageBackupTimer);
     ttStageBackupTimer = null;
   }
-  if (ttStageBackupInFlight) {
-    ttStageBackupPending = true;
-    if (options.force) {
-      return ttStageBackupInFlight.catch(() => {}).then(() => ttFlushStageNativeBackup(options));
-    }
-    return ttStageBackupInFlight;
-  }
   if (!ttStageBackupPending && !options.force) return Promise.resolve();
   ttStageBackupPending = false;
-  ttStageBackupInFlight = ttBackupCurrentStageState(options).finally(() => {
-    ttStageBackupInFlight = null;
-    if (ttStageBackupPending) ttQueueStageNativeBackup();
-  });
-  return ttStageBackupInFlight;
+  // Capture now. Each destination owns its own ordering below.
+  return ttBackupCurrentStageState(options);
 }
 
 function ttFirebaseDeviceId() {
@@ -16851,13 +16908,13 @@ function ttLocalBackupArtifact(now = new Date()) {
       savedAt: localState.lastSavedAt || ""
     },
     evidenceSummary: ttBackupEvidenceSummary(localState),
-    backupPolicy: { dailyKeep: 10, weeklyKeep: "school-year", cleanupEnabled: false }
+    backupPolicy: { cleanupEnabled: false }
   };
 }
 
 function ttLocalBackupSignature(artifact) {
   const safety = ttFirebaseSafety();
-  return `local-${safety?.signature ? safety.signature(artifact) : JSON.stringify(artifact).length}`;
+  return safety?.signature ? "local-" + safety.signature(artifact) : "local-" + crypto.randomUUID();
 }
 
 function ttBackupSummaryText(summary) {
@@ -17190,6 +17247,8 @@ async function ttEnsureDrivePermission(options = {}) {
 // Retry only explicit authentication rejection, never ambiguous network/upload failures.
 async function ttDriveFetch(url, options = {}) {
   const send = () => fetch(url, {
+    // Include response body reads. Each authorization retry gets a fresh deadline.
+    ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(90000) } : {}),
     ...options,
     headers: { ...options.headers, Authorization: `Bearer ${ttDriveAccessToken}` }
   });
@@ -17349,22 +17408,97 @@ async function ttSaveIndependentDriveReports(root, state, exportedAt) {
   }
 }
 
+// Never pass a file ID to the multipart writer for recovery artifacts.
+// Older files, including the date-only files, remain available unchanged.
 async function ttSaveIndependentDriveBackup(content, names, revisionId, digest) {
   const root = await ttDriveNamedFolder(ttIndependentDriveFolderName);
-  const daily = await ttDriveNamedFolder("Daily", root);
-  const weekly = await ttDriveNamedFolder("Weekly", root);
-  const blob = new Blob([content], { type: "application/json" });
-  const dailyFile = await ttDriveUpsertBackup(daily, names.daily, blob);
-  const weeklyFile = await ttDriveUpsertBackup(weekly, names.weekly, blob);
-  await ttVerifyDriveBackup(dailyFile, digest, names.daily);
-  await ttVerifyDriveBackup(weeklyFile, digest, names.weekly);
   const artifact = JSON.parse(content);
-  await ttSaveIndependentDriveReports(root, artifact.appState, artifact.exportedAt);
+  const mode = artifact.source.mode;
+  const date = names.daily.slice("teach-today-daily-".length, -5);
+  const week = names.weekly.slice("teach-today-weekly-".length, -5);
+  const stamp = artifact.exportedAt.replace(/[^0-9]/g, "") + "-" + crypto.randomUUID();
+  const blob = new Blob([content], { type: "application/json" });
+  const failures = [];
+  const verified = [];
+  const marker = "teachToday.history." + root + "." + mode + ".";
+  // Persist only recovery metadata, never a second copy of classroom state.
+  const pendingKey = marker + "Pending";
+  const pending = JSON.parse(localStorage.getItem(pendingKey) || "[]");
+  if (!Array.isArray(pending)) throw new Error("Recovery index queue needs review.");
+  const persist = () => localStorage.setItem(pendingKey, JSON.stringify(pending));
+  const checkpoint = {
+    stamp, revisionId, date, week,
+    entry: { version: 1, format: artifact.version, mode, exportedAt: artifact.exportedAt,
+      savedAt: artifact.source.savedAt, counts: artifact.evidenceSummary,
+      sha256: digest, bytes: blob.size, verified }
+  };
+  const retryDaily = pending.some(item => item.date === date && item.revisionId === revisionId
+    && item.entry.verified.some(copy => copy.folder === "Daily"));
+  async function publish(item) {
+    const parent = await ttDriveNamedFolder("Recovery Index", root);
+    const name = "checkpoint-" + item.stamp + ".json";
+    const entry = JSON.stringify(item.entry);
+    if (!item.indexFile) {
+      const file = await ttDriveUploadMultipart({ name, parents: [parent], mimeType: blob.type },
+        new Blob([entry], { type: blob.type }));
+      item.indexFile = { id: file.id };
+      persist();
+    }
+    await ttVerifyDriveBackup(item.indexFile, await ttSha256Hex(entry), name);
+    const at = item.entry.exportedAt;
+    if (at >= (localStorage.getItem(marker + "Index") || "")) localStorage.setItem(marker + "Index", at);
+    if (item.entry.verified.some(copy => copy.folder === "Daily")
+        && at >= (localStorage.getItem(marker + "IndexedDaily") || "")) {
+      localStorage.setItem(marker + "SavedAt", item.entry.savedAt || "");
+      localStorage.setItem(marker + "IndexedDaily", at);
+    }
+    pending.splice(pending.indexOf(item), 1);
+    persist();
+  }
+  async function retry(item) {
+    try { await publish(item); }
+    catch (error) { failures.push("Recovery index – " + ttFriendlyDriveError(error)); }
+  }
+  // Bound retries during outages and leave remaining receipts visible on the dashboard.
+  for (const item of pending.slice(0, 8)) {
+    await retry(item);
+    if (failures.length) break;
+  }
+  async function append(folder, period) {
+    if (folder === "Daily" && retryDaily) return;
+    const key = marker + folder;
+    if (folder !== "Daily" && localStorage.getItem(key) === period) return;
+    const name = "teach-today-" + folder.toLowerCase() + "-" + period + "-" + mode + "-" + stamp + ".json";
+    const parent = await ttDriveNamedFolder(folder, root);
+    const file = await ttDriveUploadMultipart({ name, parents: [parent], mimeType: blob.type }, blob);
+    await ttVerifyDriveBackup(file, digest, name);
+    verified.push({ folder, name, id: file.id });
+    if (verified.length === 1) pending.push(checkpoint);
+    persist(); // A restart after any verified destination must retain its ID and digest.
+    localStorage.setItem(key, period);
+    if (folder === "Daily") {
+      localStorage.setItem("teachToday.lastIndependentDriveAt", new Date().toISOString());
+      localStorage.setItem("teachToday.lastIndependentDriveSha256", digest);
+    }
+  }
+  // A failed daily upload must not prevent a weekly or monthly anchor.
+  for (const [folder, period] of [["Daily", date], ["Weekly", week], ["Monthly", date.slice(0, 7)]]) {
+    try { await append(folder, period); }
+    catch (error) { failures.push(folder + " – " + ttFriendlyDriveError(error)); }
+  }
+  if (verified.length) await retry(checkpoint);
+  if (pending.length) failures.unshift(pending.length + " recovery index entries pending");
+  if (failures.length) {
+    localStorage.setItem("teachToday.driveStatus", "Backup incomplete. " + failures.join(" · "));
+    throw new Error(failures.join(" · "));
+  }
   localStorage.setItem("teachToday.lastIndependentDriveRevision", revisionId);
-  localStorage.setItem("teachToday.lastIndependentDriveAt", new Date().toISOString());
-  localStorage.setItem("teachToday.lastIndependentDriveDate", names.daily.slice("teach-today-daily-".length, -".json".length));
-  localStorage.setItem("teachToday.lastIndependentDriveSha256", digest);
-  localStorage.setItem("teachToday.driveStatus", "Google Drive Daily and Weekly backups verified. Automatic backups are enabled.");
+  localStorage.setItem("teachToday.lastIndependentDriveDate", date);
+  localStorage.setItem("teachToday.driveStatus", "Drive checkpoint and recovery index verified.");
+  try { await ttSaveIndependentDriveReports(root, artifact.appState, artifact.exportedAt); }
+  catch (error) {
+    localStorage.setItem("teachToday.driveStatus", "Checkpoint verified. Reports need attention. " + ttFriendlyDriveError(error));
+  }
 }
 
 function ttNativeBackupAvailable() {
@@ -17390,6 +17524,13 @@ function ttSaveIndependentNativeBackup(content, digest, names, revisionId) {
     function onResult(event) {
       if (event.detail?.requestId !== requestId) return;
       cleanup();
+      try {
+        if (event.detail.usage) {
+          localStorage.setItem("teachToday.nativeHistoryUsage", JSON.stringify({
+            ...event.detail.usage, checked: new Date().toISOString()
+          }));
+        }
+      } catch { /* Diagnostics must not change backup success. */ }
       if (!event.detail.ok) {
         reject(new Error(event.detail.error || "The iPad Files backup failed."));
         return;
@@ -17424,10 +17565,10 @@ function ttSaveIndependentNativeBackup(content, digest, names, revisionId) {
 }
 
 async function ttEnsureIndependentBackups(_unusedSource, options = {}) {
-  if (ttIndependentBackupInFlight) await ttIndependentBackupInFlight;
   const artifact = ttLocalBackupArtifact();
   const content = JSON.stringify(artifact);
-  const revisionId = ttLocalBackupSignature(artifact);
+  // Ignore only the export clock. A same-length correction must still make a new copy.
+  const revisionId = ttLocalBackupSignature({ ...artifact, exportedAt: "" });
   const needsNative = ttIsNativeIpadShell() && (
     options.force
     || localStorage.getItem("teachToday.lastIndependentNativeDate") !== ttBackupDateKey()
@@ -17440,53 +17581,79 @@ async function ttEnsureIndependentBackups(_unusedSource, options = {}) {
     || localStorage.getItem("teachToday.lastIndependentDriveRevision") !== revisionId
   );
   if (!needsNative && !needsDrive) return;
-  ttIndependentBackupBusy = true;
-  ttIndependentBackupInFlight = (async () => {
-    const now = new Date();
-    const names = {
-      daily: `teach-today-daily-${ttBackupDateKey(now)}.json`,
-      weekly: `teach-today-weekly-${ttBackupWeekKey(now)}.json`
+  // Allocate order at capture, before any await. Each destination has its own
+  // ordered writer. A late Drive result still belongs to that Drive revision.
+  const request = {};
+  ttEnsureIndependentBackups.latest = request;
+  function outcome(destination, failed) {
+    try {
+      localStorage.setItem("teachToday.backupOutcome." + destination,
+        JSON.stringify({ revisionId, exportedAt: artifact.exportedAt, failed }));
+    } catch { /* A full diagnostic store must not change a verified file result. */ }
+  }
+  const now = new Date(artifact.exportedAt);
+  const names = {
+    daily: "teach-today-daily-" + ttBackupDateKey(now) + ".json",
+    weekly: "teach-today-weekly-" + ttBackupWeekKey(now) + ".json"
+  };
+  const hash = ttSha256Hex(content);
+  const failures = [];
+  const jobs = [];
+  let nativePath = names.daily;
+  if (needsNative) {
+    const write = async () => {
+      const result = await ttSaveIndependentNativeBackup(content, await hash, names, revisionId);
+      nativePath = result.dailyPath || names.daily;
     };
-    const digest = await ttSha256Hex(content);
-    const failures = [];
-    const jobs = [];
-    if (needsNative) jobs.push(ttSaveIndependentNativeBackup(content, digest, names, revisionId).catch((error) => failures.push(`iPad Files: ${error.message}`)));
-    if (needsDrive) {
-      try {
-        const authorized = await ttEnsureDrivePermission({ interactive: Boolean(options.requestDrivePermission) });
-        if (!authorized) throw new Error("Google Drive needs permission. Open Records and tap Connect Google Drive backup.");
-        jobs.push(ttSaveIndependentDriveBackup(content, names, revisionId, digest).catch((error) => failures.push(`Google Drive: ${ttFriendlyDriveError(error)}`)));
-      } catch (error) {
-        failures.push(`Google Drive: ${ttFriendlyDriveError(error)}`);
-      }
+    ttNativeBackupTail = Promise.resolve(ttNativeBackupTail).then(write)
+      .then(() => outcome("native", false), error => {
+        outcome("native", true);
+        failures.push("iPad Files: " + error.message);
+      });
+    jobs.push(ttNativeBackupTail);
+  }
+  if (needsDrive) {
+    const upload = async () => {
+      const authorized = await ttEnsureDrivePermission({ interactive: Boolean(options.requestDrivePermission) });
+      if (!authorized) throw new Error("Google Drive needs permission. Open Records and tap Connect Google Drive backup.");
+      await ttSaveIndependentDriveBackup(content, names, revisionId, await hash);
+    };
+    ttDriveBackupTail = Promise.resolve(ttDriveBackupTail).then(upload)
+      .then(() => outcome("drive", false), error => {
+        outcome("drive", true);
+        failures.push("Google Drive: " + ttFriendlyDriveError(error));
+      });
+    jobs.push(ttDriveBackupTail);
+  }
+  const digest = await hash;
+  await Promise.all(jobs);
+  const nativeError = failures.find(failure => failure.startsWith("iPad Files:"));
+  if (ttEnsureIndependentBackups.latest !== request) {
+    // Refresh individual destination indicators only. Keep the current banner,
+    // toast, digest and verification time together, even after a late failure.
+    if (typeof ttRenderDataCenter === "function") ttRenderDataCenter();
+    if (options.requireNative && nativeError) throw new Error(nativeError);
+    return;
+  }
+  if (failures.length) {
+    const nativeFailed = Boolean(nativeError);
+    const safeLocalPrefix = needsNative && !nativeFailed
+      ? `iPad backup verified (${nativePath}). `
+      : "";
+    ttSetIndependentBackupStatus(`${safeLocalPrefix}Backup needs attention. ${failures.join(" ")}`, { notify: true });
+    if (options.requireNative && nativeError) throw new Error(nativeError);
+  } else {
+    const destinations = [needsNative ? "iPad Files" : "", needsDrive ? "Google Drive" : ""].filter(Boolean).join(" and ");
+    const verifiedAt = new Date();
+    const nativeDetail = needsNative
+      ? ` Daily file verified ${formatDateTime(verifiedAt)} (${nativePath}).`
+      : "";
+    try {
+      localStorage.setItem("teachToday.lastIndependentBackupSha256", digest);
+    } catch {
+      // The verified Files and Drive copies do not depend on this marker.
     }
-    await Promise.all(jobs);
-    if (failures.length) {
-      const nativeFailed = failures.some((failure) => failure.startsWith("iPad Files:"));
-      const safeLocalPrefix = needsNative && !nativeFailed
-        ? `iPad backup verified (${names.daily}). `
-        : "";
-      ttSetIndependentBackupStatus(`${safeLocalPrefix}Backup needs attention. ${failures.join(" ")}`, { notify: true });
-      if (options.requireNative && nativeFailed) throw new Error(failures.find((failure) => failure.startsWith("iPad Files:")));
-    } else {
-      const destinations = [needsNative ? "iPad Files" : "", needsDrive ? "Google Drive" : ""].filter(Boolean).join(" and ");
-      const verifiedAt = new Date();
-      const nativeDetail = needsNative
-        ? ` Daily file verified ${formatDateTime(verifiedAt)} (${names.daily}).`
-        : "";
-      try {
-        localStorage.setItem("teachToday.lastIndependentBackupSha256", digest);
-      } catch {
-        // The verified Files and Drive copies do not depend on this marker.
-      }
-      ttSetIndependentBackupStatus(`Exact local snapshot verified in ${destinations}: ${ttBackupSummaryText(artifact.evidenceSummary)}.${nativeDetail}`, { success: true, notify: options.manual });
-    }
-  })();
-  try {
-    await ttIndependentBackupInFlight;
-  } finally {
-    ttIndependentBackupInFlight = null;
-    ttIndependentBackupBusy = false;
+    ttSetIndependentBackupStatus(`Exact local snapshot verified in ${destinations}: ${ttBackupSummaryText(artifact.evidenceSummary)}.${nativeDetail}`, { success: true, notify: options.manual });
   }
 }
 
@@ -17501,8 +17668,9 @@ async function ttRunIndependentBackup(options = {}) {
 
 async function ttRunNativeBackupNow() {
   if (!ttStageLocalOnlyMode()) return ttRunIndependentBackup();
-  ttSetIndependentBackupStatus("Saving a complete Stage backup to iPad Files…");
-  await ttBackupCurrentStageState({ force: true, manual: true, nativeOnly: true });
+  const drive = localStorage.getItem(ttIndependentBackupEnabledKey) === "true";
+  ttSetIndependentBackupStatus(drive ? "Saving to iPad and Drive…" : "Saving to iPad only. Drive is off.");
+  await ttEnsureIndependentBackups(null, { force: true, manual: true });
 }
 
 async function ttDriveCreateMetadata(metadata) {
@@ -23203,6 +23371,20 @@ window.addEventListener("resize", ttQueueStudentDisplayFollowSync, { passive: tr
 ttRender();
 if (!ttLoadedPlan) ttShowHomeScreen();
 if (ttStageLocalOnlyMode()) {
+  // Batch rapid classroom edits. A continuous edit session still gets a checkpoint.
+  let idleTimer, deadlineTimer;
+  function checkpointAfterEdits() {
+    clearTimeout(idleTimer);
+    clearTimeout(deadlineTimer);
+    deadlineTimer = null;
+    ttQueueStageNativeBackup({ immediate: true }).catch(error =>
+      ttSetIndependentBackupStatus("Backup needs attention. " + error.message, { notify: true }));
+  }
+  window.addEventListener("teachTodayStateSaved", () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(checkpointAfterEdits, 60000);
+    if (!deadlineTimer) deadlineTimer = setTimeout(checkpointAfterEdits, 15 * 60000);
+  });
   setTimeout(() => ttQueueStageNativeBackup({ immediate: true }).catch(() => {}), 5000);
   setTimeout(() => ttEnsureStageStorageReady().catch(() => {}), 7000);
 }

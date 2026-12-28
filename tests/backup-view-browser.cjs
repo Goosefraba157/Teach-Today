@@ -34,6 +34,12 @@ const fixture = {
     const requests = [];
     await context.route("**/*", route => {
       requests.push(route.request().url());
+      if (process.env.TT_VIEWER_OFFLINE) {
+        const url = new URL(route.request().url());
+        const name = url.pathname.slice(1);
+        if (url.origin !== base.origin || !["BackupView.html", "backup-view.js", "backup-view.css"].includes(name)) return route.abort();
+        return route.fulfill({ path: name });
+      }
       return new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort();
     });
     await context.addInitScript(() => {
@@ -49,7 +55,32 @@ const fixture = {
     await page.getByRole("status").filter({ hasText: "made by the iPad Stage app" }).waitFor();
     assert.equal(await page.locator("#backup-view").isHidden(), true);
 
+    const legacy = structuredClone(fixture);
+    delete legacy.appState.attendanceSessions["fictional-a"]["2026-12-23"].attendanceByStudentId;
+    await upload(legacy);
+    await page.locator("#compare-panel summary").click();
+    const later = structuredClone(legacy);
+    later.exportedAt = "2026-12-23T19:05:00.000Z";
+    later.appState.attendanceSessions["fictional-a"]["2026-12-23"].attendance["Ada Example"] = true;
+    const compare = data => page.locator("#compare-file").setInputFiles({ name: "later.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+    await compare(later);
+    await page.locator("#compare-summary").getByText(/differences/).waitFor({timeout:3000});
+    assert.match(await page.locator("#compare-results").textContent(), /present no → yes/);
+    delete later.appState.groups[0].studentIds;
+    delete later.appState.masterRecords[0].id;
+    await compare(later);
+    await page.locator("#compare-summary").getByText(/Incomplete/).waitFor({timeout:3000});
     await upload(fixture);
+    await page.locator("#compare-panel summary").click();
+    const corrected = structuredClone(fixture);
+    corrected.exportedAt = "2026-12-23T19:10:00.000Z";
+    corrected.appState.masterRecords[0].correct = 15;
+    corrected.appState.attendanceSessions["fictional-a"]["2026-12-23"].attendanceByStudentId["fictional-ada"] = false;
+    await page.locator("#compare-file").setInputFiles({ name: "new.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(corrected)) });
+    await page.locator("#compare-results").getByText(/correct 13 → 15/).waitFor();
+    assert.match(await page.locator("#compare-results").textContent(), /present yes → no/);
+    assert.doesNotMatch(await page.locator("#compare-results").textContent(), /fictional-ada|Ada Example/);
+    await page.locator("#compare-panel summary").click();
     await page.getByText("22 saved lessons", { exact: false }).waitFor();
     assert.equal(await page.locator("#backup-date").getAttribute("datetime"), anchor);
     assert.equal(await page.locator(".record").count(), 20);

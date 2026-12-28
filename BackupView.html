@@ -9,7 +9,7 @@
     <title>iPad Backup Viewer · Teach Today</title>
     <link rel="icon" href="assets/morrocoy-logo.png">
     <link rel="stylesheet" href="backup-view.css?v=1">
-    <script src="backup-view.js?v=1" defer></script>
+    <script src="backup-view.js?v=3" defer></script>
   </head>
   <body>
     <header class="app-header">
@@ -40,6 +40,15 @@
           </div>
           <button id="close-backup" type="button" class="secondary-button">Close backup</button>
         </div>
+        <details class="content-panel" id="compare-panel">
+          <summary>Compare saved copies</summary>
+          <p class="file-help">Choose a second Stage backup from the same class. Compare saved scores, lesson fields and attendance by ID. Changes between checkpoints may not appear.</p>
+          <label class="open-button" for="compare-file">Choose second backup
+            <input id="compare-file" type="file" accept=".json,application/json">
+          </label>
+          <p id="compare-summary" aria-live="polite"></p>
+          <ol id="compare-results"></ol>
+        </details>
         <div class="content-panel">
           <nav class="view-switch" aria-label="Classroom views">
             <button type="button" data-view="lessons" aria-pressed="true">Lessons</button>

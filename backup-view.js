@@ -58,7 +58,7 @@
     const state = artifact?.appState;
     if (artifact?.kind !== "TeachTodayBackup" || artifact.version !== 3 || artifact.source?.type !== "local-device-state"
         || artifact.source.mode !== "stage-local" || !object(state)) {
-      throw new Error("Choose a Daily or Weekly JSON backup made by the iPad Stage app.");
+      throw new Error("Choose a Daily, Weekly or Monthly JSON backup made by the iPad Stage app.");
     }
     if (!Number.isFinite(timestamp(artifact.exportedAt)) || !Array.isArray(state.groups)
         || !Array.isArray(state.masterRecords) || !Array.isArray(state.rosterStudents)
@@ -75,7 +75,7 @@
     if (!Object.entries(counts).every(([key, count]) => own(artifact.evidenceSummary, key) === count)) {
       throw new Error("The backup’s saved record counts do not match. Choose another verified iPad backup.");
     }
-    return { exportedAt: artifact.exportedAt, counts, ...project(state) };
+    return { exportedAt: artifact.exportedAt, counts, comparison: comparisonRows(state), ...project(state) };
   }
 
   function project(state) {
@@ -262,7 +262,111 @@
     status.hidden = !value;
   }
 
+  // Only stable IDs participate. Names are for display and never become join keys.
+  function comparisonRows(state) {
+    const rows = new Map();
+    let uncovered = 0;
+    const roster = new Map(state.rosterStudents.filter(object).map(row =>
+      [row.studentId, shortName(row.displayName || row.name)]));
+    const student = id => roster.get(id) || "Student";
+    function add(key, label, fields) {
+      const id = JSON.stringify(key);
+      rows.set(id, rows.has(id) ? null : { label, fields });
+    }
+    for (const kind of ["masterRecords", "readingFluencyRecords"]) {
+      for (const row of list(state[kind])) {
+        if (!text(row?.id)) { uncovered++; continue; }
+        const label = kind === "masterRecords" ? "Score" : "Fluency";
+        add([kind, row.id], student(row.studentId) + " · " + label + " · " + displayDate(dateOf(row)), row);
+      }
+    }
+    for (const group of state.groups) {
+      for (const row of list(group.history)) {
+        if (!text(row?.id)) { uncovered++; continue; }
+        add(["lesson", group.id, row.id], "Lesson " + (row.lessonNumber || "") + " · " + displayDate(dateOf(row)), row);
+      }
+      for (const [day, session] of Object.entries(own(state.attendanceSessions, group.id) || {})) {
+        const marks = new Map();
+        const aliases = new Set();
+        const ids = group.studentIds || {};
+        for (const [name, present] of Object.entries(session?.attendance || {})) {
+          const id = text(own(ids, name));
+          if (!id || typeof present !== "boolean" || aliases.has(id)
+              || Object.values(ids).filter(value => value === id).length !== 1) {
+            uncovered++;
+            continue;
+          }
+          aliases.add(id);
+          marks.set(id, present);
+        }
+        for (const [id, present] of Object.entries(session?.attendanceByStudentId || {})) {
+          if (!text(id) || typeof present !== "boolean") { uncovered++; continue; }
+          // Stable marks are authoritative, as in the attendance viewer.
+          if (marks.has(id) && marks.get(id) !== present) uncovered++;
+          marks.set(id, present);
+        }
+        for (const [id, present] of marks) {
+          add(["attendance", group.id, day, id], student(id) + " · " + displayDate(day), { present });
+        }
+      }
+    }
+    for (const [groupId, days] of Object.entries(state.attendanceSessions || {})) {
+      if (!state.groups.some(group => group.id === groupId)) uncovered += Object.keys(days || {}).length;
+    }
+    return { rows, uncovered };
+  }
+
+  function compareCopies(first, second) {
+    const [before, after] = [first, second].sort((a, b) => timestamp(a.exportedAt) - timestamp(b.exportedAt));
+    if (timestamp(before.exportedAt) === timestamp(after.exportedAt)) throw new Error("Choose two different backup times.");
+    const rows = [];
+    const visible = new Set(["correct", "total", "wcpm", "present", "status", "lessonNumber", "scheduledDate"]);
+    const format = value => value === undefined ? "unset" : value === true ? "yes" : value === false ? "no" : String(value).slice(0, 60);
+    let missing = before.comparison.uncovered + after.comparison.uncovered;
+    for (const id of new Set([...before.comparison.rows.keys(), ...after.comparison.rows.keys()])) {
+      const a = before.comparison.rows.get(id), b = after.comparison.rows.get(id);
+      if (a === null || b === null) { missing++; continue; }
+      if (!a || !b) { rows.push((a || b).label + (a ? " · Only in earlier copy" : " · Only in later copy")); continue; }
+      const changed = [];
+      for (const field of new Set([...Object.keys(a.fields), ...Object.keys(b.fields)])) {
+        const left = own(a.fields, field), right = own(b.fields, field);
+        if (JSON.stringify(left) === JSON.stringify(right)) continue;
+        if (visible.has(field)) changed.push(field + " " + format(left) + " → " + format(right));
+        else if (!/id$|name|student|savedAt|updatedAt/i.test(field)) changed.push(field + " changed");
+      }
+      if (changed.length) rows.push(b.label + " · " + changed.join(", "));
+    }
+    byId("compare-summary").textContent = displayDate(before.exportedAt, true) + " → " + displayDate(after.exportedAt, true)
+      + (missing ? " · Incomplete comparison. " + missing + " unresolved marks or records. Review both copies." : "")
+      + (missing && !rows.length ? "" : " · " + rows.length + " differences in compared records") + (rows.length > 200 ? " (first 200 shown)" : "");
+    byId("compare-results").replaceChildren(...rows.slice(0, 200).map(row => element("li", row)));
+  }
+
+  function clearComparison() {
+    byId("compare-file").value = "";
+    byId("compare-results").replaceChildren();
+    byId("compare-summary").textContent = "";
+    byId("compare-panel").open = false;
+  }
+
+  byId("compare-file").addEventListener("change", async event => {
+    const file = event.target.files?.[0];
+    if (!file || !model) return;
+    const current = ++request;
+    event.target.value = "";
+    byId("compare-results").replaceChildren();
+    byId("compare-summary").textContent = "Comparing copies…";
+    try {
+      if (file.size > maxFileSize) throw new Error("Choose a smaller backup.");
+      const content = await file.text();
+      if (current === request) compareCopies(model, loadBackup(content));
+    } catch (error) {
+      if (current === request) byId("compare-summary").textContent = error.message;
+    }
+  });
+
   function showBackup(next) {
+    clearComparison();
     model = next;
     shown = pageSize;
     selectedView = "lessons";
@@ -281,6 +385,7 @@
 
   function closeBackup() {
     request += 1;
+    clearComparison();
     model = null;
     studentOptions = [];
     fileInput.value = "";
