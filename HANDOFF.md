@@ -8,6 +8,9 @@
 ## Last Updated
 2026-12-28
 
+- Logos issue #4, branch logos/backup-history from 47d18c9. Stage backup history, manual destinations, Records health, viewer comparison, service worker and Swift append writer prepared for review. Tests with fictional data only. No live data, deployment, migration or Firebase changes. No second Drive configured.
+- Next, Original should review the PR and test a separate disposable Stage build with fictional data, including offline reconnect, low disk, cold launch, timed writes, Drive readback and opening older snapshots. Do not install over the classroom app. Native history requires an updated Stage binary. Older builds still replace local date files. See AGENTS.md for recovery. Verified 51 targeted Node tests, offline phone comparison, dashboard at 390/820 pixels and an extracted Swift writer drill with fictional files. Real device, live Drive and full native build remain unverified.
+
 - Logos added task ownership and interrupted-session instructions on `logos/task-handoffs-20261228` from bf78690 (issue #2). Documentation only. Deployment and migration status unchanged. PR #3 incorporates the recovery guidance from PR #1 with separate checkouts. Original verified f8d73c3 and returned ownership to Logos on issue #2. After integration, fetch main in each independent checkout before starting a new task. Preserve dirty checkouts. Next, review Stage local saves and backup safeguards read-only. For active assignments, check each task issue and its verified branch checkpoint.
 
 ### 2026-12-23

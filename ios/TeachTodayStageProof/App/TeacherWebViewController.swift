@@ -42,7 +42,7 @@ final class TeacherWebViewController: UIViewController {
         configuration.allowsInlineMediaPlayback = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         configuration.userContentController.addUserScript(WKUserScript(
-            source: "document.documentElement.dataset.teachTodayNative = 'ipad'; document.documentElement.dataset.teachTodayNativeBackup = '1'; document.documentElement.dataset.teachTodayNativeDocuments = '1'; document.documentElement.dataset.teachTodayNativePdfViewer = '1'; document.documentElement.dataset.teachTodayNativeDrive = '1';",
+            source: "document.documentElement.dataset.teachTodayNative = 'ipad'; document.documentElement.dataset.teachTodayNativeBackup = '1'; document.documentElement.dataset.stageHistory = '1'; document.documentElement.dataset.teachTodayNativeDocuments = '1'; document.documentElement.dataset.teachTodayNativePdfViewer = '1'; document.documentElement.dataset.teachTodayNativeDrive = '1';",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
@@ -255,22 +255,32 @@ final class TeacherWebViewController: UIViewController {
             let backupRoot = documents.appendingPathComponent("Backups", isDirectory: true)
             let dailyFolder = backupRoot.appendingPathComponent("Daily", isDirectory: true)
             let weeklyFolder = backupRoot.appendingPathComponent("Weekly", isDirectory: true)
-            try FileManager.default.createDirectory(at: dailyFolder, withIntermediateDirectories: true)
-            try FileManager.default.createDirectory(at: weeklyFolder, withIntermediateDirectories: true)
-            let dailyURL = dailyFolder.appendingPathComponent(dailyName)
-            let weeklyURL = weeklyFolder.appendingPathComponent(weeklyName)
-            try data.write(to: dailyURL, options: .atomic)
-            try data.write(to: weeklyURL, options: .atomic)
-            guard try Data(contentsOf: dailyURL) == data,
-                  try Data(contentsOf: weeklyURL) == data
-            else { throw BackupError.verificationFailed }
+            // Keep the old bridge contract, including validation of both date keys.
+            // The native writer owns the suffix. No caller may supply a path.
+            let stamp = String(Int64(Date().timeIntervalSince1970 * 1000))
+            let historyName = String(dailyName.dropLast(5)) + "-" + stamp + "-" + UUID().uuidString + ".json"
+            let anchorName = String(weeklyName.dropLast(5)) + "-anchor.json"
+            let weeklyURL = weeklyFolder.appendingPathComponent(anchorName)
+            var failures = [String]()
+            do {
+                try Self.appendCheckpoint(data, to: dailyFolder.appendingPathComponent(historyName))
+            } catch { failures.append("Daily: " + error.localizedDescription) }
+            do {
+                if !FileManager.default.fileExists(atPath: weeklyURL.path) {
+                    try Self.appendCheckpoint(data, to: weeklyURL)
+                }
+            } catch { failures.append("Weekly: " + error.localizedDescription) }
+            guard failures.isEmpty else {
+                dispatchBackupResult(["requestId": requestId, "ok": false, "error": failures.joined(separator: " ")])
+                return
+            }
 
             dispatchBackupResult([
                 "requestId": requestId,
                 "ok": true,
                 "bytes": data.count,
-                "dailyPath": "Backups/Daily/\(dailyName)",
-                "weeklyPath": "Backups/Weekly/\(weeklyName)"
+                "dailyPath": "Backups/Daily/\(historyName)",
+                "weeklyPath": "Backups/Weekly/\(anchorName)"
             ])
         } catch {
             dispatchBackupResult([
@@ -429,6 +439,25 @@ final class TeacherWebViewController: UIViewController {
         }
     }
 
+    private static func appendCheckpoint(_ data: Data, to url: URL) throws {
+        let manager = FileManager.default
+        let folder = url.deletingLastPathComponent()
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Reserve space for classroom saves. Never prune history automatically.
+        let attributes = try manager.attributesOfFileSystem(forPath: folder.path)
+        if let free = attributes[.systemFreeSize] as? NSNumber,
+           free.int64Value < Int64(data.count) + 512 * 1024 * 1024 {
+            throw BackupError.lowSpace
+        }
+        let pending = folder.appendingPathComponent("." + UUID().uuidString + ".pending")
+        defer { try? manager.removeItem(at: pending) }
+        try data.write(to: pending, options: .withoutOverwriting)
+        guard try Data(contentsOf: pending) == data else { throw BackupError.verificationFailed }
+        // Same-directory move refuses an existing target, including a racing writer.
+        try manager.moveItem(at: pending, to: url)
+        guard try Data(contentsOf: url) == data else { throw BackupError.verificationFailed }
+    }
+
     private static func isAllowedBackupName(_ name: String, prefix: String) -> Bool {
         guard name.hasPrefix(prefix), name.hasSuffix(".json"), name.count == prefix.count + 10 + 5 else { return false }
         let datePart = name.dropFirst(prefix.count).dropLast(5)
@@ -467,10 +496,11 @@ final class TeacherWebViewController: UIViewController {
 }
 
 private enum BackupError: LocalizedError {
-    case invalidRequest, invalidFileName, invalidPayload, hashMismatch, verificationFailed
+    case invalidRequest, invalidFileName, invalidPayload, hashMismatch, verificationFailed, lowSpace
 
     var errorDescription: String? {
         switch self {
+        case .lowSpace: return "Low iPad space. Free space outside Teach Today before backing up again."
         case .invalidRequest: return "The backup request was incomplete."
         case .invalidFileName: return "The backup file name was not allowed."
         case .invalidPayload: return "The backup did not contain valid Teach Today data."
