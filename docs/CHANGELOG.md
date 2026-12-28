@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-28
+
+- Added task ownership, checkpoint verification and safe takeover steps for Original and Logos. Verified a two-account review and return on issue #2. Combined the recovery guidance from PR #1 with separate checkouts and a review-only handoff. No application or live data changes.
+
 ## 2026-12-23
 
 - Added a read-only iPad Backup Viewer in browser Records. It opens a selected Stage Daily or Weekly JSON in tab memory, shows its date, and displays lessons, student records, and attendance. All 253 Node checks passed. Published in `d8b400e` with seven matching hosted assets and a passing phone-sized browser test using fictional data. No changes to live data or backups.

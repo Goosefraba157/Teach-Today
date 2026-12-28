@@ -6,7 +6,11 @@
 ---
 
 ## Last Updated
-2026-12-23
+2026-12-28
+
+- Logos added task ownership and interrupted-session instructions on `logos/task-handoffs-20261228` from bf78690 (issue #2). Documentation only. Deployment and migration status unchanged. PR #3 incorporates the recovery guidance from PR #1 with separate checkouts. Original verified f8d73c3 and returned ownership to Logos on issue #2. After integration, fetch main in each independent checkout before starting a new task. Preserve dirty checkouts. Next, review Stage local saves and backup safeguards read-only. For active assignments, check each task issue and its verified branch checkpoint.
+
+### 2026-12-23
 
 - V1 release `20261223-backup-view-1` adds **Records → View iPad backup** and the standalone [iPad Backup Viewer](https://goosefraba157.github.io/Teach-Today/BackupView.html). The page displays the snapshot date and lets the teacher browse group lessons, student records, and attendance. It checks the Stage source and saved record counts before displaying the file. The selected copy stays in tab memory. The native app, live records, Google Drive backups, and Firebase paths and rules are untouched. All 253 Node checks passed. Published in `d8b400e` via Pages run `51522162044`. All seven public responses matched the tested files, and the phone-sized Chromium viewer test passed locally and on the public site with fictional records. Physical iPhone and its Files picker are pending teacher verification. Exact next step: on iPhone Safari, open the viewer and choose the newest Stage Daily JSON from **Browse → Google Drive → Teach Today Backups → Daily**. The date shown is the backup date. Automatic refresh and live read-only sync are still pending.
 

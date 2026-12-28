@@ -13,6 +13,24 @@ Before changing code or data:
 
 `HANDOFF.md` is the canonical current-state file. Do not create another project-state, status, or handoff document. If an older note conflicts with it, follow `HANDOFF.md` and record the conflict there.
 
+## Sharing work between Original and Logos
+
+1. Before editing, read the latest main and task handoffs, inspect local changes read-only, and check open GitHub issues, branches and pull requests for overlap. Use one issue per task. Record the account label (Original or Logos), goal, intended files, behavior or data formats, base commit and branch. Recheck the thread after claiming. If claims conflict or GitHub is unavailable, keep overlapping work read-only until ownership is clear.
+2. Each account writes only in its own clean clone or worktree on a dedicated task branch. Never switch, clean, stash or reset another checkout. Coordinate shared documentation edits against current main before merging. Keep independent work in separate pull requests.
+3. Checkpoint early, after each useful increment, before long operations and before pausing. Update the task branch's HANDOFF.md with completed work, remaining steps, checks and deployment state. Review the staged diff for private material, commit only intended safe files and push to the task branch. Verify the remote commit before posting this short issue update:
+
+   > Owner | active / paused / ready for takeover / done | branch and verified SHA | checks passed, failed or pending | outstanding local work (summary only) | next safe action
+
+4. A usage limit may interrupt work without a final update. Silence alone never transfers ownership. Resume when the owner explicitly releases the task or the user confirms the previous session stopped and requests takeover. Check the latest issue, PR, remote commit and available local changes again. Record the transfer in the issue and recheck for competing claims. A returning session must check ownership before writing or pushing again.
+5. Continue from the verified task commit on a new branch. Preserve unpublished work in place. If needed, inspect it read-only and port only reviewed, relevant, non-private changes. If the checkpoint is missing or conflicts with local work, resolve the gap before proceeding. Recheck unfinished tests and external operations before retrying. Never infer permission to merge, deploy or modify live records from a handoff. Original handles integration and deployment unless the user reassigns them.
+
+### Resuming after an interruption
+
+- In your own checkout inspect `git status --short --branch`, `git diff --stat`, `git diff --cached --stat` and recent commits. Fetch without changing working files. In another account's checkout use read-only inspection only. Never pull over unfinished work.
+- Compare the user's goal, the latest handoff, Git history, working files and test results. GitHub cannot show unpublished edits or private conversations. If several next steps remain plausible, ask for the missing detail. Preserve verified progress.
+- In each checkpoint include the goal, branch and base, changed files, completed and pending work, test results, blockers, deployment state and exact next safe action. Mark unverified results explicitly. Keep private details, chat logs, credentials and proprietary material out of shared notes. Never deploy to synchronize accounts.
+- For a review-only transfer, name the recipient and scope in the issue. The recipient checks the current branch SHA against the checkpoint, posts their account label and findings, and explicitly returns the task. If the SHA or owner changed, stop and reconcile. Review gives no permission to edit or merge.
+
 ## Product boundaries
 
 - V1 (`TeachToday.html` and its existing teacher/student/presenter flow) is the active product.
