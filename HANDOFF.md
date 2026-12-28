@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-28
 
-- Logos added task ownership and interrupted-session instructions on `logos/task-handoffs-20261228` from bf78690 (issue #2). Documentation only. Deployment and migration status unchanged. Next, review alongside PR #1 and reconcile with the latest main handoff before merging. For active assignments, check each task issue and its verified branch checkpoint.
+- Logos added task ownership and interrupted-session instructions on `logos/task-handoffs-20261228` from bf78690 (issue #2). Documentation only. Deployment and migration status unchanged. PR #3 incorporates the recovery guidance from PR #1 with separate checkouts. Next, Original should verify the latest checkpoint on issue #2, compare both PRs read-only and return the review there. Integration is pending. For active assignments, check each task issue and its verified branch checkpoint.
 
 ### 2026-12-23
 

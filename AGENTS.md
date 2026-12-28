@@ -24,6 +24,13 @@ Before changing code or data:
 4. A usage limit may interrupt work without a final update. Silence alone never transfers ownership. Resume when the owner explicitly releases the task or the user confirms the previous session stopped and requests takeover. Check the latest issue, PR, remote commit and available local changes again. Record the transfer in the issue and recheck for competing claims. A returning session must check ownership before writing or pushing again.
 5. Continue from the verified task commit on a new branch. Preserve unpublished work in place. If needed, inspect it read-only and port only reviewed, relevant, non-private changes. If the checkpoint is missing or conflicts with local work, resolve the gap before proceeding. Recheck unfinished tests and external operations before retrying. Never infer permission to merge, deploy or modify live records from a handoff. Original handles integration and deployment unless the user reassigns them.
 
+### Resuming after an interruption
+
+- In your own checkout inspect `git status --short --branch`, `git diff --stat`, `git diff --cached --stat` and recent commits. Fetch without changing working files. In another account's checkout use read-only inspection only. Never pull over unfinished work.
+- Compare the user's goal, the latest handoff, Git history, working files and test results. GitHub cannot show unpublished edits or private conversations. If several next steps remain plausible, ask for the missing detail. Preserve verified progress.
+- In each checkpoint include the goal, branch and base, changed files, completed and pending work, test results, blockers, deployment state and exact next safe action. Mark unverified results explicitly. Keep private details, chat logs, credentials and proprietary material out of shared notes. Never deploy to synchronize accounts.
+- For a review-only transfer, name the recipient and scope in the issue. The recipient checks the current branch SHA against the checkpoint, posts their account label and findings, and explicitly returns the task. If the SHA or owner changed, stop and reconcile. Review gives no permission to edit or merge.
+
 ## Product boundaries
 
 - V1 (`TeachToday.html` and its existing teacher/student/presenter flow) is the active product.
