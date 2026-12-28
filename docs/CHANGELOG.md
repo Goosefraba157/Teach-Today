@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-28
 
+- Added a simulator-only offline Stage generator and fictional correction drill on the Lab branch. Verified separate daily files, relaunch and a second-container recovery. No production file changes.
+
 - Protected newer backup warnings, timestamps and digests from late Drive completions. Added separate destination outcomes, dated disk readings and a safe stop when available iPad space is unknown. Added delayed-completion, display and reserve regressions.
 
 - Followed up on PR #5 review. Isolated native saves from Drive transfers, persisted outstanding verification receipts, compared legacy attendance with ambiguity warnings and added storage usage, growth and low-space indicators. Added fictional stall, restart, comparison and native writer regression coverage.
