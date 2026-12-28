@@ -257,3 +257,114 @@ test("a stalled Drive job cannot hold the Stage flush or ordered native queue", 
   try { assert.deepEqual(copies, [13, 15]); }
   finally { release(); await Promise.all([first, second]); }
 });
+
+function delayedStatusFixture(failNative, failDrive = false) {
+  const state = new Map([
+    ["enabled", "true"], ["teachToday.lastIndependentBackupAt", "previous-time"],
+    ["teachToday.lastIndependentBackupSha256", "previous-digest"]
+  ]);
+  let release, score = 13, displayed, clock = 0;
+  const stalled = new Promise(resolve => { release = resolve; });
+  const toasts = [];
+  const context = vm.createContext({
+    Date: class extends Date { constructor(value) { super(value ?? 1700000000000 + (++clock * 1000)); } },
+    ttNativeBackupTail: null, ttDriveBackupTail: null, ttIsNativeIpadShell: () => true,
+    ttIndependentBackupEnabledKey: "enabled", ttIndependentBackupStatusKey: "status",
+    localStorage: { getItem: key => state.get(key) ?? null, setItem: (key, value) => state.set(key, String(value)) },
+    ttRenderDataCenter: () => { displayed = state.get("status"); },
+    ttShowBackupToast: (message, kind) => toasts.push({ message, kind }),
+    ttBackupSummaryText: summary => "Score " + summary.score,
+    formatDateTime: date => date.toISOString(),
+    ttLocalBackupArtifact: () => ({ exportedAt: new Date().toISOString(), evidenceSummary: { score } }),
+    ttLocalBackupSignature: artifact => String(artifact.evidenceSummary.score),
+    ttBackupDateKey: () => "day", ttBackupWeekKey: () => "week",
+    ttSha256Hex: async data => "digest-" + JSON.parse(data).evidenceSummary.score,
+    ttSaveIndependentNativeBackup: async (_, digest, names, revision) => {
+      if (failNative && revision === "15") throw new Error("Low iPad space");
+      return { dailyPath: revision + ".json" };
+    },
+    ttEnsureDrivePermission: async () => true, ttFriendlyDriveError: error => error.message,
+    ttSaveIndependentDriveBackup: async () => { await stalled; if (failDrive) throw new Error("offline"); }
+  });
+  vm.runInContext(functionBody("ttSetIndependentBackupStatus","ttBackupEvidenceSummary") +
+    source.slice(source.indexOf("async function ttEnsureIndependentBackups("),
+      source.indexOf("async function ttRunIndependentBackup(")), context);
+  return {
+    save(value, nativeOnly) {
+      score = value;
+      return context.ttEnsureIndependentBackups(null, { force:true, manual:true, nativeOnly });
+    },
+    release, state,
+    result: () => ({ displayed, digest: state.get("teachToday.lastIndependentBackupSha256"),
+      time: state.get("teachToday.lastIndependentBackupAt"), toasts: [...toasts] })
+  };
+}
+
+for (const fail of [true, false]) {
+  test("late Drive 13 cannot replace " + (fail ? "native 15 low-space warning" : "native 15 success"), async () => {
+    const f = delayedStatusFixture(fail);
+    const older = f.save(13, false);
+    await new Promise(resolve => setImmediate(resolve));
+    await f.save(15, true);
+    const latest = f.result();
+    assert.match(latest.displayed, fail ? /Low iPad space/ : /Score 15/);
+    assert.equal(latest.digest, fail ? "previous-digest" : "digest-15");
+    assert.equal(latest.time === "previous-time", fail);
+    f.release();
+    await older;
+    assert.deepEqual(f.result(), latest);
+    assert.doesNotMatch(f.result().displayed, /Score 13|verified in iPad Files and Google Drive/);
+  });
+}
+
+test("delayed Drive failure remains separate from the newer iPad success", async () => {
+  const f = delayedStatusFixture(false, true);
+  const older = f.save(13, false);
+  await new Promise(resolve => setImmediate(resolve));
+  await f.save(15, true);
+  const latest = f.result();
+  f.release();
+  await older;
+  assert.deepEqual(f.result(), latest);
+  const drive = JSON.parse(f.state.get("teachToday.backupOutcome.drive"));
+  const native = JSON.parse(f.state.get("teachToday.backupOutcome.native"));
+  assert.deepEqual([drive.revisionId, drive.failed, native.revisionId, native.failed], ["13", true, "15", false]);
+});
+
+test("dashboard dates storage measurements and keeps each failed destination visible", () => {
+  const nodes = new Map();
+  function element() {
+    return { children: [], append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; } };
+  }
+  const ttById = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
+  const status = new Map();
+  const context = vm.createContext({
+    ttById, appState: {}, formatDateTime: () => "test time",
+    localStorage: { getItem: key => status.get(key) || null },
+    document: { createElement: element, documentElement: { dataset: { stageHistory: "1" } } }
+  });
+  vm.runInContext(functionBody("ttRenderBackupHealth", "ttRenderDataCenter"), context);
+  const display = () => {
+    context.ttRenderBackupHealth();
+    return Object.fromEntries(ttById("ttBackupDestinations").children.map(tile =>
+      [tile.children[1].textContent, tile.children[0].textContent]));
+  };
+  assert.equal(display()["Storage measured"], "Date unavailable");
+  assert.equal(display()["Free at measurement"], "Not measured");
+  const checked = "2025-04-15T15:20:00.000Z";
+  status.set("teachToday.nativeHistoryUsage", JSON.stringify({ checked, free: 600 * 1048576 }));
+  for (const destination of ["native", "drive"]) {
+    status.set("teachToday.backupOutcome." + destination, JSON.stringify({ failed: true, exportedAt: checked }));
+  }
+  assert.equal(display()["Storage measured"], new Date(checked).toLocaleString(undefined, {
+    year:"numeric", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"
+  }));
+  assert.match(ttById("ttHistoryNote").textContent, /iPad Files backup failed.*Drive backup failed.*Low space/);
+  status.set("teachToday.backupOutcome.drive", JSON.stringify({ failed:false }));
+  display();
+  assert.doesNotMatch(ttById("ttHistoryNote").textContent, /Drive backup failed/);
+  assert.match(ttById("ttHistoryNote").textContent, /iPad Files backup failed/);
+});

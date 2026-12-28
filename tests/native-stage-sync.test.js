@@ -86,7 +86,7 @@ test("Swift writer preserves corrections and measures the storage reserve", { sk
   const start = swift.indexOf("            let dailyFolder = backupRoot");
   const writer = swift.slice(start, swift.indexOf('            dispatchBackupResult([\n', start));
   const drill = `import Foundation
-enum BackupError: Error {case lowSpace, verificationFailed}
+enum BackupError: Error {case lowSpace, spaceUnknown, verificationFailed}
 struct Drill {
 let requestId = "test"
 func dispatchBackupResult(_ input: [String: Any]) { fatalError("writer failed") }
@@ -114,6 +114,7 @@ let usage = Self.historyUsage([root.appendingPathComponent("Daily"),root.appendi
 precondition(usage["total"] == Int64(2 * first.count + second.count))
 precondition(usage["count"] == 3 && usage["dailyBytes"] == Int64(first.count + second.count))
 let reserve:Int64 = 512 * 1024 * 1024
+precondition(!Self.hasBackupSpace(free:nil, bytes:10))
 precondition(!Self.hasBackupSpace(free:reserve + 9, bytes:10))
 precondition(Self.hasBackupSpace(free:reserve + 10, bytes:10))
 print("PASS Swift daily corrections, weekly anchor, collision refusal")

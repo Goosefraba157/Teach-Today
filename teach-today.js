@@ -4619,6 +4619,18 @@ function ttRenderBackupHealth() {
   const grid = ttById("ttBackupDestinations");
   let usage = {};
   try { usage = JSON.parse(get("nativeHistoryUsage") || "{}") || {}; } catch { /* Unknown. */ }
+  const checked = new Date(usage.checked || "");
+  const measured = Number.isFinite(checked.getTime());
+  const checkedLabel = measured ? checked.toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+  }) : "Date unavailable";
+  const warnings = [];
+  for (const [key, label] of [["native", "iPad Files"], ["drive", "Drive"]]) {
+    try {
+      const result = JSON.parse(get("backupOutcome." + key) || "null");
+      if (result?.failed) warnings.push(label + " backup failed for the " + time(result.exportedAt) + " checkpoint. Retry this destination.");
+    } catch { warnings.push(label + " status unavailable."); }
+  }
   const size = bytes => !Number.isFinite(bytes) ? "Not measured"
     : bytes >= 1073741824 ? (bytes / 1073741824).toFixed(2) + " GiB" : (bytes / 1048576).toFixed(1) + " MiB";
   grid.replaceChildren();
@@ -4629,9 +4641,10 @@ function ttRenderBackupHealth() {
     ["Drive month", get(prefix + "Monthly") || "Not verified"],
     ["Last Drive index entry", time(get(prefix + "Index"))],
     ["Index entries pending", pendingCount],
+    ["Storage measured", checkedLabel],
     ["iPad backup files · " + (usage.count ?? "unknown"), size(usage.total)],
-    ["Daily copies on last check date", size(usage.dailyBytes)],
-    ["iPad free space", size(usage.free)]
+    ["Daily copies at measurement", size(usage.dailyBytes)],
+    ["Free at measurement", size(usage.free)]
   ]) {
     const tile = document.createElement("article");
     const title = document.createElement("strong");
@@ -4642,10 +4655,11 @@ function ttRenderBackupHealth() {
     grid.append(tile);
   }
   const history = document.documentElement.dataset.stageHistory === "1";
-  const spaceNote = usage.free < 1073741824 ? "Low space. Free space outside Teach Today. " : "";
+  const spaceNote = warnings.map(message => message + " ").join("") + (usage.free < 1073741824
+    ? "Low space at last check. Free space outside Teach Today. " : "");
   ttById("ttHistoryNote").textContent = spaceNote + (history
     ? "Each checkpoint adds a full copy. Nothing is auto-deleted. The writer reserves 512 MiB. "
-      + (usage.checked ? "Space checked " + time(usage.checked) + ". " : "")
+      + (!Number.isFinite(usage.free) ? "Free space has not been measured. " : "")
     : "This Stage build replaces local daily and weekly files. Update Stage for local history. ")
     + (drive && appState.lastSavedAt && get(prefix + "SavedAt") !== appState.lastSavedAt
       ? "Latest save not yet confirmed in the Drive index. " : "")
@@ -17567,6 +17581,16 @@ async function ttEnsureIndependentBackups(_unusedSource, options = {}) {
     || localStorage.getItem("teachToday.lastIndependentDriveRevision") !== revisionId
   );
   if (!needsNative && !needsDrive) return;
+  // Allocate order at capture, before any await. Each destination has its own
+  // ordered writer. A late Drive result still belongs to that Drive revision.
+  const request = {};
+  ttEnsureIndependentBackups.latest = request;
+  function outcome(destination, failed) {
+    try {
+      localStorage.setItem("teachToday.backupOutcome." + destination,
+        JSON.stringify({ revisionId, exportedAt: artifact.exportedAt, failed }));
+    } catch { /* A full diagnostic store must not change a verified file result. */ }
+  }
   const now = new Date(artifact.exportedAt);
   const names = {
     daily: "teach-today-daily-" + ttBackupDateKey(now) + ".json",
@@ -17582,7 +17606,10 @@ async function ttEnsureIndependentBackups(_unusedSource, options = {}) {
       nativePath = result.dailyPath || names.daily;
     };
     ttNativeBackupTail = Promise.resolve(ttNativeBackupTail).then(write)
-      .catch(error => failures.push("iPad Files: " + error.message));
+      .then(() => outcome("native", false), error => {
+        outcome("native", true);
+        failures.push("iPad Files: " + error.message);
+      });
     jobs.push(ttNativeBackupTail);
   }
   if (needsDrive) {
@@ -17592,18 +17619,29 @@ async function ttEnsureIndependentBackups(_unusedSource, options = {}) {
       await ttSaveIndependentDriveBackup(content, names, revisionId, await hash);
     };
     ttDriveBackupTail = Promise.resolve(ttDriveBackupTail).then(upload)
-      .catch(error => failures.push("Google Drive: " + ttFriendlyDriveError(error)));
+      .then(() => outcome("drive", false), error => {
+        outcome("drive", true);
+        failures.push("Google Drive: " + ttFriendlyDriveError(error));
+      });
     jobs.push(ttDriveBackupTail);
   }
   const digest = await hash;
   await Promise.all(jobs);
+  const nativeError = failures.find(failure => failure.startsWith("iPad Files:"));
+  if (ttEnsureIndependentBackups.latest !== request) {
+    // Refresh individual destination indicators only. Keep the current banner,
+    // toast, digest and verification time together, even after a late failure.
+    if (typeof ttRenderDataCenter === "function") ttRenderDataCenter();
+    if (options.requireNative && nativeError) throw new Error(nativeError);
+    return;
+  }
   if (failures.length) {
-    const nativeFailed = failures.some((failure) => failure.startsWith("iPad Files:"));
+    const nativeFailed = Boolean(nativeError);
     const safeLocalPrefix = needsNative && !nativeFailed
       ? `iPad backup verified (${nativePath}). `
       : "";
     ttSetIndependentBackupStatus(`${safeLocalPrefix}Backup needs attention. ${failures.join(" ")}`, { notify: true });
-    if (options.requireNative && nativeFailed) throw new Error(failures.find((failure) => failure.startsWith("iPad Files:")));
+    if (options.requireNative && nativeError) throw new Error(nativeError);
   } else {
     const destinations = [needsNative ? "iPad Files" : "", needsDrive ? "Google Drive" : ""].filter(Boolean).join(" and ");
     const verifiedAt = new Date();

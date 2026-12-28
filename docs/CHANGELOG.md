@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-28
 
+- Protected newer backup warnings, timestamps and digests from late Drive completions. Added separate destination outcomes, dated disk readings and a safe stop when available iPad space is unknown. Added delayed-completion, display and reserve regressions.
+
 - Followed up on PR #5 review. Isolated native saves from Drive transfers, persisted outstanding verification receipts, compared legacy attendance with ambiguity warnings and added storage usage, growth and low-space indicators. Added fictional stall, restart, comparison and native writer regression coverage.
 
 - Prepared append-only daily Stage checkpoints, independent weekly anchors, Drive monthly archives and verification receipts. Added idle backup timing, destination-aware manual backup, Records health and read-only comparison of two Stage snapshots. Native history requires a new Stage build.

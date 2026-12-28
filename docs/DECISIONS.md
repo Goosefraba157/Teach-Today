@@ -11,6 +11,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Stage backup history (2026-12-28)
 
+- The newest requested checkpoint owns the overall result. Each destination independently retains its last outcome. Delayed verification of an earlier Drive file cannot advance the overall success time or replace a newer digest. The native writer must verify the 512 MiB reserve before writing a backup file.
+
 - Serialize native and Drive writes separately. Native-only checkpoints must never wait for network completion. Save pending receipt metadata in local storage after each verified Drive file and before advancing the archive marker. Retry against the original files on the next backup. A receipt verifies bytes, not the completeness of the underlying records. Always inspect backup folders if index coverage is uncertain.
 
 - Keep the existing local-device-state v3 JSON format. Capture full snapshots without modifying appState. Preserve legacy files. Use separate daily copies and first verified weekly anchors, with monthly anchors on the connected Drive. No automatic pruning. These copies share a source and do not protect against losing the entire account.

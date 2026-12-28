@@ -8,6 +8,9 @@
 ## Last Updated
 2026-12-28
 
+- Logos issue #4 second review follow-up from 673dcc4 on PR #5. Only the latest backup request updates the shared banner, toast, digest and success time. Separate destination warnings persist until that destination succeeds. Records dates storage readings. The Swift file writer pauses if available space cannot be established. History remains uncapped. No merge, deployment, migration or live data access.
+- Next, Original should verify the delayed Drive completion against both a failed and successful newer native save, destination failure persistence and missing storage metadata using synthetic tests. 60 targeted tests passed, including the Swift drill. Offline dashboard checked at 390 and 820 pixels. Device, suspension and real Drive remain unverified.
+
 - Logos issue #4 follow-up to Original’s review of 027e62c on PR #5. Updated the Stage web queue, Drive receipts, comparison viewer, Swift storage metrics, cache versions and tests. Separate write queues allow local corrections during a Drive stall. Pending receipts persist locally by Drive root and source mode. Unmatched legacy marks are flagged. 56 targeted tests passed including the extracted Swift drill. Offline viewer and isolated dashboard checks passed. No merge, deployment, migration, live authentication or device changes.
 - Next, Original should independently rerun the stall, index restart, legacy attendance and disk reserve probes against the new PR head. Check actual Stage suspension, low disk, Drive reconnect and old binary behavior separately with synthetic data. The local pending queue needs intact app storage. Prior unindexed files require direct folder inspection.
 

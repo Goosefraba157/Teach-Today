@@ -470,8 +470,9 @@ final class TeacherWebViewController: UIViewController {
         return result
     }
 
-    private static func hasBackupSpace(free: Int64, bytes: Int) -> Bool {
-        free >= Int64(bytes) + 512 * 1024 * 1024
+    private static func hasBackupSpace(free: Int64?, bytes: Int) -> Bool {
+        guard let free else { return false }
+        return free >= Int64(bytes) + 512 * 1024 * 1024
     }
 
     private static func appendCheckpoint(_ data: Data, to url: URL) throws {
@@ -480,9 +481,9 @@ final class TeacherWebViewController: UIViewController {
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         // Reserve space for classroom saves. Never prune history automatically.
         let attributes = try manager.attributesOfFileSystem(forPath: folder.path)
-        if let free = attributes[.systemFreeSize] as? NSNumber,
-           !hasBackupSpace(free: free.int64Value, bytes: data.count) {
-            throw BackupError.lowSpace
+        let free = (attributes[.systemFreeSize] as? NSNumber)?.int64Value
+        guard hasBackupSpace(free: free, bytes: data.count) else {
+            throw free == nil ? BackupError.spaceUnknown : BackupError.lowSpace
         }
         let pending = folder.appendingPathComponent("." + UUID().uuidString + ".pending")
         defer { try? manager.removeItem(at: pending) }
@@ -531,10 +532,11 @@ final class TeacherWebViewController: UIViewController {
 }
 
 private enum BackupError: LocalizedError {
-    case invalidRequest, invalidFileName, invalidPayload, hashMismatch, verificationFailed, lowSpace
+    case invalidRequest, invalidFileName, invalidPayload, hashMismatch, verificationFailed, lowSpace, spaceUnknown
 
     var errorDescription: String? {
         switch self {
+        case .spaceUnknown: return "Unable to check available iPad space. File backup paused. Check storage and retry."
         case .lowSpace: return "Low iPad space. Free space outside Teach Today before backing up again."
         case .invalidRequest: return "The backup request was incomplete."
         case .invalidFileName: return "The backup file name was not allowed."
