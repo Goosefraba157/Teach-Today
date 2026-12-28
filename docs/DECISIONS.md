@@ -215,6 +215,8 @@ The teacher wants emergency teaching and review on the iPhone, concurrent indepe
 - **Reason:** Separate ChatGPT accounts do not share memory or chat history automatically.
 - **Mechanism:** `AGENTS.md` defines working rules, `HANDOFF.md` holds current state, this file records durable decisions, and `CHANGELOG.md` records completed work.
 
+- **Task ownership (2026-12-28)** — Each task has one active writer recorded in a GitHub issue. Separate branches and verified commits let the next account resume after an explicit transfer. HANDOFF.md remains the canonical project state. An issue records coordination and links to the checkpoint.
+
 ## Private intake
 
 - **Decision:** Private files may be supplied as chat attachments or placed temporarily in `private-input/`, but must not be committed.
