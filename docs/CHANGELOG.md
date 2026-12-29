@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
-- Added the 16 approved glued sound card recordings, including revised ink and onk.
+- Added the 16 approved glued sound card recordings, including revised ink and onk. Tap a card on either Section 1 Small Card View board to play or stop its cached drill.
 
 ## 2026-12-28
 

@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-29
 
-- Original | #8 | original/glued-card-audio from 47d18c9. All 16 approved Section 1 M4A drills match the local originals in Audio for Sounds/Glued Sounds. Next, connect both Small Card View boards and verify playback. No deployment or migration.
+- Original | #8 | original/glued-card-audio from 47d18c9. All 16 approved Section 1 M4A drills match the local originals in Audio for Sounds/Glued Sounds. Connected both Small Card View boards in teach-today.js and teach-today.css, updated TeachToday.html and service-worker.js for cached playback, and added tests/glued-drills.test.js. All 21 targeted checks passed. Isolated Chrome playback started for all 16 on both boards with keyboard stop and no overlap. Next, review on iPad Safari before integration, including offline playback. Reconcile cache versions with other active work. Preserve matching untracked local audio originals when integrating in a clean checkout. No deployment or migration.
 
 ## 2026-12-28
 
