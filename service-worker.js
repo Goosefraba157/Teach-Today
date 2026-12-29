@@ -123,9 +123,25 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2026-12-23-backup-view-1";
+const CACHE_NAME = "teach-today-offline-v2026-12-29-glued-audio-1";
 
 const APP_SHELL = [
+  "./Audio%20for%20Sounds/Glued%20Sounds/all.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/am.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/an.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ang.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ank.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ild.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ind.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ing.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ink.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/old.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/olt.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ong.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/onk.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ost.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/ung.m4a",
+  "./Audio%20for%20Sounds/Glued%20Sounds/unk.m4a",
   "./PrefixPosters.html",
   "./prefix-posters.js",
   "./prefix-posters.css",
@@ -227,9 +243,9 @@ const APP_SHELL = [
   "./BackupView.html",
   "./backup-view.css?v=1",
   "./backup-view.js?v=1",
-  "./teach-today.css?v=20261223-backup-view-1",
+  "./teach-today.css?v=20261229-glued-audio-1",
   "./teach-today.css?v=20261222-phone-login-1",
-  "./teach-today.js?v=20261222-phone-login-1",
+  "./teach-today.js?v=20261229-glued-audio-1",
   "./onboarding.js?v=20261222-phone-login-1",
   "./developer-menu-config.js?v=20261222-phone-login-1",
   "./syllable-sprint.html",
@@ -811,6 +827,30 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Safari requests byte ranges even for short, locally cached M4A clips.
+  if (url.pathname.includes("/Audio%20for%20Sounds/Glued%20Sounds/")) {
+    event.respondWith(caches.match(request.url).then(async (cached) => {
+      if (!cached) return fetch(request);
+      const range = request.headers.get("Range");
+      if (!range) return cached;
+      const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+      if (!match) return fetch(request);
+      const blob = await cached.blob();
+      const start = Number(match[1]);
+      const end = Math.min(match[2] ? Number(match[2]) : blob.size - 1, blob.size - 1);
+      if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + blob.size } });
+      return new Response(blob.slice(start, end + 1, "audio/mp4"), {
+        status: 206,
+        headers: {
+          "Accept-Ranges": "bytes",
+          "Content-Length": String(end - start + 1),
+          "Content-Range": `bytes ${start}-${end}/${blob.size}`
+        }
+      });
+    }));
+    return;
+  }
 
   const networkFirst = request.mode === "navigate"
     || ["script", "style", "worker"].includes(request.destination)

@@ -11036,6 +11036,7 @@ function ttFillSounds(skill, lesson) {
     </section>
     <section class="section1-card-view ${ttSection1View === "cards" ? "active" : ""}" aria-label="Section 1 small card view">
       ${smallCardHtml}
+      <div role="status"></div>
     </section>
   `;
   ttById("ttSounds").innerHTML = soundsHtml;
@@ -11096,8 +11097,45 @@ function ttSection1SmallCardView(skill, lesson) {
   `;
 }
 
+const ttGluedDrills = new Set("all am an ang ing ong ung ank ink onk unk ild ind old ost olt".split(" "));
+let ttPlayingDrill = null;
+
+function ttStopGluedDrill() {
+  if (!ttPlayingDrill) return;
+  const { audio, button } = ttPlayingDrill;
+  ttPlayingDrill = null;
+  audio.pause();
+  button.setAttribute("aria-pressed", "false");
+}
+
+function ttPlayGluedDrill(button) {
+  const sound = button.dataset.gluedDrill;
+  if (!ttGluedDrills.has(sound)) return;
+  const stopping = ttPlayingDrill?.button === button;
+  ttStopGluedDrill();
+  if (stopping) return;
+
+  const audio = new Audio("Audio%20for%20Sounds/Glued%20Sounds/" + sound + ".m4a");
+  ttPlayingDrill = { audio, button };
+  button.setAttribute("aria-pressed", "true");
+  const status = button.closest(".section1-card-view").querySelector("[role=status]");
+  status.textContent = "";
+  audio.onended = () => {
+    if (ttPlayingDrill?.audio === audio) ttStopGluedDrill();
+  };
+  audio.play().catch(() => {
+    if (ttPlayingDrill?.audio !== audio) return;
+    ttStopGluedDrill();
+    status.textContent = "Could not play " + sound + ". Tap the card to try again.";
+  });
+}
+
 function ttBindSection1Controls() {
-  ttById("ttSounds")?.querySelectorAll("[data-section1-view]").forEach((button) => {
+  ttStopGluedDrill();
+  document.querySelectorAll("#ttSounds [data-glued-drill], #ttSoundsB [data-glued-drill]").forEach((button) => {
+    button.addEventListener("click", () => ttPlayGluedDrill(button));
+  });
+  document.querySelectorAll("#ttSounds [data-section1-view], #ttSoundsB [data-section1-view]").forEach((button) => {
     button.addEventListener("click", () => {
       ttSection1View = button.dataset.section1View;
       ttRender();
@@ -11314,13 +11352,18 @@ function ttSection1ElementCards(substep) {
 
 function ttSoundCardHtml(cards, type) {
   if (!cards.length) return `<span class="section1-empty">Not introduced yet</span>`;
-  return cards.map((card) => `
-    <span class="section1-sound-card ${type}">
-      <b>${escapeHtml(card.label)}</b>
+  return cards.map((card) => {
+    const label = escapeHtml(card.label);
+    if (type === "glued" && ttGluedDrills.has(card.label)) {
+      return `<button type="button" class="section1-sound-card glued" data-glued-drill="${label}"
+        aria-label="Play ${label} sound drill" aria-pressed="false" title="Play or stop ${label}"><b>${label}</b></button>`;
+    }
+    return `<span class="section1-sound-card ${type}">
+      <b>${label}</b>
       ${card.cue ? `<small>${escapeHtml(card.cue)}</small>` : ""}
       ${card.sound ? `<em>${escapeHtml(card.sound)}</em>` : ""}
-    </span>
-  `).join("");
+    </span>`;
+  }).join("");
 }
 
 function ttChipList(items) {

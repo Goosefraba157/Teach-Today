@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-29
+
+- Added the 16 approved glued sound card recordings, including revised ink and onk. Tap a card on either Section 1 Small Card View board to play or stop its cached drill.
+
 ## 2026-12-28
 
 - Added task ownership, checkpoint verification and safe takeover steps for Original and Logos. Verified a two-account review and return on issue #2. Combined the recovery guidance from PR #1 with separate checkouts and a review-only handoff. No application or live data changes.

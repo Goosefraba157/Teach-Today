@@ -8319,6 +8319,18 @@ body.presentation-mode .section1-photo-viewport[data-mode="full"] {
   background: #bbf7d0;
 }
 
+button.section1-sound-card[data-glued-drill] {
+  cursor: pointer;
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+button.section1-sound-card[data-glued-drill]:focus-visible,
+button.section1-sound-card[data-glued-drill][aria-pressed="true"] {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
+
 .section1-sound-card.element {
   background: #fef08a;
 }
