@@ -8,6 +8,8 @@
 ## Last Updated
 2026-12-29
 
+- Logos #18 | logos/tap-read from 75c9b83. Added local English read-aloud for ordinary text, repeat tap or hold for words and hold for control labels in scripts/valley-book-one/{tap-read.js,tap-read.cjs,index.html,pack.mjs}, handoff and changelog. Preset speech, layout and reading state unchanged. Browser layouts, voice and game checks, simulated touch, text geometry and local speech start/end events passed. Private sample deployed and offline edition rebuilt. No V1 or live record changes. Next verify long press and voice quality in physical iPad Safari.
+
 - Logos #17 | logos/story-places from dd9aca6. Added optional map retelling tours and secondary settings across Book 1 in scripts/valley-book-one/{game.js,valley.js,style.css,landscape.cjs}, handoff and changelog. Updated both private paintings and rebuilt offline edition. Owner-only sample deployed. No V1 or lesson record changes. Browser, camera, trail and 16 tour stop checks passed in simulated layouts, including reopening after completion and resizing. Next check readability and rotation on a physical iPad with the offline edition.
 
 - Logos #16 | logos/painted-valley from 5d20902. Integrated story settings into the two private map paintings. Updated scripts/valley-book-one/{game.js,valley.js,style.css,landscape.cjs}, handoff and changelog. Original miniature sheet remains for game results only. Rebuilt offline edition and published owner-only sample with updated valley.jpg and vertical.jpg. No V1 deployment or record changes. Browser, camera, trail, game and five-layout target checks passed. Next check framing and rotation on a physical iPad.
