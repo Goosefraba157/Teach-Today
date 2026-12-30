@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #29 verified the standalone Treehouse handoff through the native final retell UI with an isolated fictional profile. Added a repeatable offline browser test without lesson text or payloads.
+
 - Logos #28 linked main missions by passage ID, separated side stories and added echo reading, map discoveries, optional ambience, Rowan recall and a word collection with self-reflection.
 
 - Logos #27 added Read all and Stop to Book 1 information cards with the existing voice, speed settings and moving highlight.
