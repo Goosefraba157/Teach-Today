@@ -518,10 +518,29 @@ button.painting:focus-visible{outline-offset:-5px}
 #pace button[aria-pressed=true]{color:white;background:#134747}
 ::highlight(valleySoft){background-color:rgba(243,179,54,.065)}
 ::highlight(valleyWarm){background-color:rgba(243,179,54,.13)}
-::highlight(valleyGlow){background-color:rgba(243,179,54,.21)}
+::highlight(valleyGlow){background-color:rgba(248,185,50,.31)}
 ::highlight(labgold){background-color:rgba(246,185,46,.23)}
 ::highlight(labpink){background-color:rgba(244,100,153,.22)}
 ::highlight(labglued){background-color:rgba(80,183,125,.25)}
 ::highlight(labending){background-color:rgba(77,153,239,.22)}
 .readingTip{position:fixed;z-index:7;left:50%;translate:-50%;width:max-content;max-width:90vw;padding:9px 17px;background:#0b3436f5;border:1px solid #e5cb92;color:#fff9e9;font:16px/1.4 Georgia,serif;box-shadow:0 3px 14px #08272836;animation:tipIn .65s ease-out}
 @keyframes tipIn{from{opacity:0}}
+
+.foxNote{position:fixed;z-index:6;width:min(246px,81vw);border-radius:19px;background:linear-gradient(140deg,#fffcef,#ffefc8);box-shadow:0 4px 18px #06293452,0 0 0 2px #64451c60;border:1px solid #f7d89a;color:#153d38;padding:13px 12px 10px;animation:tipIn .45s ease-out}
+.foxNote:before{content:"";position:absolute;background:#fff4d7;width:14px;height:14px;rotate:45deg;left:calc(var(--pointer) - 7px);bottom:-7px;z-index:-1}
+.foxNote[data-side=below]:before{top:-7px}
+.foxNote[data-side=right]:before{left:-7px;top:45%}
+.foxNote[data-side=left]:before{left:auto;right:-7px;top:45%}
+.foxNote[data-side=free]:before{display:none}
+.foxNote p{font:17px/1.32 Georgia,serif;margin:0 25px 9px 2px}
+.foxNote .goThere{width:100%;padding:6px;font-size:15px;min-height:42px}
+.foxNote .quietClose{position:absolute;top:0;right:0;width:37px;min-height:38px;padding:0;font:23px Georgia;background:none;border:none;color:#69532e}
+.readingTrace{position:fixed;inset:0;pointer-events:none;z-index:1000;overflow:hidden}
+.readingTrace i{position:absolute;height:7px;border-radius:0 0 50% 50% / 0 0 100% 100%;border-bottom:2px solid #ca7b17;background:linear-gradient(transparent,#ffcf6666);filter:drop-shadow(0 1px 0 #fff2bfaa);animation:tipIn .18s ease-out}
+.foxNote .goThere{color:#fff8df}
+@media(max-width:600px){
+ .foxNote{width:185px;padding:8px}
+ .foxNote p{font-size:15px;margin-bottom:5px}
+ .foxNote .goThere{font-size:14px;min-height:38px}
+}
+.foxNote>b{position:absolute;top:-13px;left:13px;font:600 13px/20px system-ui;padding:0 10px;border-radius:12px;color:#fff1c6;background:#7b391b}

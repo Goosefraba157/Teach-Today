@@ -20,7 +20,74 @@
  function dismiss(){
   clearTimeout(vanish);tip?.remove();tip=null
  }
+ let pathTimer,guideTimer,note;
+ function hideNote(){
+  clearTimeout(guideTimer);
+  if(!note)return;
+  if(pendingCue&&note.contains(pendingCue.root))stop();
+  note.remove();note=null;
+  document.querySelector('.rowan')?.removeAttribute('aria-expanded')
+ }
+ function offer(manual=false){
+  const fox=document.querySelector('.rowan');
+  if(!fox?.offsetWidth||!roaming()||document.hidden||tip||note||
+     document.querySelector('dialog[open],.near,.scenic,#toast:not(:empty)')||
+     (!manual&&(labReader.busy()||synth?.speaking||window.getSelection()?.toString())))return;
+  const c=companion(),state=learner();
+  if(!manual&&(Date.now()<c.after||c.shown>=3))return;
+  const [line,label,action]=nextIdea();
+  note=document.createElement('aside');
+  note.className='foxNote';
+  note.setAttribute('aria-label','Rowan’s suggestion');
+  note.innerHTML='<button class="quietClose" aria-label="Dismiss suggestion">×</button><p></p><button class="goThere"></button>';
+  note.querySelector('p').textContent=line;
+  const go=note.querySelector('.goThere');
+  go.textContent=label+' →';
+  go.onclick=()=>{hideNote();act(action)};
+  note.querySelector('.quietClose').onclick=()=>{hideNote();fox.focus({preventScroll:true})};
+  document.querySelector('.panorama').append(note);
+  const box=fox.getBoundingClientRect(),cx=box.left+box.width/2,cy=box.top+box.height/2;
+  const w=note.offsetWidth,h=note.offsetHeight;
+  const obstacles=[...game.querySelectorAll('.pin,.questPin,.bus,.mini,.bar,.lenses')].map(el=>el.getBoundingClientRect());
+  const fit=x=>Math.min(innerWidth-w-10,Math.max(10,x));
+  const positions=[];
+  for(const x of [cx-w/2,cx-32,cx-w+32]){
+   positions.push([fit(x),box.top-h-9,'above'],[fit(x),box.bottom+9,'below'])
+  }
+  positions.push([box.right+8,cy-h/2,'right'],[box.left-w-8,cy-h/2,'left']);
+  // Find an open pocket between landmarks when the fox is near a pin.
+  for(let y=70;y+h<innerHeight-64;y+=8)for(let x=8;x+w<innerWidth;x+=16)positions.push([x,y,'free']);
+  const good=positions.filter(([x,y])=>x>=5&&x+w<=innerWidth-5&&y>4&&y+h<innerHeight-4&&
+   ![box,...obstacles].some(b=>b.width&&x<b.right+3&&x+w>b.left-3&&y<b.bottom+3&&y+h>b.top-3));
+  const best=good.find(a=>a[2]!=='free')||good.sort((a,b)=>Math.hypot(a[0]+w/2-cx,a[1]+h/2-cy)-Math.hypot(b[0]+w/2-cx,b[1]+h/2-cy))[0];
+  if(!manual&&!best){hideNote();return}
+  const [x,y,side]=best||[fit(cx-w/2),cy>innerHeight/2?box.top-h-9:box.bottom+9,'free'];
+  if(side==='free'){
+   const name=document.createElement('b');name.textContent='Rowan';
+   note.append(name)
+  }
+  note.style.left=x+'px';note.style.top=y+'px';note.dataset.side=side;
+  note.style.setProperty('--pointer',Math.max(20,Math.min(w-20,cx-x))+'px');
+  fox.setAttribute('aria-expanded','true');
+  if(!manual)c.shown=(c.shown||0)+1;
+  c.ideas++;c.after=Date.now()+150000;
+  state.quietUntil=Date.now()+60000;
+  clearTimeout(idle);
+  if(manual&&fox.matches(':focus-visible'))go.focus({preventScroll:true});
+  const expire=()=>{
+   if(note?.matches(':hover,:focus-within')||labReader.busy())guideTimer=setTimeout(expire,2000);
+   else hideNote()
+  };
+  guideTimer=setTimeout(expire,manual?24000:13500)
+ }
+ document.addEventListener('rowan-guide',()=>{dismiss();offer(true)});
  function schedule(e){
+  clearTimeout(pathTimer);
+  if(note){
+   if(e.type==='pointermove'||(e.target instanceof Node&&note.contains(e.target)&&e.key!=='Escape'))return;
+   hideNote()
+  }
+  if(!document.hidden)pathTimer=setTimeout(()=>offer(),19000);
   clearTimeout(idle);
   if(e?.target instanceof Node&&tip?.contains(e.target)&&e?.type!=='keydown')return;
   dismiss();
@@ -32,7 +99,7 @@
     document.querySelector('dialog[open],.scenic,#toast:not(:empty),.near,.caption[open]')||
     window.getSelection()?.toString())return;
   const state=learner();
-  if(state.seen>=2||state.sentence&&state.word||Date.now()<state.after)return;
+  if(note||Date.now()<state.quietUntil||state.seen>=2||state.sentence&&state.word||Date.now()<state.after)return;
   tip=document.createElement('button');
   tip.className='readingTip';
   tip.textContent=state.sentence?'Hold a word to hear it on its own.':
@@ -43,7 +110,7 @@
    tip.style.bottom=bottom+'px';
    const r=tip.getBoundingClientRect();
    if(r.top<12||obstacles.some(b=>b.width&&b.bottom>r.top-4&&b.top<r.bottom+4&&b.left<r.right+4&&b.right>r.left-4))continue;
-   state.seen++;state.after=Date.now()+480000;
+   state.seen++;companion().after=Date.now()+75000;state.after=Date.now()+480000;
    vanish=setTimeout(dismiss,8500);
    return
   }
@@ -52,9 +119,11 @@
  for(const type of ['click','pointerdown','pointermove','keydown','scroll','visibilitychange']){
   document.addEventListener(type,schedule,true)
  }
+ document.addEventListener('close',schedule,true);
  window.addEventListener('resize',schedule);
- window.addEventListener('pagehide',()=>{clearTimeout(idle);dismiss()});
- function stop(){clearTimeout(wait);labReader.stop('tap')}
+ window.addEventListener('pagehide',()=>{clearTimeout(pathTimer);clearTimeout(idle);hideNote();dismiss()});
+ let pendingCue;
+ function stop(){clearTimeout(wait);pendingCue?.clear();pendingCue=null;labReader.stop('tap')}
  // Range highlights don't insert nodes, change line breaks or intercept taps.
  function guide(root,raw,offset,word){
   const nodes=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -62,9 +131,34 @@
   while(walker.nextNode()){
    const el=walker.currentNode;nodes.push([el,n]);n+=el.length
   }
+  // Paint under the actual line boxes, including inside top-layer dialogs.
+  // This remains visible when Custom Highlight or speech events are missing.
+  let stroke,segments=[];
+  function draw(){
+   if(!root.isConnected||!segments.length){stroke?.remove();return}
+   if(!stroke){
+    stroke=document.createElement('div');
+    stroke.className='readingTrace';stroke.setAttribute('aria-hidden','true');
+    (root.closest('dialog')||document.body).append(stroke)
+   }
+   const rows=[];
+   for(const range of segments)for(const r of range.getClientRects()){
+    if(!r.width||!r.height)continue;
+    const last=rows.at(-1);
+    if(last&&Math.abs(last.bottom-r.bottom)<4&&r.left<=last.right+6)last.right=Math.max(last.right,r.right);
+    else rows.push({left:r.left,right:r.right,bottom:r.bottom,height:r.height})
+   }
+   const layer=stroke.getBoundingClientRect();
+   stroke.replaceChildren(...rows.map(r=>{
+    const bar=document.createElement('i');
+    Object.assign(bar.style,{left:r.left-layer.left-1+'px',top:r.bottom-layer.top-3+'px',width:r.right-r.left+2+'px'});
+    return bar
+   }))
+  }
   const marks=['valleySoft','valleyWarm','valleyGlow','labpink','labgold','labglued','labending'];
   function clear(){
-   clearTimeout(fade);active=-1;
+   clearTimeout(fade);active=-1;stroke?.remove();stroke=null;segments=[];
+   document.removeEventListener('scroll',draw,true);window.removeEventListener('resize',draw);
    if(CSS.highlights)for(const key of marks)CSS.highlights.delete(key)
   }
   function select(a,b){
@@ -77,8 +171,11 @@
    return ranges
   }
   function light(a,b){
-   if(!CSS.highlights||active===a+':'+b)return;
+   if(active===a+':'+b)return;
    clear();active=a+':'+b;
+   segments=select(a,b);draw();
+   document.addEventListener('scroll',draw,true);window.addEventListener('resize',draw);
+   if(!CSS.highlights||!window.Highlight)return;
    const groups=word?labReader.colors(raw):[];
    if(groups.length){
     let i=0;
@@ -90,7 +187,7 @@
     }
     return
    }
-   const ranges=select(a,b);
+   const ranges=segments;
    function step(k){
     if(k)CSS.highlights.delete(marks[k-1]);
     CSS.highlights.set(marks[k],new Highlight(...ranges));
@@ -99,7 +196,7 @@
    step(calm()?2:0)
   }
   const chunks=Array.from(raw.matchAll(/[^.!?;\n]+[.!?;]*[”’"]*/g)).filter(m=>m[0].trim());
-  return {clear,show(part){light(part.a,part.b)},boundary(part,e){
+  return {root,clear,show(part){light(part.a,part.b)},boundary(part,e){
    if(part.phrase||chunks.length<2||e.charIndex==null)return;
    const m=chunks.find(m=>m.index+m[0].length>e.charIndex);
    if(m)light(m.index,m.index+m[0].length)
@@ -134,16 +231,18 @@
    const tokens=t=>t.toLowerCase().match(/[a-z]+/g)?.join(' ');
    if(tokens(groups.flat().map(x=>x.text).join(' '))===tokens(value))lines=groups
   }
+  pendingCue=cue;
+  cue.show(lines[0][0]);
   function speak(){
-   if(document.hidden||!origin.isConnected||source.textContent!==raw)return;
+   if(document.hidden||!origin.isConnected||source.textContent!==raw){stop();return}
    if(labReader.busy()||synth?.speaking||synth?.pending||synth&&!synth.getVoices().length){
     if(performance.now()<deadline){wait=setTimeout(speak,100);return}
-    if(labReader.busy()||synth?.speaking||synth?.pending)return
+    if(labReader.busy()||synth?.speaking||synth?.pending){stop();return}
    }
-   labReader.play(lines,{...cue,show(part){
+   labReader.play(lines,{...cue,clear(){cue.clear();if(pendingCue===cue)pendingCue=null},show(part){
     cue.show(part);
     if(user>=0&&(!source.closest('button,summary')||source.matches('.readingTip'))&&(word||/[.!?]/.test(text)))learner()[word?'word':'sentence']=true
-   },owner:'tap',word,unavailable:()=>flash('An English voice installed on this device is needed to read aloud.')})
+   },owner:'tap',word,unavailable:()=>{flash('An English voice installed on this device is needed to read aloud.');wait=setTimeout(stop,1600)}})
   }
   speak()
  }

@@ -80,10 +80,58 @@ const stops=[
 ];
 let stopIndex=0;
 function roaming(){return !p.solo&&p.mode!=='Focus'}
+// Guidance is transient. Suggestions inspect progress without opening a record.
+const companions=new Map();
+function companion(){
+ if(!companions.has(user))companions.set(user,{visits:0,after:0,ideas:0,mission:null});
+ return companions.get(user)
+}
+function nextIdea(){
+ const c=companion(),rec=i=>p.records[book[i].id]||{};
+ const open=[p.last,0,1,2,3].find(i=>rec(i).open);
+ const practice=book.findIndex((_,i)=>rec(i).reads&&!rec(i).solved);
+ const unread=book.findIndex((_,i)=>!rec(i).reads);
+ const mission=c.mission??quests.findIndex((_,i)=>!gems().includes(i));
+ const story=(i,line)=>[line+' '+book[i].title+(line.startsWith('Shall')?'?':'.'),rec(i).open?'Keep reading':'Visit '+pinNames[i],rec(i).open?'start'+i:'visit'+i];
+ const task=()=>[c.mission===mission?'Want to try this one again?':'I spy a gem we can still find.',quests[mission][0],'quest'+mission];
+ if(p.assigned!=null)return story(p.assigned,'Your teacher picked');
+ if(view==='missions'&&mission>=0)return task();
+ if(open!=null)return story(open,'We left a bookmark in');
+ if(c.mission!=null)return task();
+ if(practice>=0)return ['Remember '+book[practice].title+'? Let’s look for a clue.','Try the question','practice'+practice];
+ if(unread>=0)return story(unread,'Shall we explore');
+ if(p.trail<3)return ['I saw blue wings by the '+stops[p.trail].where.toLowerCase()+'.','Follow me','track'+p.trail];
+ if(mission>=0)return task();
+ const place=[4,5,6,7,0,1,2,3].find(i=>!p.found.includes(i));
+ if(place!=null)return ['We still have a secret to find.','Visit '+pinNames[place],'visit'+place];
+ return [['I have a story for you.','Read with me','finale'],['Shall we follow the clues again?','Open journal','journal'],['Let’s read a favorite together.','Bookshelf','shelf']][c.ideas%3]
+}
+function settleRowan(){
+ const fox=$('.rowan');
+ if(!fox||!fox.offsetWidth)return;
+ const bounds=$('.map').getBoundingClientRect();
+ const obstacles=[...game.querySelectorAll('.pin,.questPin,.bus,.mini,.bar')].map(el=>el.getBoundingClientRect());
+ const tall=bounds.height>bounds.width;
+ const spots=tall?[[28,39],[45,68],[16,61],[49,76],[71,65],[25,73],[49,40],[62,48]]:
+  [[38,67],[42,79],[16,84],[61,75],[69,43],[28,63],[50,52],[31,40]];
+ fox.style.removeProperty('--left');fox.style.removeProperty('--top');
+ for(let j=0;j<=spots.length;j++){
+  if(j){
+   const [x,y]=spots[(j+companion().visits-1)%spots.length];
+   fox.style.setProperty('--left',x+'%');fox.style.setProperty('--top',y+'%')
+  }
+  const r=fox.getBoundingClientRect();
+  if(r.left>=0&&r.right<=innerWidth&&!obstacles.some(b=>b.width&&r.left<b.right&&r.right>b.left&&r.bottom>b.top&&r.top<b.bottom))return
+ }
+}
 function rowan(){
- if(!roaming()||p.trail>=3)return '';
+ if(!roaming())return '';
+ const guide=p.trail>=3||view==='missions';
+ const spot=guide?companion().visits++%3:p.trail;
+ const action=guide?'askRowan':'track'+p.trail;
+ const label=guide?'Ask Rowan where to go':'Find Rowan · '+stops[p.trail].where;
  // Small jointed fox. Ear flick and tail settle play independently of body motion.
- return '<button class="rowan spot'+p.trail+'" data-a="track'+p.trail+'" aria-label="Find Rowan · '+stops[p.trail].where+'">'+
+ return '<button class="rowan spot'+spot+'" data-a="'+action+'" aria-label="'+label+'">'+
  '<svg viewBox="0 0 180 124" aria-hidden="true"><defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#ffaf36"/><stop offset=".4" stop-color="#e96618"/><stop offset="1" stop-color="#9b3216"/></linearGradient></defs>'+
  '<ellipse cx="91" cy="111" rx="56" ry="6" fill="#362610" opacity=".46"/>'+
  '<g stroke="#612a1d" stroke-width="2" stroke-linejoin="round">'+
@@ -265,7 +313,7 @@ function paint(name){
  game.innerHTML=['intro','pick','teacher'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
  if($('.mapWrap')){
   $('.shell').classList.add('panorama');
-  $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull()
+  $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull();settleRowan()
  }
  if(name==='options')labReader.settings();
  window.scrollTo(0,0);
@@ -278,6 +326,7 @@ function start(i){
 function act(a){
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a==='askRowan'){document.dispatchEvent(new Event('rowan-guide'));return}
  if(a==='bus'){preview(2);tourStop(3);$('.near').dataset.bus='yes';return}
  if(a==='expand'){toggleFull();return}
  if(a==='scenery'){
@@ -298,7 +347,7 @@ function act(a){
   p.trail++;save();bell(2);paint('track');return
  }
  if(a==='map'&&$('.near')){pullBack();return}
- if(view==='map'&&a.startsWith('visit')&&n<4){preview(n);return}
+ if((view==='map'||view==='missions')&&a.startsWith('visit')&&n<4){if(view==='missions')paint('map');preview(n);return}
  if(a.startsWith('inside')){place=n;paint('scene');return}
  if(a==='intro'){intro=0;paint('intro');return}
  if(a==='continue'){intro++;paint('intro');return}
@@ -430,7 +479,7 @@ function animate(){
  }
  frame=requestAnimationFrame(update)
 }
-window.addEventListener('resize',()=>{aim();animate()});
+window.addEventListener('resize',()=>{aim();if(!$(".near"))settleRowan();animate()});
 game.addEventListener('click',e=>{
  if($('.scenic')&&!e.target.closest('button')){act('scenery');return}
  if(view!=='map'||e.target.closest('button,.peek,.tour'))return;

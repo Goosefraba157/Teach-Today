@@ -27,7 +27,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
   await act('wings');
   if(i<2)await act('map');
  }
- await act('track3','map');await absent('.rowan');
+ await act('track3','map');
+ assert.equal(await p.locator('.rowan[data-a=askRowan]').count(),1);
+ await act('askRowan');await p.locator('.foxNote .quietClose').tap();
  assert.match(await p.locator('.bottom').innerText(),/0\/4 read.*0 points/);
  await p.reload();await act('pick','user0','journal','track3','pick','user1','options','solo','map');
  await absent('.rowan');

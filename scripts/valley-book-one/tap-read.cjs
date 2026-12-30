@@ -79,7 +79,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
   assert.equal(await highlighted(),'Change the glowing sound.');
   await page.evaluate(()=>{const u=heard.at(-1);u.onboundary({charIndex:u.text.indexOf('Which'),name:'word'})});
   assert.equal(await highlighted(),prompt.slice(prompt.indexOf('Which')));
-  assert.deepEqual(await size(),original);
+  assert.deepEqual(await size(),original);assert(await page.locator('dialog .readingTrace i').count());
   if(process.env.PREVIEW&&!local)await page.screenshot({path:process.env.PREVIEW+'cue.jpg'});
   await tap('[data-g=close]');assert.equal(await highlighted(),'');
   await page.evaluate(()=>window.manual=false);

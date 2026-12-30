@@ -26,7 +26,9 @@ const labReader=(()=>{
   current.started=true;current.speaking=true;
   const end=u.onend,error=u.onerror;
   const part=playing?current.lines[playing.i][playing.j]:current.lines[0][0];
-  u.onstart=()=>{if(job===current)current.show?.(part,u)};
+  // Some device voices omit start events. Apply the cue when queued.
+  current.show?.(part,u);
+  u.onstart=()=>{};
   u.onboundary=e=>{if(job===current)current.boundary?.(part,e)};
   u.onend=()=>{if(job===current){current.speaking=false;end()}};
   u.onerror=()=>{if(job===current){current.speaking=false;error()}};

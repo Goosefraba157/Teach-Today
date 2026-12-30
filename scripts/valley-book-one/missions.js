@@ -14,7 +14,7 @@ const questSpot=i=>(i%3)*50+'% '+Math.floor(i/3)*50+'%';
 const gems=()=>p.gems||[];
 function missionMap(){
  return '<div class="mapWrap"><section class="map expeditions '+(p.night?'night':'')+'" aria-label="Rowan’s missions">'+quests.map(([name,where,,x,y,u,v],i)=>
-  '<button class="questPin" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%;--spot:'+questSpot(i)+'" data-a="quest'+i+'"><i></i><span>'+name+'</span>'+(gems().includes(i)?'<b>◆</b>':'')+'</button>').join('')+
+  '<button class="questPin" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%;--spot:'+questSpot(i)+'" data-a="quest'+i+'"><i></i><span>'+name+'</span>'+(gems().includes(i)?'<b>◆</b>':'')+'</button>').join('')+rowan()+
   '</section></div><div class="bar bottom"><div><b>Rowan’s missions · <span class="gemCount">'+gems().length+'</span>/9 gems</b><div class="sub">Choose any place. Each game stands on its own.</div></div><div class="row">'+button('finale','Rowan’s story · '+count()+'/4')+button('map','Story map','gold')+'</div></div>'
 }
 // Original recall prompts. Keep the demo and Reader events distinct.
@@ -52,6 +52,7 @@ function startQuest(i,tools){
   Array.from(container.children).forEach((el,j)=>el.onclick=()=>fn(values[j],el,j))
  }
  function reset(){
+  if(!gems().includes(i))companion().mission=i;
   at=runs=base=tries=0;finished=false;
   const draws=shuffled(words);
   pack=[
@@ -68,6 +69,7 @@ function startQuest(i,tools){
  }
  function finish(){
   finished=true;
+  if(companion().mission===i)companion().mission=null;
   if(!gems().includes(i)){p.gems=[...gems(),i];save()}
   const pin=$('[data-a="quest'+i+'"]');
   if(pin&&!pin.querySelector('b'))pin.insertAdjacentHTML('beforeend','<b>◆</b>');
