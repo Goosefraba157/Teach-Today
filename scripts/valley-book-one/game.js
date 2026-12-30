@@ -156,10 +156,17 @@ function preview(i){
  const card=document.createElement('section');
  card.setAttribute('aria-label','Story preview');
  card.className='peek';
- card.innerHTML='<div class="painting" style="--crop:'+['0 0','100% 0','0 100%','100% 100%'][i]+'"></div>'+
- '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small><h2>'+b.title+'</h2><p>'+(b.local?d.reader:d.sample)+'</p>'+
+ card.innerHTML='<button class="painting" aria-label="Look closer at the illustration" aria-pressed="false" style="--crop:'+['0 0','100% 0','0 100%','100% 100%'][i]+'"></button>'+
+ '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small><h2>'+b.title+'</h2>'+(roaming()?'<div class="question"></div>':'<p>'+(b.local?d.reader:d.sample)+'</p>')+
  '<div class="choices">'+button('start'+i,status(i)+' reading','gold')+button('inside'+i,d.action)+'</div></article>';
  wrap.append(card);
+ const picture=card.querySelector('.painting');
+ picture.onclick=()=>{
+  const closer=picture.classList.toggle('detail');
+  picture.setAttribute('aria-pressed',String(closer));
+  picture.setAttribute('aria-label',closer?'Show full illustration':'Look closer at the illustration')
+ };
+ if(roaming())attachQuestion(card,i);
  const back=document.createElement('button');
  back.className='pullback';back.dataset.a='map';back.textContent='Full map';
  wrap.append(back);
@@ -167,6 +174,7 @@ function preview(i){
  const title=card.querySelector('h2');title.tabIndex=-1;title.focus({preventScroll:true});
 }
 function pullBack(){
+ endPreview();
  const map=$('.map');
  $('.near').classList.remove('near','flip');
  $('.peek').remove();$('.pullback').remove();
@@ -218,9 +226,10 @@ function practice(){
  return page('<small>'+b.title+' · Check the story</small><h2>'+b.ask+'</h2><div class="list">'+b.options.map((o,i)=>button('pick'+i,o,'light')).join('')+'</div><p role="status" class="wrong">'+message+'</p><details><summary>Look back at the story</summary><p class="story" style="--size:'+p.size+'px">'+(b.local||b.demo).replaceAll('|',' ')+'</p></details><div class="row">'+button('retell','Retell instead')+button('journal','Visit journal','light')+'</div>')
 }
 function options(){
- return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion. Rowan’s trail and thoughts stay hidden during Focus.</p>'+button('solo',p.solo?'Rowan’s trail · Off':'Rowan’s trail · On','light')+'<div class="row">'+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
+ return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion. Rowan’s trail and thoughts stay hidden during Focus.</p>'+button('solo',p.solo?'Rowan’s trail · Off':'Rowan’s trail · On','light')+'<div class="row">'+button('narrate','Auto-read previews · '+(p.narrate===false?'Off':'On'))+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
 }
 function paint(name){
+ endPreview();
  view=name;document.body.classList.toggle('plain',p.plain);
  document.documentElement.toggleAttribute('data-calm',calm());
  let html;
@@ -300,6 +309,7 @@ function act(a){
  if(a==='told'){record().retells=(record().retells||0)+1;a='journal'}
  if(a==='night'){p.night=!p.night;a='map'}
  if(a==='smaller'||a==='larger'){p.size=Math.min(36,Math.max(18,p.size+(a==='larger'?2:-2)));a=view}
+ if(a==='narrate'){p.narrate=p.narrate===false;a='options'}
  if(['sound','plain','calm','solo'].includes(a)){
   if(a==='calm'&&(p.mode==='Focus'||reduced.matches)){flash('Your current preferences keep motion off.');return}
   p[a]=!p[a];if(a==='sound')bell(0);a='options'
