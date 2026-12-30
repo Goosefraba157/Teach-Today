@@ -264,7 +264,7 @@ function paint(name){
  game.innerHTML=['intro','pick','teacher'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
  if($('.mapWrap')){
   $('.shell').classList.add('panorama');
-  $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull();paintTerrain()
+  $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull()
  }
  window.scrollTo(0,0);
  const h=game.querySelector('h1,h2,.map');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
@@ -428,7 +428,7 @@ function animate(){
  }
  frame=requestAnimationFrame(update)
 }
-window.addEventListener('resize',()=>{aim();paintTerrain();animate()});
+window.addEventListener('resize',()=>{aim();animate()});
 game.addEventListener('click',e=>{
  if($('.scenic')&&!e.target.closest('button')){act('scenery');return}
  if(view!=='map'||e.target.closest('button,.peek,.tour'))return;

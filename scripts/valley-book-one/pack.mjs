@@ -23,11 +23,21 @@ if(out){
    b.deck=deck
   })
  }
- const css=read(src('style.css'),'utf8').replace(/url\((\w+)\.jpg\)/g,(_,name)=>'url(data:image/jpeg;base64,'+read(name==='memories'&&memoryFile?memoryFile:join(site,name+'.jpg')).toString('base64')+')');
+ // Keep large paintings out of CSS variables with long data URLs.
+ // Object URLs stay local to this document and expire when it closes.
+ const maps={valley:'--land',vertical:'--tall'};
+ const art=Object.entries(maps).map(([file,key])=>[key,read(join(site,file+'.jpg')).toString('base64')]);
+ const setup='<script>for(const [key,encoded] of '+JSON.stringify(art)+`){
+  const raw=atob(encoded),bytes=new Uint8Array(raw.length);
+  for(let j=0;j<bytes.length;j++)bytes[j]=raw.charCodeAt(j);
+  const url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+  document.documentElement.style.setProperty(key,'url('+url+')')
+ }</script>`;
+ const css=read(src('style.css'),'utf8').replace(/url\((\w+)\.jpg\)/g,(_,name)=>maps[name]?'none':'url(data:image/jpeg;base64,'+read(name==='memories'&&memoryFile?memoryFile:join(site,name+'.jpg')).toString('base64')+')');
  const inlineCSS=css.replaceAll('url(mini.png)','url(data:image/png;base64,'+read(join(site,'mini.png')).toString('base64')+')');
  const embed=read(src('index.html'),'utf8')
  .replace(/<script src="(valley|games|missions|finale|tap-read).js"><\/script>/g,(_,f)=>'<script>'+read(src(f+'.js'))+'</script>')
  .replace('<script src="clips.js"></script>',()=>'<script>'+audio+'</script>')
- .replace('<script src="voice.js"></script>',()=>'<script>'+read(src('voice.js'))+'</script>').replace(/<link[^>]+>/,()=>'<style>'+inlineCSS+'</style>').replace(/<script src="book.js".*<\/script>/,()=>'<script>'+read(src('book.js'))+';'+JSON.stringify(data).replaceAll('<','\\u003c')+'.forEach((v,i)=>Object.assign(book[i],v))</script>').replace(/<script src="game.js".*<\/script>/,()=>'<script>'+read(src('game.js'))+'</script>');
+ .replace('<script src="voice.js"></script>',()=>'<script>'+read(src('voice.js'))+'</script>').replace(/<link[^>]+>/,()=>'<style>'+inlineCSS+'</style>'+setup).replace(/<script src="book.js".*<\/script>/,()=>'<script>'+read(src('book.js'))+';'+JSON.stringify(data).replaceAll('<','\\u003c')+'.forEach((v,i)=>Object.assign(book[i],v))</script>').replace(/<script src="game.js".*<\/script>/,()=>'<script>'+read(src('game.js'))+'</script>');
  write(out,embed,{mode:0o600})
 }

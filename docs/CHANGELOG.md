@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #22 replaced runtime interpolation with twelve newly detailed terrain panels assembled into 3840 × 2162 and 2560 × 3200 maps. Verified both offline and preview artwork.
+
 - Logos #21 added full-viewport story and mission maps, scenery mode, high-resolution camera paintings and a direct yellow bus stop. The overview renders at twice the resolution on each axis.
 
 - Logos #20 added nine optional illustrated Blossom Valley missions, collectible gems and four progressive pages of Rowan and the Silent Bell to the standalone prototype. Curriculum review pending.
