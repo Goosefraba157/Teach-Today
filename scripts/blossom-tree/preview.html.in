@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Blossom Valley · The missing bridge</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#103e40;--gold:#ffda89;--paper:#fff9e9}
+body{margin:0;background:#0a2729;color:var(--ink);font:500 17px/1.55 system-ui}
+button{font:inherit;font-weight:650;font-size:16px;color:inherit;min-height:48px;padding:10px 19px;border-radius:28px;border:1px solid #a9915a80;background:var(--paper);cursor:pointer;transition:transform .2s}
+button:hover{transform:translateY(-2px);box-shadow:0 3px 10px #112d3030}
+button:focus-visible{outline:4px solid #e97c32;outline-offset:3px}
+button:active{transform:scale(.98)}
+.dark,header button{background:var(--ink);color:var(--paper);border-color:#ac9d6d}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 3%;color:var(--paper);background:#0e3739}
+header div{flex:1;font:21px Georgia;white-space:nowrap}
+header span{color:var(--gold);margin-right:9px}
+main{width:min(100%,1360px);margin:auto}
+#view:focus{outline:none}
+.scene{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:3/2;background:#123c42 url(data:image/png;base64,ART_DATA) center/cover;border-radius:0 0 24px 24px}
+canvas{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}
+.plaque{position:absolute;bottom:0;left:0;width:100%;padding:8% 5% 3%;background:linear-gradient(transparent,#062b30e8 55%,#082b30);color:var(--paper);display:flex;align-items:end;justify-content:space-between;gap:16px}
+h1,h2,p{margin:0}
+h1,h2{font:normal clamp(32px,4.2vw,58px)/1.12 Georgia,serif;letter-spacing:-.025em;margin:5px 0 12px}
+h2{font-size:28px}
+small{display:block;font-size:12px;font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:#79501b}
+.scene small{color:var(--gold)}
+.gold{color:#31250f;background:linear-gradient(#ffe6a8,#f8c264);border-color:#ffeac3;box-shadow:0 4px 0 #965f25;padding:14px 26px;margin-bottom:7px}
+#seal{border-radius:50%;position:absolute;left:75.2%;top:38.5%;translate:-50% -50%;border:2px solid #ffe8a6;background:transparent;padding:0;width:max(48px,5.5%);aspect-ratio:1;box-shadow:0 0 0 5px #ffcc7059,0 0 25px #ffc869;animation:glint 3s infinite}
+@keyframes glint{50%{box-shadow:0 0 0 12px #ffce6a21,0 0 37px #fff19b}}
+.sheet{background:var(--paper);min-height:70vh;padding:clamp(22px,5vw,70px);border-radius:0 0 24px 24px}
+.inner{max-width:700px;margin:auto}
+.row,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+footer{padding:14px 3%;color:#e7dfc8;font-size:14px}
+footer button{font-size:14px;background:transparent;color:inherit}
+.copy{line-height:1.8;letter-spacing:.01em;margin:26px 0;max-width:56ch}
+.copy p+p{margin-top:1em}
+aside{margin:22px 0;border-block:1px solid #dcc99d;padding:22px 0}
+aside button{display:block;width:100%;margin-top:9px;text-align:left;border-radius:12px;background:#fffdf5}
+#hint{margin-top:10px;color:#80532c}
+#hint:empty{margin:0}
+.leaf{font:42px Georgia;color:#9e6a24}
+.quiet *{transition:none;animation:none!important}
+@media(min-width:741px) and (min-aspect-ratio: 3/2){
+.scene{aspect-ratio:auto;height:max(475px,calc(100svh - 150px));background-position:50% 6%}
+#seal{top:calc(32% + 4.33vw)}
+.plaque{padding:5% 4% 2%}
+}
+@media(max-width:740px){
+header div{font-size:17px}header button{padding:8px 12px;font-size:14px}
+.scene{aspect-ratio:auto;background-size:100% auto;background-position:top;background-repeat:no-repeat;padding-top:66.666%}
+.plaque{position:relative;display:block;padding:20px;background:#123c42}
+.plaque button{margin-top:18px;width:100%}
+#seal{top:25.67vw}
+canvas{height:66.666vw}
+.sheet{padding:22px 18px}footer{padding:12px 18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}button:hover,button:active{transform:none}}
+</style>
+<main>
+<header><div><span aria-hidden="true">☼</span>Blossom Valley</div><button data-do="home">Valley</button><button data-do="journal">Journal</button></header>
+<div id="view" tabindex="-1"></div>
+<footer><span id="progress" aria-live="polite"></span><button id="motion" data-do="motion"></button><span>Offline preview · Progress lasts until reload</span></footer>
+</main>
+<script>
+const story=STORY_DATA;
+const view=document.querySelector('#view'), motion=document.querySelector('#motion');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let quiet=reduce.matches, frame, page='home', bookmark=0, size=21, found=0, reads=0, seal=false, reading=false;
+function button(action,label,style=''){
+  return '<button class="'+style+'" data-do="'+action+'">'+label+'</button>';
+}
+function petals(){
+  cancelAnimationFrame(frame);
+  motion.textContent=quiet?'Motion off':'Motion on';
+  motion.setAttribute('aria-pressed',String(!quiet));
+  document.body.classList.toggle('quiet',quiet);
+  const canvas=view.querySelector('canvas');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,1200,800);
+  if(quiet||document.hidden||reduce.matches)return;
+  const particles=Array.from({length:22},()=>[Math.random()*1250,Math.random()*850,18+Math.random()*28,3+Math.random()*5]);
+  let last=0;
+  function move(now){
+    frame=requestAnimationFrame(move);
+    if(now-last<32)return;
+    last=now;
+    const t=now/1000;
+    ctx.clearRect(0,0,1200,800);
+    for(const [x,y,s,r] of particles){
+      ctx.save();
+      ctx.translate((x+t*22+24*Math.sin(t+y))%1300-50,(y+t*s)%850-25);
+      ctx.rotate(t+y);
+      ctx.fillStyle=r>5?'#ffd5d8cc':'#fff0d2cb';
+      ctx.beginPath();ctx.ellipse(0,0,r,r*(.45+.33*Math.sin(t*2+x)),0,0,7);ctx.fill();ctx.restore();
+    }
+  }
+  frame=requestAnimationFrame(move);
+}
+function render(next){
+  page=next;
+  let html='';
+  const start=button('read',reading?'Resume reading →':reads?'Read again →':'Read the story →','gold');
+  if(page==='home'){
+    html='<div class="scene"><canvas width="1200" height="800" aria-hidden="true"></canvas>'+
+      '<button id="seal" data-do="seal" aria-label="Inspect the sun clasp on Rowan’s scarf"></button>'+
+      '<div class="plaque"><div><small>Book I &nbsp; / &nbsp; The Blossom Tree</small><h1>'+story.title+'</h1>'+
+      '<p>'+(found===1?'Check the map again. Something stayed wet.':found===2?'Two discoveries. One unanswered question.':'Rowan found a map. Can you find a way across?')+'</p></div>'+start+'</div></div>';
+  }else if(page==='read'){
+    const half=story.pages.slice(bookmark*2,bookmark*2+2);
+    html='<div class="row"><small>Part '+(bookmark+1)+' of 2</small><div>'+button('smaller','A−')+' '+button('larger','A+')+'</div></div><h1>'+story.title+'</h1>'+
+      '<div class="copy" style="font-size:'+size+'px"><p>'+half.join('</p><p>')+'</p></div><div class="row">'+
+      (bookmark?button('back','← Part 1'):button('home','Take a break'))+
+      (bookmark?button('finish','Finish reading','dark'):button('next','Part 2 →','dark'))+'</div>';
+  }else if(page==='seal'){
+    html='<small>Field note · Rowan</small><div class="leaf">☼</div><h1>The sun clasp</h1><p class="copy">“See the little dent on the rim? I used to think I’d made it. Then I found the same dent in the gold sun on this map.”</p>'+start;
+  }else if(page==='quiz'){
+    const q=story.finds[found];
+    html='<small>Reading complete · Optional discovery</small><h1>'+q.question+'</h1>'+
+      '<aside>'+q.options.map((o,i)=>button('pick'+i,o)).join('')+'<p role="status" id="hint"></p></aside>'+
+      '<details><summary>Look back at the story</summary><div class="copy" style="font-size:'+size+'px"><p>'+story.pages.join('</p><p>')+'</p></div></details><br>'+button('home','Back to the valley');
+  }else{
+    html='<small>Order of the Golden Shell</small><h1>Field journal</h1>'+
+      (!found&&!seal?'<p class="copy">Inspect Rowan’s clasp in the valley or read the story to begin.</p>':'')+
+      (seal?'<aside><h2>☼ &nbsp; The sun clasp</h2>The same small dent appears on the clasp and on the map.</aside>':'')+
+      story.finds.slice(0,found).map(f=>'<aside><h2>'+f.name+'</h2>'+f.note+'</aside>').join('')+
+      (found===2?'<p class="copy">“I’ve got one question,” said Rowan. “How did the map know which boots you’d wear?”</p>':found===1?'<p class="copy">Read again. Compare your boots with the map.</p>':'')+
+      '<div class="row">'+start+(reads>found&&found<2?button('quiz','Investigate'):button('home','Back to valley'))+'</div>';
+  }
+  view.innerHTML=page==='home'?html:'<section class="sheet"><div class="inner">'+html+'</div></section>';
+  document.querySelector('#progress').textContent=reads+' '+(reads===1?'reading':'readings')+' · '+found+'/2 story clues · '+(found*5+(reads?10:0))+' points';
+  petals();
+  placeSeal();
+  view.focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+document.addEventListener('click',event=>{
+  const action=event.target.closest('button')?.dataset.do;
+  if(!action)return;
+  if(action==='motion'){quiet=!quiet;petals();return}
+  if(action==='smaller'||action==='larger'){
+    size=Math.min(32,Math.max(18,size+(action==='larger'?2:-2)));
+    view.querySelector('.copy').style.fontSize=size+'px';return;
+  }
+  if(action.startsWith('pick')){
+    const q=story.finds[found];
+    if(Number(action.slice(4))!==q.answer){document.querySelector('#hint').textContent=q.hint;return}
+    found++;render('journal');return;
+  }
+  if(action==='finish'){reading=false;bookmark=0;reads++;render(found<2?'quiz':'journal');return}
+  if(action==='back'||action==='next'){bookmark=Number(action==='next');render('read');return}
+  if(action==='read')reading=true;
+  if(action==='seal')seal=true;
+  render(action);
+});
+function placeSeal(){
+  const sealButton=document.querySelector('#seal');
+  if(!sealButton)return;
+  const rect=sealButton.parentElement.getBoundingClientRect();
+  const wide=matchMedia('(min-width:741px) and (min-aspect-ratio:3/2)').matches;
+  const w=wide?Math.max(rect.width,rect.height*1.5):rect.width;
+  sealButton.style.left=(rect.width*.5+w*.252)+'px';
+  sealButton.style.top=(wide?rect.height*.06+w*.325/1.5:w*.385/1.5)+'px';
+}
+window.addEventListener('resize',placeSeal);
+function preference(){quiet=reduce.matches;motion.disabled=quiet;petals()}
+reduce.addEventListener('change',preference);
+document.addEventListener('visibilitychange',petals);
+render('home');preference();
+</script>
+</html>

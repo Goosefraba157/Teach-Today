@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
-- Logos #10 added an original fictional story and two clues for an isolated Book 1 preview. No runtime changes.
+- Logos #10 added an original fictional story and two clues plus a local preview generator, adjustable reader, session journal and Chrome checks at four widths. V1 unchanged.
 
 ## 2026-12-28
 

@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-29
 
-- Logos issue #10 | logos/blossom-tree from 47d18c9. Goal: offline Book 1 mystery preview. Added scripts/blossom-tree/story.json and related handoff, decisions and changelog. Demo only, unrelated to private lessons. JSON and diff checks only. Next build the offline reader and journal, test the two discoveries, then reconcile shared notes against main before merge. No deployment, migration or live data changes.
+- Logos issue #10 | logos/blossom-tree from 47d18c9. Goal: offline Book 1 mystery preview. Completed scripts/blossom-tree/{story.json,build.mjs,preview.html.in,test.cjs}, handoff, changelog and narrative decision. Run node scripts/blossom-tree/build.mjs <local 3:2 fox PNG> <output.html> outside tracked output paths, then node scripts/blossom-tree/test.cjs <output.html> with Playwright and Chrome. Local artwork and generated preview stay untracked. Synthetic progress resets on reload. Chrome checks passed at widths 320, 375, 768 and 1366 including reduced motion, resume, retry, reread and journal. No physical devices tested. Next review the clue pacing and test on iPad and school hardware before connecting any lesson. Coordinate IDs and result format with Original before integration and reconcile shared docs against main. No deployment, migration or live data changes.
 
 ### 2026-12-28
 
