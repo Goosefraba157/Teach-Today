@@ -102,7 +102,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
   assert.equal(await highlighted(),'');
   await act('tour');await tap('.tour p');assert.equal(await say(),'Who is on the porch?');
   await act('previousStop');await act('games0');await tap('dialog h2');assert.equal(await say(),'Story games');
-  await tap('[data-g=close]');await act('start0');
+  await tap('[data-g=close]');await act('start0');if(local)await act('quick0');
   await idle();assert.equal(await tips.count(),0);
   const snapshot=()=>page.evaluate(()=>JSON.stringify([p,document.querySelector('.story').innerHTML,...Array.from(document.querySelectorAll('.story p'),el=>[el.offsetWidth,el.offsetHeight,getComputedStyle(el).fontSize])]));
   const before=await snapshot();

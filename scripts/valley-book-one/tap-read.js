@@ -282,6 +282,7 @@
   return ''
  }
  function target(e){
+  if(e.target.closest(control))return e.target.closest(scope)?e.target:null;
   const toast=document.querySelector('#toast:not(:empty)');
   if(toast&&inside(toast.getBoundingClientRect(),e.clientX,e.clientY))return toast;
   // The zoom footer is inert to keep its hidden navigation out of the tab order.

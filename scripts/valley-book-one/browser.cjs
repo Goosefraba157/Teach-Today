@@ -9,7 +9,7 @@ for(const [width,height,local] of [[1366,768,false],[1024,768,false],[768,1024,f
  p.on('request',r=>{if(local&&r.url().startsWith('http'))errors.push('network')});
  const snap=async label=>{if(process.env.PREVIEW&&!local)await p.screenshot({path:process.env.PREVIEW+width+label+'.jpg',animations:'disabled'})};
  const act=async a=>{await p.locator('[data-a="'+a+'"]').first().click();assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Overflow at '+a)};
- const go=async(...actions)=>{for(const a of actions)await act(a)};
+ const go=async(...actions)=>{for(const a of actions){await act(a);if(local&&/^(start|assign)/.test(a))await act("quick"+a.at(-1))}};
  await p.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{const css=document.createElement('style');css.textContent='*{transition:none!important;animation:none!important}';document.head.append(css)}));
  await p.goto(local?pathToFileURL(process.argv[3]).href:process.argv[2]);await snap('intro');
  await go('continue','continue','pick','user0');await snap('map');

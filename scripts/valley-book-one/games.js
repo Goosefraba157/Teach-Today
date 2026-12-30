@@ -30,7 +30,7 @@ function shuffled(list){
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-// Exploration stamps are cosmetic. Never update reading records, scores or assistance.
+// First stamps count toward practice stars only.
 const fragments=[
  'A tiny map is sewn inside the hat. A gold thread runs from the tree to the fallen log.',
  'Beneath the log, a brass token reads “One jar, paid in advance.” The date is tomorrow.',
@@ -149,17 +149,18 @@ function playValley(action,index){
   cancel();
   if(round===items.length){
    const placeId=story?index:mode+4;
-   if(!stamped(mode)){
+   const firstStamp=!stamped(mode);
+   if(firstStamp){
     p.stamps??=[];
     for(const k of awards(mode))if(!p.stamps.includes(stampKey(k)))p.stamps.push(stampKey(k));
-    save()
+    save();flash('Practice complete · +5 stars')
    }
    if(challenge){
     const headline=!duel?'Best streak · '+best:scores[0]===scores[1]?'A tie!':scores[0]>scores[1]?'Fox wins!':'Owl wins!';
     const tally=duel?'Fox '+scores[0]+' · Owl '+scores[1]:scores[0]+' of '+items.length+' words matched';
-    layout(headline,'<div class="finishArt">'+miniature(index)+'</div><h3>'+tally+'</h3><p class="fragment">'+fragments[index]+'</p><div class="arcRow">'+btn('again','Rematch','gold')+btn('menu','More games')+'</div>');return
+    layout(headline+(firstStamp?' · +5 stars':''),'<div class="finishArt">'+miniature(index)+'</div><h3>'+tally+'</h3><p class="fragment">'+fragments[index]+'</p><div class="arcRow">'+btn('again','Rematch','gold')+btn('menu','More games')+'</div>');return
    }
-   layout('Trail complete','<div class="finishArt">'+miniature(story?index:mode)+'</div><h3>'+items.length+' '+(story?(mode===3||mode===5)?'sentences':'cards':'rounds')+' explored</h3><p class="fragment">'+fragments[placeId]+'</p><div class="arcRow">'+btn('again','Play again','gold')+btn('menu','More games')+'</div>');return
+   layout(firstStamp?'Trail complete · +5 stars':'Trail complete','<div class="finishArt">'+miniature(story?index:mode)+'</div><h3>'+items.length+' '+(story?(mode===3||mode===5)?'sentences':'cards':'rounds')+' explored</h3><p class="fragment">'+fragments[placeId]+'</p><div class="arcRow">'+btn('again','Play again','gold')+btn('menu','More games')+'</div>');return
   }
   const name=challenge?(duel?'Fox vs. Owl':'Sound streak'):(story?storyNames:wildNames)[mode];
   layout(name,'<progress max="'+items.length+'" value="'+(round+1)+'"></progress><b>'+(round+1)+' / '+items.length+'</b><div class="board"></div><div class="arcRow"></div>');
@@ -462,9 +463,10 @@ function playValley(action,index){
  const hide=()=>{if(document.hidden){cancel();if(resume||mode!=null&&round<items.length)paused=true}
  else if(paused){paused=false;if(resume)resume();else show()}};
  document.addEventListener('visibilitychange',hide);
- dialog.onclose=()=>{cancel();document.removeEventListener('visibilitychange',hide);dialog.remove()};
+ dialog.onclose=()=>{cancel();document.removeEventListener('visibilitychange',hide);dialog.remove();document.querySelectorAll('.totalStars').forEach(el=>el.textContent=points());if(view==='gems')paint('gems')};
  const tools={dialog,get,all,btn,cancel,clip,say,narrate,delay,token:()=>token,tell};
- if(action.startsWith('quest')){
+ if(action==='collection'||action==='relic')coda(action,index,tools);
+ else if(action.startsWith('quest')){
   dialog.classList.add('questDialog');dialog.setAttribute('aria-label',quests[index][0]);
   resume=startQuest(index,tools)
  }else if(action==='finale'||action.startsWith('chapter'))tellRowan(action==='finale'?null:index,tools);

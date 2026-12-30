@@ -62,7 +62,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
    }
    await go('menu')
   }
-  await go('close');assert.equal(await page.evaluate(()=>points()+count()),0);assert.deepEqual(errors,[]);
+  await go('close');assert.deepEqual(await page.evaluate(()=>[points(),count()]),[5,0]);assert.deepEqual(errors,[]);
   await page.close()
  }
  }finally{await browser.close()}

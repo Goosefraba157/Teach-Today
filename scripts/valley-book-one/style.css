@@ -547,3 +547,64 @@ button.painting:focus-visible{outline-offset:-5px}
 .approaching .map{transition:transform .92s cubic-bezier(.24,.04,.16,1)}
 .approaching :is(.pin,.questPin,.rowan,.bar,.lenses){opacity:0;transition:opacity .16s ease;pointer-events:none}
 .approaching .bar button,.approaching .lenses button{pointer-events:none}
+
+/* Collected story and return visits */
+.labFrame{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.labFrame .row{padding:5px 12px;justify-content:space-between;gap:6px}
+.labFrame iframe{width:100%;height:100%;border:0;background:#fffbed}
+.labFrame button{min-height:40px;padding:7px 13px}
+.labFrame #lessonGain{font-size:15px;color:#ffe5a5}
+.arc.coda{width:min(1050px,95vw);max-height:95dvh;color:#183e3e;background:#fff7df}
+.folioBar,.folioFoot{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 18px}
+.folioBar{background:#103c3c;justify-content:space-between;position:sticky;top:0;z-index:2}
+.folioBar button,.folioFoot button,.folioMenu button,.codaCover button{color:#fff9e7}
+.coda button.gold{color:#45270a}
+.folioBar button{min-height:40px;padding:6px 14px}
+.codaCover{display:flex;min-height:clamp(390px,54svh,620px);align-items:start;flex-direction:column;justify-content:center;gap:20px;background:linear-gradient(90deg,#04202ce8,#032532a6 41%,transparent 78%),url(coda3.jpg) center/cover;padding:5%;color:#fff7dd}
+.codaCover p{font:21px/1.4 Georgia;max-width:32ch}
+.codaCover button{margin:4px}
+.codaCover h1,.codaCover h2{max-width:17ch;text-shadow:0 3px 8px #031b28}
+.moonSea{background-image:linear-gradient(90deg,#021927ed,#05233c92 45%,transparent),url(coda4.jpg)}
+.moonSea h2{font-size:clamp(28px,3.3vw,43px);max-width:23ch}
+.spread{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:clamp(18px,3vw,38px);padding:3%;animation:tipIn .6s}
+.folioArt{aspect-ratio:1.5;width:100%;background-size:200% 200%;background-position:var(--part);border-radius:18px;box-shadow:0 8px 20px #502e152e}
+.sheet0{background-image:url(coda0.jpg)}
+.sheet1{background-image:url(coda1.jpg)}
+.sheet2,.relicMap .questPin i{background-image:url(coda2.jpg)}
+.relicMap .questPin i{background-size:200% 200%;background-position:var(--spot);box-shadow:0 0 20px #ffda79;animation:glow 3s ease-in-out infinite}
+.spread small,.folioMenu small{color:#8f5622}
+.spread h2{font-size:clamp(27px,2.65vw,38px);margin:9px 0 14px}
+.spread p{font:clamp(19px,1.7vw,25px)/1.45 Georgia;margin:5px 0}
+.chapterLines .shining{border-radius:6px;background:#ffdb86;box-shadow:inset 0 -2px #e59930}
+.folioMenu{text-align:center;padding:25px}
+.folioMenu .cue{margin:14px auto}
+.trailTiles,.memOrder{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px auto}
+.memOrder{grid-template-columns:repeat(2,1fr);max-width:540px}
+.trailTiles button,.memOrder button{padding:9px;border-radius:20px}
+.trailTiles .folioArt,.memOrder .folioArt{margin-bottom:9px;border-radius:13px}
+.puzzle>.folioArt{max-width:370px;margin:10px auto}
+.puzzle .signal{background:#ffde84;color:#483013;box-shadow:0 0 20px #ecae20}
+.puzzle .alchemy{margin:22px}
+.swatch{display:inline-block;width:20px;height:20px;margin-right:8px;border:2px solid white;border-radius:50%;vertical-align:middle}
+.landmarkPlay{padding:14px 5%;text-align:center;color:#fff3d4;min-height:77px}
+.landmarkPlay button{margin-top:10px}
+.art button.sparkKey{width:auto;min-width:46px;min-height:45px;padding:6px 10px;border-radius:26px;font:bold 19px Georgia;color:#fff3bb;background:#093d39e8;box-shadow:0 0 12px #fff1a6;animation:none}
+.art button.picked{opacity:0;transform:translateY(50px);transition:opacity .45s,transform .45s}
+.art button.glint{background:#ffda7d;color:#512c1b;box-shadow:0 0 28px #ffe57a;opacity:1}
+@media(orientation:portrait),(max-width:760px){
+ .spread{grid-template-columns:1fr}
+ .spread .folioArt{max-width:min(100%,55vh);margin:auto}
+ .spread section{max-width:52ch;margin:auto;width:95%}
+ .labFrame .row b{display:none}
+ .codaCover{background-position:63% center}
+}
+@media(max-width:600px){
+ .trailTiles{grid-template-columns:1fr}.trailTiles .folioArt{max-width:155px;margin:auto}
+ .folioBar,.folioFoot{padding:9px;gap:6px}.folioFoot button{font-size:14px;padding:8px 11px}
+ .labFrame #lessonGain{font-size:12px}
+}
+.codaCover{position:relative;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-calm]) .codaCover:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 79% 54%,#fffad5 1px,#ffcd6633 4px,transparent 12px),radial-gradient(circle at 57% 69%,#ffecaa 1px,transparent 6px),radial-gradient(circle at 91% 38%,#fff8c9 1px,transparent 5px),radial-gradient(circle at 68% 31%,#ffeeb4 1px,transparent 4px);animation:seaLights 6s ease-in-out infinite alternate}
+}
+@keyframes seaLights{from{opacity:.15;transform:translateY(4%)}65%{opacity:.95}to{opacity:.35;transform:translate(2%,-6%)}}

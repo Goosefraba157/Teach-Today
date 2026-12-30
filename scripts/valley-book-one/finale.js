@@ -22,6 +22,11 @@ function tellRowan(start,tools){
  function contents(){
   cancel();
   dialog.innerHTML='<div class="arcSky"><button data-g="close">Close</button><small>Book I · Final story</small><h2>Rowan and the Silent Bell</h2></div><div class="arcBody"><p class="cue">Each first read opens its matching page.</p><div class="gameGrid">'+pagesOfRowan.map((b,i)=>btn('leaf'+i,(openPage(i)?chapterImage(i):'<span class="sealGem">◆</span>')+'<span>1.'+(3+i)+' · '+(openPage(i)?b.title:'Read '+book[i].title)+'</span>','gameTile')).join('')+'</div></div>';
+  if(count()===4){
+   get('.arcBody').insertAdjacentHTML('afterbegin','<div class="arcRow">'+btn('collected','Read the whole story','gold')+btn('hiddenMap','Story gems')+'</div>');
+   get('[data-g=collected]').onclick=()=>coda('collection',0,tools);
+   get('[data-g=hiddenMap]').onclick=()=>{dialog.close();act('gems')}
+  }
   all('.gameTile').forEach((el,i)=>el.onclick=()=>{
    if(openPage(i))chapter(i);else{dialog.close();act('start'+i)}
   })

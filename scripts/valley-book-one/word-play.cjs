@@ -52,7 +52,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
    await go('match');assert.equal(await p.locator('.answers .used').count(),1);await go('next')
   }
   assert.match(await p.locator('.arcSky h2').innerText(),/wins|tie/);
-  assert.equal(await p.evaluate(()=>points()+count()),0);assert.deepEqual(errors,[]);
+  assert.deepEqual(await p.evaluate(()=>[points(),count()]),[10,0]);assert.deepEqual(errors,[]);
   console.log(local?'offline':'sample','comparison, voting, combined deck, word building, streak and duel passed');
   await p.close()
  }

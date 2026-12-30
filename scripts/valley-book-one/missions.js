@@ -70,11 +70,12 @@ function startQuest(i,tools){
  function finish(){
   finished=true;
   if(companion().mission===i)companion().mission=null;
-  if(!gems().includes(i)){p.gems=[...gems(),i];save()}
+  const firstGem=!gems().includes(i);
+  if(firstGem){p.gems=[...gems(),i];save()}
   const pin=$('[data-a="quest'+i+'"]');
   if(pin&&!pin.querySelector('b'))pin.insertAdjacentHTML('beforeend','<b>◆</b>');
   if($('.gemCount'))$('.gemCount').textContent=gems().length;
-  shell('Gem found','<div class="gemPrize">◆</div><h3>'+gems().length+' of 9 valley gems</h3><p>'+(i===5?runs+' runs · ':i===4?'6 orders filled · ':'')+['My ink works again.','My letter is whole again.','The cave answered you.','The bridge is open.','The jars are packed.','The crowd tips its caps.','The path is lit.','The clues fit.','The clock ticks forward.'][i]+'</p><div class="arcRow">'+btn('rematch','Play again','gold')+btn('close','Return')+'</div>',
+  shell(firstGem?'Gem found · +10 stars':'Gem found','<div class="gemPrize">◆</div><h3>'+gems().length+' of 9 valley gems</h3><p>'+(i===5?runs+' runs · ':i===4?'6 orders filled · ':'')+['My ink works again.','My letter is whole again.','The cave answered you.','The bridge is open.','The jars are packed.','The crowd tips its caps.','The path is lit.','The clues fit.','The clock ticks forward.'][i]+'</p><div class="arcRow">'+btn('rematch','Play again','gold')+btn('close','Return')+'</div>',
    gems().length===9?'The nine gems make a shell. On its back is a date. Tomorrow.':'“Keep the gem. I think it belongs to a larger puzzle.”');
   get('[data-g=rematch]').onclick=reset;bell(2)
  }

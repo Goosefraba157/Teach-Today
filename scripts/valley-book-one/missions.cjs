@@ -56,10 +56,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
    }
    assert.equal(await page.locator('.gemPrize').count(),1,'game '+i);await go('rematch');await go('close')
   }
-  assert.deepEqual(await page.evaluate(()=>[gems().length,count(),points()]),[9,0,0]);
+  assert.deepEqual(await page.evaluate(()=>[gems().length,count(),points()]),[9,0,90]);
   await act('map');
   for(const i of [2,0,1,3]){
-   await act('visit'+i);await act('start'+i);await act('finish');await act('chapter'+i);
+   await act('visit'+i);await act('start'+i);if(offline)await act('quick'+i);await act('finish');await act('chapter'+i);
    assert.equal(await page.locator('.chapter h3').innerText(),await page.evaluate(i=>pagesOfRowan[i].title,i));
    if(i===2)assert.deepEqual(await page.evaluate(()=>[0,1,2,3].map(openPage)),[false,false,true,false]);
    await go('curve');await go('readPage');await go('pausePage');

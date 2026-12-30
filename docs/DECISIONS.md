@@ -15,6 +15,10 @@ Use the first AB entry in each substep 1.3 through 1.6. Bind by Section 9 ID. In
 
 Use the reviewed Book 1 lesson functions for adventure narration and whole words. Keep companion artwork, the original lesson and lesson data outside Git. Slow is the default. Keep teaching hints optional and separate from achievement and assistance records.
 
+## Reading Lab lesson boundary and stars (#26)
+
+Keep lesson documents confined to the standalone build. The sandboxed lesson returns practice and finish signals only for the active profile and passage. Never import browser-wide historic totals. Award bounded stars for distinct activities. A finish signal, a self-reported read and a supporting line are different practice indicators. None establishes oral accuracy. Preserve help and retries without penalties.
+
 ## Reading Lab narrative (2026-12-29)
 
 Reading Lab story direction (#10). Keep Morrocoy as the existing Teach Today mascot. In the adventure, reveal the mentor only through other characters’ memories, objects and unexplained consequences. No direct appearance, portrait, silhouette, voice or promised reveal. Give each episode a solvable local mystery and leave a larger question open. Optional discoveries never gate reading.

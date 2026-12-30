@@ -29,7 +29,7 @@ function save(){
 }
 const record=(i=current)=>p.records[book[i].id]??={reads:0,attempts:0,help:0,correct:0,solved:false,open:false,step:0};
 const count=()=>book.filter((_,i)=>record(i).reads).length;
-const points=()=>book.reduce((sum,_,i)=>sum+(record(i).reads?10:0)+(record(i).reads>1?5:0)+(record(i).solved?5:0),0);
+const points=()=>Object.values(rewards()).reduce((sum,n)=>sum+n,0);
 const has=n=>p.found.includes(n);
 const status=i=>record(i).open?'Resume':record(i).reads?'Reread':'Start';
 const next=()=>p.assigned??(record(p.last).open?p.last:book.findIndex((_,i)=>!record(i).reads));
@@ -87,6 +87,7 @@ function companion(){
  return companions.get(user)
 }
 function nextIdea(){
+ if(view==='gems')return ['These stones remember the valley.','Read the whole story','collection'];
  const c=companion(),rec=i=>p.records[book[i].id]||{};
  const open=[p.last,0,1,2,3].find(i=>rec(i).open);
  const practice=book.findIndex((_,i)=>rec(i).reads&&!rec(i).solved);
@@ -100,6 +101,7 @@ function nextIdea(){
  if(c.mission!=null)return task();
  if(practice>=0)return ['Remember '+book[practice].title+'? Let’s look for a clue.','Try the question','practice'+practice];
  if(unread>=0)return story(unread,'Shall we explore');
+ if(count()===4&&!p.secrets?.length)return ['The four pages fit together.','Read the whole story','collection'];
  if(p.trail<3)return ['I saw blue wings by the '+stops[p.trail].where.toLowerCase()+'.','Follow me','track'+p.trail];
  if(mission>=0)return task();
  const place=[4,5,6,7,0,1,2,3].find(i=>!p.found.includes(i));
@@ -145,7 +147,7 @@ function rowan(){
  '<g class="ear"><path fill="#d9571b" d="M111 43Q98 35 94 6Q117 15 125 33"/><path fill="#42262a" stroke="none" d="M113 38L96 9Q111 17 119 35Z"/></g>'+
  '<path fill="#fff5db" stroke="none" d="M106 59L120 56L111 48Q127 47 139 55L155 50L167 54Q154 72 128 66Z"/>'+
  '<path class="blink" fill="#271f26" d="M132 40Q140 40 146 44Q138 51 132 40Z"/><circle cx="139" cy="43" r="1.4" fill="white" stroke="none"/><path fill="#2b2020" d="M162 50Q177 48 166 57Z"/><path d="M149 58Q154 61 162 58" fill="none" stroke-width="1.4"/></g>'+
- '<path fill="#0c726c" d="M110 61Q90 47 67 60L78 63L72 69Q89 62 106 71Q123 82 134 70L131 64Q116 68 110 61Z"/><circle cx="127" cy="71" r="6" fill="#ffda70"/></g></svg></button>'
+ '<path fill="'+(scarves[p.scarf]||scarves[0])[2]+'" d="M110 61Q90 47 67 60L78 63L72 69Q89 62 106 71Q123 82 134 70L131 64Q116 68 110 61Z"/><circle cx="127" cy="71" r="6" fill="#ffda70"/></g></svg></button>'
 }
 function trailPage(){
  const s=stops[stopIndex],done=p.trail>stopIndex||stopIndex===3;
@@ -170,7 +172,7 @@ function map(){
  return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
  const done=i<4?record(i).reads:has(i),active=i===goal;
  return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i><span>'+pinNames[i]+'</span></button>'
- }).join('')+landmarks()+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('missions','Missions')+button('finale','Rowan · '+count()+'/4')+button('arcade','Valley games')+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
+ }).join('')+landmarks()+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; <span class="totalStars">'+points()+'</span> points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'Four pages found · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('missions','Missions')+button('finale','Rowan · '+count()+'/4')+button('arcade','Valley games')+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+(goal<0?button('collection','Whole story','gold'):button('visit'+goal,'Preview story '+(goal+1),'gold'))+'</div></div>'
 }
 // Keep the same map surface mounted during the push in and pull back.
 const destinations=[
@@ -210,7 +212,7 @@ function preview(i){
  card.className='peek';
  card.innerHTML='<button class="painting" aria-label="Look closer at the illustration" aria-pressed="false" style="--crop:'+['0 0','100% 0','0 100%','100% 100%'][i]+'"></button>'+
  '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small>'+button('games'+i,'Play games','playTag')+'<h2>'+b.title+'</h2>'+(roaming()?'<div class="question"></div>':'<p>'+(b.local?d.reader:d.sample)+'</p>')+
- '<div class="choices">'+button('start'+i,status(i)+' reading','gold')+button('inside'+i,d.action)+'</div></article>';
+ '<div class="choices">'+button('start'+i,localEdition?'Open lesson':'Read sample','gold')+button('inside'+i,d.action)+'</div></article>';
  wrap.append(card);
  const picture=card.querySelector('.painting');
  picture.onclick=()=>{
@@ -247,11 +249,11 @@ function inspect(i){
 function scene(i){
  const [title,,,,,image,pos,caption]=sites[i],locked=i===6&&!has(7);
  let content='';
- if(i<4)content='<small>Story '+(i+1)+' of 4 · '+(localEdition?'Reader':'Sample')+'</small><h2>'+book[i].title+'</h2>'+button('start'+i,status(i)+' reading','gold')+'<hr>';
+ if(i<4)content='<small>Story '+(i+1)+' of 4 · '+(localEdition?'Reader':'Sample')+'</small><h2>'+book[i].title+'</h2>'+button('start'+i,localEdition?'Open lesson':'Read sample','gold')+'<hr>';
  if(locked)content+='<p>The sun on the door has no shadow. A matching mark lies inside the stone circle.</p>'+button('visit7','Visit the circle');
  else if(i===7&&!has(4))content+='<p>Three empty grooves curve around the sun. A tiny windmill is carved into the rim.</p>'+button('visit4','Go to the windmill');
  else if(i===4&&!has(4)){
-  content+='<p>'+(has(0)?finds[0]:'A map in the treehouse holds the order of the bells.')+'</p><div class="row">'+['Large','Middle','Small'].map((l,n)=>button('bell'+n,l)).join('')+'</div><p role="status">'+(message||bells.map(n=>['Large','Middle','Small'][n]).join(' · ')||'Ring three bells in order.')+'</p>'+button('visit0','Check the treehouse','light')
+  content+='<p>'+(has(0)?finds[0]:'A map in the treehouse holds the order of the bells.')+'</p><div class="row">'+['Large','Middle','Small'].map((l,n)=>button('bell'+n,l)).join('')+'</div><p id="bellStatus" role="status">'+(message||bells.map(n=>['Large','Middle','Small'][n]).join(' · ')||'Ring three bells in order.')+'</p>'+button('visit0','Check the treehouse','light')
  }else if(!has(i))content+=button('find',tasks[i],'light');
  else content+='<div class="hint"><small>Journal discovery</small>'+finds[i]+'</div>'+([0,4,7].includes(i)?button('visit'+({0:4,4:7,7:6}[i]),'Follow the clue'):'');
  if(i===5)content+='<h3>My garden</h3><p>Each first read gives you a seed. Choose its color.</p><div class="row">'+(p.flowers.length<count()?['Rose','Gold','Violet','Ivory'].map((c,n)=>button('plant'+n,c,'light')).join(''):'Planted '+p.flowers.length+' of 4')+'</div>'+button('shelf','Visit the bookshelf');
@@ -269,7 +271,7 @@ function library(){
  return '<section class="page"><div class="box stack"><small>'+names[user]+' · '+points()+' points · '+count()+' of 4 read</small><h1>'+(view==='journal'?'Field journal':'My bookshelf')+'</h1><div class="cols">'+book.map((b,i)=>{
  const r=record(i);
  return '<article class="paper">'+(r.reads?treasure(i):'')+'<small>'+pinNames[i]+' · '+(r.reads?'Read '+r.reads+'×':r.open?'In progress':'Unread')+'</small><h3>'+b.title+'</h3><p>'+(r.reads?'Collected · '+b.prize:'First read · 10 points')+(r.solved?' · Practice ✓':'')+'</p><div class="row">'+button('start'+i,status(i),'gold')+(r.reads?button('practice'+i,'Practice'):'')+'</div></article>'
- }).join('')+'</div>'+button('finale','Rowan’s story · '+count()+'/4')+button('missions','Missions · '+gems().length+'/9 gems')+(view==='journal'?trailNotes()+'<h2>Hidden messages · '+(p.stamps||[]).length+'/32 stamps</h2>'+fragments.map((line,j)=>(p.stamps||[]).some(key=>j<4?key.startsWith(j+'-'):key==='place-'+(j-4))?'<details><summary>'+sites[j][0]+'</summary><p>'+line+'</p></details>':'').join('')+'<p>Finish any game at a place to find its message.</p><h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
+ }).join('')+'</div>'+button('finale','Rowan’s story · '+count()+'/4')+button('missions','Missions · '+gems().length+'/9 gems')+completeButton()+button('rewards','My stars · '+points())+(localEdition?button('sides','Side stories'):'')+(view==='journal'?trailNotes()+'<h2>Hidden messages · '+(p.stamps||[]).length+'/32 stamps</h2>'+fragments.map((line,j)=>(p.stamps||[]).some(key=>j<4?key.startsWith(j+'-'):key==='place-'+(j-4))?'<details><summary>'+sites[j][0]+'</summary><p>'+line+'</p></details>':'').join('')+'<p>Finish any game at a place to find its message.</p><h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
 }
 function readingLines(text,b){
  const sentences=text.match(/[^.!?]+[.!?]+[”’]?|[^.!?]+$/g)||[text];
@@ -289,6 +291,7 @@ function options(){
  return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Read aloud speed</h3>'+labReader.menu+'<h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion. Rowan’s trail and thoughts stay hidden during Focus.</p>'+button('solo',p.solo?'Rowan’s trail · Off':'Rowan’s trail · On','light')+'<div class="row">'+button('narrate','Auto-read previews · '+(p.narrate===false?'Off':'On'))+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
 }
 function paint(name){
+ closeLesson();
  labReader.stop();
  endPreview();
  view=name;document.body.classList.toggle('plain',p.plain);
@@ -303,25 +306,32 @@ function paint(name){
  case 'track':html=trailPage();break;
  case 'home':case 'scene':html=scene(place);break;
  case 'journal':case 'shelf':html=library();break;
+ case 'lesson':html=lessonShell();break;
+ case 'gems':html=gemMap();break;
+ case 'evidence':html=showEvidence();break;
+ case 'rewards':html=prizeRoom();break;
+ case 'sides':html=page('<small>Extra reading</small><h1>Side stories</h1>'+book.map((b,i)=>'<details><summary>'+b.title+' · Alternate tale</summary><p class="story" style="--size:'+p.size+'px">'+b.demo+'</p></details>').join('')+button('map','Back to map'));break;
  case 'read':html=reading();break;
  case 'practice':html=practice();break;
  case 'retell':html=page('<small>Mind movie · Retell</small><h1>Picture the scene</h1><p class="story" style="--size:'+p.size+'px">'+book[current].retell+'</p><p>Tell it in your own words. What happened first, next and last?</p>'+button('told','I told the story','gold')+button('practice'+current,'Check the story','light'));break;
- case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+chapterNotice(current)+button('revisit'+current,'Explore story places')+button('games'+current,'Story games')+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(count()===4?button('visit6','Investigate the falls'):'') );break;
- case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold'));break;
+ case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+chapterNotice(current)+button('revisit'+current,'Explore story places')+button('games'+current,'Story games')+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(record().solved&&record().reads?button('evidence',record().evidence?'Review the clue':'Prove it · +20 stars','gold'):'')+completeButton()+(count()===4?button('visit6','Investigate the falls'):'') );break;
+ case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold')+completeButton());break;
  default:html=options()
  }
- game.innerHTML=['intro','pick','teacher'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
+ game.innerHTML=['intro','pick','teacher','lesson'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
  if($('.mapWrap')){
   $('.shell').classList.add('panorama');
   $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull();settleRowan()
  }
+ if(name==='lesson')launchLesson();
+ if(name==='home'||name==='scene')landmarkPlay(place);
  if(name==='options')labReader.settings();
  window.scrollTo(0,0);
  const h=game.querySelector('h1,h2,.map');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
  animate();
 }
 function start(i){
- current=i;p.last=i;record().open=true;save();paint('read')
+ current=i;p.last=i;record().open=true;save();paint(localEdition?'lesson':'read')
 }
 function act(a){
  if(flight){
@@ -330,6 +340,19 @@ function act(a){
  }
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a==='collection'||a.startsWith('relic')){
+  if(count()===4)playValley(a==='collection'?a:'relic',n);return
+ }
+ if(a==='gems'&&count()!==4)return;
+ if(a==='collect'&&view==='lesson'){message='Your lesson is complete!';paint('earned');return}
+ if(a.startsWith('quick')){current=n;paint('read');return}
+ if(a.startsWith('scarf')&&scarves[n]&&points()>=scarves[n][1]){p.scarf=n;save();paint('rewards');return}
+ if(a.startsWith('proof')&&view==='evidence'){
+  const r=record();
+  if(n!==0){$('#proofNote').textContent='Which line supports your answer? Look back and try again.';return}
+  if(!r.solved||!r.reads)return;
+  message=r.evidence?'Clue found again!':'Evidence found · +20 stars';r.evidence=true;save();bell(2);paint('earned');return
+ }
  if(a==='askRowan'){document.dispatchEvent(new Event('rowan-guide'));return}
  if(a==='bus'){preview(2);tourStop(3);$('.near').dataset.bus='yes';return}
  if(a==='expand'){toggleFull();return}
@@ -383,8 +406,10 @@ function act(a){
  }
  if(a.startsWith('bell')){
   bell(n);bells.push(n);
-  if(bells.length<3){paint('scene');return}
-  if(bells.join('')!=='201'){message='Try small, large, then middle.';bells=[];paint('scene');return}
+  const hint=s=>document.querySelectorAll('#bellStatus,.landmarkPlay p').forEach(el=>el.textContent=s);
+  if(bells.length<3){hint(bells.map(k=>['Large','Middle','Small'][k]).join(' · '));return}
+  if(bells.join('')!=='201'){hint('Try small, large, then middle.');bells=[];return}
+  if(grant('places',4))flash('Fourth chime · +5 stars');
   a='find'
  }
  if(a==='find'){
@@ -395,14 +420,14 @@ function act(a){
   if(p.flowers.length<count())p.flowers.push(n);
   a='home';bell(2)
  }
- if(a==='finish'){
+ if(a==='finish'&&view==='read'){
   const r=record();r.reads++;r.open=false;
   if(p.assigned===current)p.assigned=null;
   message=['','First read · +10 points','Second read · +5 points'][r.reads]||'Another reading complete';
   a='earned';bell(1)
  }
  if(a==='help'){record().help++;const b=book[current];message=b.word+'  /  '+b.parts+' — '+b.meaning;save();const hint=$('#wordhint');hint.textContent=message;hint.hidden=false;hint.scrollIntoView({block:'nearest'});return}
- if(a==='told'){record().retells=(record().retells||0)+1;a='journal'}
+ if(a==='told'){record().retells=(record().retells||0)+1;if(record().retells===1&&record().reads)flash('Retold · +5 stars');a='journal'}
  if(a==='night'){p.night=!p.night;a='map'}
  if(a==='smaller'||a==='larger'){p.size=Math.min(36,Math.max(18,p.size+(a==='larger'?2:-2)));a=view}
  if(a==='narrate'){p.narrate=p.narrate===false;a='options'}
