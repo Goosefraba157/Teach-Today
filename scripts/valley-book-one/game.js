@@ -1,0 +1,278 @@
+'use strict';
+const $=s=>document.querySelector(s), game=$('#game'), canvas=$('#air'), ctx=canvas.getContext('2d');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const names=['Alex','Sam','Riley'];
+const sites=[
+ ['Blossom Tree',20,46,21,31,'room','0 0','“Master Morrocoy never marked a path in ink. Hold this paper to the light.”'],
+ ['Whispering Fields',29,76,21,76,'path','0 0','“A ribbon tied to a signpost. Someone wanted us to find this.”'],
+ ['Pebblebrook',51,66,47,59,'path','100% 0','“That boat is sailing upstream. Care to explain that?”'],
+ ['Lantern Woods',83,26,52,25,'path','0 100%','“The lamps aren’t lit with fire. Look closer.”'],
+ ['Windmill Hill',49,32,79,19,'room','100% 0','“Three bells, no wind. Let’s find out what wakes the mill.”'],
+ ['Orchard',12,91,27,50,'path','100% 100%','“That little cottage is ours. What shall we grow?”'],
+ ['Hidden Falls',84,54,75,44,'room','100% 100%','“A library behind a waterfall. Imagine the trouble they have keeping the books dry.”'],
+ ['Sun Circle',73,88,78,81,'room','0 100%','“Seven stones cast shadows. An eighth shadow points to the falls.”']
+];
+const pinNames=['Treehouse','Fields','Bridge','Woods','Windmill','Orchard','Falls','Circle'];
+const finds=['On the map, the bells are marked small, large, middle.','A silk ribbon carries the same sun as Rowan’s clasp.','Inside the boat is a ticket for a voyage that leaves tomorrow. It was stamped a hundred years ago.','Each lantern holds a tiny swarm of fireflies. Together they spell EAST.','A fourth bell answers from the stones beyond the bridge.','Someone has scratched the outline of a wave into the cottage door.','The book is open at a map of Treasure Cove. Under it are the words “You have been here before.”','The eighth shadow turns to gold. A door opens behind the falls.'];
+const tasks=['Lift the map','Untie the ribbon','Unfold the boat','Inspect a lantern','','Inspect the door','Read the open book','Trace the shadow'];
+const seal='<svg class="sun" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37" fill="#7e441d" stroke="#f1c775" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="#a06628" stroke="#ffdc8f"/>'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 40 40)" fill="#ffda81" d="M34 23L40 10L46 23Z"/>').join('')+'<circle cx="40" cy="40" r="18" fill="#ffc95b"/><circle cx="40" cy="40" r="11" stroke="#8b4c22" stroke-width="4" fill="#ffe6a6"/></svg>';
+const localEdition=book.every(b=>b.local);
+const key='valley.book1.'+(localEdition?'reader':'sample')+'.v1.';
+const empty=()=>({records:{},found:[],flowers:[],sound:false,calm:false,night:false,size:24,plain:false,mode:'Explore',last:0,assigned:null,seen:false});
+let user=-1,p=empty(),view='intro',place=0,current=0,bells=[],saved=true,notice,frame,ac,fx=[],message='',intro=0;
+function load(n){
+ try{return {...empty(),...JSON.parse(localStorage.getItem(key+n)||'{}')}}catch{return empty()}
+}
+function save(){
+ if(user<0)return;
+ try{localStorage.setItem(key+user,JSON.stringify(p));saved=true}catch{saved=false;flash('Storage unavailable. Keep this tab open.')}
+}
+const record=(i=current)=>p.records[book[i].id]??={reads:0,attempts:0,help:0,correct:0,solved:false,open:false,step:0};
+const count=()=>book.filter((_,i)=>record(i).reads).length;
+const points=()=>book.reduce((sum,_,i)=>sum+(record(i).reads?10:0)+(record(i).reads>1?5:0)+(record(i).solved?5:0),0);
+const has=n=>p.found.includes(n);
+const status=i=>record(i).open?'Resume':record(i).reads?'Reread':'Start';
+const next=()=>p.assigned??(record(p.last).open?p.last:book.findIndex((_,i)=>!record(i).reads));
+const calm=()=>reduced.matches||p.calm||p.mode==='Focus';
+function button(id,label,cls=''){return '<button data-a="'+id+'" class="'+cls+'">'+label+'</button>'}
+function flash(s){clearTimeout(notice);$('#toast').textContent=s;notice=setTimeout(()=>$('#toast').textContent='',3200)}
+function bell(n){
+ if(!p.sound)return;
+ try{
+  ac??=new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+  for(const [mult,gain] of [[1,.12],[2.72,.025],[4.1,.009]]){
+   const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+   o.frequency.value=[355,554,806][n]*mult;
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+1.3);
+   o.connect(g);g.connect(ac.destination);o.start();o.stop(t+1.31)
+  }
+ }catch{flash('Sound unavailable. The bell order also appears in words.')}
+}
+function flower(n){
+ const color=['#ff8a9d','#ffcb3f','#9996ff','#fff4db'][n];
+ return '<svg class="flower bloom" viewBox="0 0 70 82" aria-label="'+['Rose','Gold','Violet','Ivory'][n]+' flower"><path d="M35 80Q30 60 35 30 M34 69Q8 70 8 51Q29 51 34 69 M33 60Q55 60 62 45Q41 39 33 60" fill="#4e9448" stroke="#255943" stroke-width="3"/>'+Array.from({length:7},(_,i)=>'<ellipse transform="rotate('+i*360/7+' 35 31)" cx="35" cy="17" rx="10" ry="15" fill="'+color+'" stroke="#ad552955"/>').join('')+'<circle cx="35" cy="31" r="9" fill="#ef9325" stroke="#fff3a3"/></svg>'
+}
+function headerBar(){
+ return '<header class="bar"><div class="logo">'+seal+'<div><small>Book I</small>Blossom Valley</div></div><nav>'+[['map','Map'],['journal','Journal'],['home','Sanctuary'],['options','Settings']].map(([id,label])=>button(id,label,view===id?'chosen':'')).join('')+'</nav>'+button('pick',names[user]+' · Switch')+'</header>'
+}
+function arrival(){
+ const lines=['Four stories. One map. A door that opens only when the valley answers.','“I’m Rowan. My teacher left me this map. The odd thing is, the ink is still wet.”','“Find the tree with the lights in its branches. We’ll start there.”'];
+ return '<section class="intro"><div class="row"><div class="logo">'+seal+' Morrocoy School of Literacy Arts</div>'+button('pick','Skip intro')+'</div><div class="enter"><small>Reading Lab &nbsp; · &nbsp; Book I</small><h1>Blossom<br>Valley</h1><p>'+lines[intro]+'</p>'+button(intro===2?'pick':'continue',intro===0?'Begin the adventure':intro===1?'Meet Rowan':'Choose your name','gold')+'</div></section>'
+}
+function picker(){
+ return '<section class="pick"><article class="stack enter"><div>'+seal+'<small>Blossom Valley &nbsp; / &nbsp; Book I</small></div><h1>Who’s exploring?</h1><p>Choose a practice profile. Each has its own journal and garden.</p><div class="profiles">'+names.map((name,n)=>button('user'+n,'<span class="portrait"></span><b>'+name+'</b><span class="sub">'+Object.values(load(n).records).filter(r=>r.reads).length+' of 4 read</span>')).join('')+'</div><p class="sub">Fictional profiles · Saved in this browser only · '+(localEdition?'Local Reader edition':'Sample stories')+'</p><nav style="justify-content:center">'+button('intro','Replay intro')+button('teacher','Guide for teachers')+'</nav></article></section>'
+}
+function teacher(){
+ return '<section class="page"><div class="box stack"><small>Preview · No student accounts</small><h1>Reading table</h1><p>Choose a starting story, then hand the device to your reader. The name picker is open to everyone on this device. Use only these fictional profiles.</p>'+names.map((name,n)=>{
+ const profile=load(n);
+ return '<article class="paper"><h3>'+name+'</h3>'+book.map((b,i)=>{
+ const r=profile.records[b.id];
+ return '<div class="row readbar"><div><b>1.'+(3+i)+' AB · '+b.title+'</b><div class="sub">'+(r?.reads||0)+' reads · '+(r?.help||0)+' hints · '+(r?.correct||0)+' correct in '+(r?.attempts||0)+' responses</div></div>'+button('assign'+n+i,'Start with '+name)+'</div>'
+ }).join('')+'</article>'
+ }).join('')+button('pick','Back to names')+'</div></section>'
+}
+function map(){
+ const goal=next();
+ return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
+ const done=i<4?record(i).reads:has(i),active=i===goal;
+ return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i>'+pinNames[i]+'</button>'
+ }).join('')+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'start'+goal,goal<0?'Visit the falls':status(goal)+' story '+(goal+1),'gold')+'</div></div>'
+}
+function inspect(i){
+ const [x,y]=[[56,81],[75,45],[78,81],[34,29],[53,27],[54,56],[53,13],[52,65]][i];
+ const a=i===4?'bell0':i===7&&!has(4)?'visit4':'find';
+ return has(i)||i===4?'':'<button data-a="'+a+'" aria-label="'+(a==='visit4'?'Visit windmill':tasks[i])+'" style="--xx:'+x+'%;--yy:'+y+'%"></button>'
+}
+function scene(i){
+ const [title,,,,,image,pos,caption]=sites[i],locked=i===6&&!has(7);
+ let content='';
+ if(i<4)content='<small>Story '+(i+1)+' of 4 · '+(localEdition?'Reader':'Sample')+'</small><h2>'+book[i].title+'</h2>'+button('start'+i,status(i)+' reading','gold')+'<hr>';
+ if(locked)content+='<p>The sun on the door has no shadow. A matching mark lies inside the stone circle.</p>'+button('visit7','Visit the circle');
+ else if(i===7&&!has(4))content+='<p>Three empty grooves curve around the sun. A tiny windmill is carved into the rim.</p>'+button('visit4','Go to the windmill');
+ else if(i===4&&!has(4)){
+  content+='<p>'+(has(0)?finds[0]:'A map in the treehouse holds the order of the bells.')+'</p><div class="row">'+['Large','Middle','Small'].map((l,n)=>button('bell'+n,l)).join('')+'</div><p role="status">'+(message||bells.map(n=>['Large','Middle','Small'][n]).join(' · ')||'Ring three bells in order.')+'</p>'+button('visit0','Check the treehouse','light')
+ }else if(!has(i))content+=button('find',tasks[i],'light');
+ else content+='<div class="hint"><small>Journal discovery</small>'+finds[i]+'</div>'+([0,4,7].includes(i)?button('visit'+({0:4,4:7,7:6}[i]),'Follow the clue'):'');
+ if(i===5)content+='<h3>My garden</h3><p>Each first read gives you a seed. Choose its color.</p><div class="row">'+(p.flowers.length<count()?['Rose','Gold','Violet','Ivory'].map((c,n)=>button('plant'+n,c,'light')).join(''):'Planted '+p.flowers.length+' of 4')+'</div>'+button('shelf','Visit the bookshelf');
+ if(i===6&&count()===4&&has(6))content+=button('ending','Open the last page','gold');
+ return '<section class="scene enter"><div class="visual"><div class="art" style="--bg:var(--'+(locked?'land':image)+');--pos:'+pos+';'+(locked?'background-size:290% auto;background-position:99% 49%':'')+'">'+(locked?'':inspect(i))+(i===5?'<div class="flowers">'+p.flowers.map(flower).join('')+'</div>':'')+'</div><div class="caption">'+(locked?'“There’s something behind the water.”':caption)+'</div></div><article class="page stack"><small>Blossom Valley</small><h1>'+title+'</h1>'+content+button('map','Back to map','light')+'</article></section>'
+}
+function page(html){return '<section class="page"><article class="sheet stack enter">'+html+'</article></section>'}
+function treasure(i){
+ return '<div class="treasure bloom" style="--xy:'+['0 0','100% 0','0 100%','100% 100%'][i]+'" role="img" aria-label="'+book[i].prize+'"></div>'
+}
+function library(){
+ return '<section class="page"><div class="box stack"><small>'+names[user]+' · '+points()+' points · '+count()+' of 4 read</small><h1>'+(view==='journal'?'Field journal':'My bookshelf')+'</h1><div class="cols">'+book.map((b,i)=>{
+ const r=record(i);
+ return '<article class="paper">'+(r.reads?treasure(i):'')+'<small>'+pinNames[i]+' · '+(r.reads?'Read '+r.reads+'×':r.open?'In progress':'Unread')+'</small><h3>'+b.title+'</h3><p>'+(r.reads?'Collected · '+b.prize:'First read · 10 points')+(r.solved?' · Practice ✓':'')+'</p><div class="row">'+button('start'+i,status(i),'gold')+(r.reads?button('practice'+i,'Practice'):'')+'</div></article>'
+ }).join('')+'</div>'+(view==='journal'?'<h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
+}
+function readingLines(text,b){
+ const sentences=text.match(/[^.!?]+[.!?]+[”’]?|[^.!?]+$/g)||[text];
+ const chunks=[];
+ for(let i=0;i<sentences.length;i+=3)chunks.push(sentences.slice(i,i+3).join('').trim());
+ return chunks.map(t=>'<p>'+t.replace(new RegExp('\\b'+b.word+'\\b','gi'),v=>'<button class="line" data-a="help">'+v+'</button>')+'</p>').join('');
+}
+function reading(){
+ const b=book[current],r=record(),text=b.local||b.demo;
+ return page('<div class="row readbar"><small>'+(b.local?'Reader 1 · AB':'Original demo · Sample text')+'</small><div class="row">'+button('smaller','A−','light')+button('larger','A+','light')+button('help','Word help')+'</div></div><h1>'+b.title+'</h1><div class="story" style="--size:'+p.size+'px">'+readingLines(text,b)+'</div>'+'<div id="wordhint" class="hint" role="status" hidden></div>'+'<div class="row readbar">'+button('map','Save my place','light')+button('finish','I finished reading','gold')+'</div><p class="sub">Read '+r.reads+' times · '+(saved?'This browser keeps your place':'This tab only')+'</p>')
+}
+function practice(){
+ const b=book[current],r=record();
+ return page('<small>'+b.title+' · Check the story</small><h2>'+b.ask+'</h2><div class="list">'+b.options.map((o,i)=>button('pick'+i,o,'light')).join('')+'</div><p role="status" class="wrong">'+message+'</p><details><summary>Look back at the story</summary><p class="story" style="--size:'+p.size+'px">'+(b.local||b.demo).replaceAll('|',' ')+'</p></details><div class="row">'+button('retell','Retell instead')+button('journal','Visit journal','light')+'</div>')
+}
+function options(){
+ return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion.</p><div class="row">'+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
+}
+function paint(name){
+ view=name;document.body.classList.toggle('plain',p.plain);
+ document.documentElement.toggleAttribute('data-calm',calm());
+ let html;
+ switch(view){
+ case 'intro':html=arrival();break;
+ case 'pick':html=picker();break;
+ case 'teacher':html=teacher();break;
+ case 'map':html=map();break;
+ case 'home':case 'scene':html=scene(place);break;
+ case 'journal':case 'shelf':html=library();break;
+ case 'read':html=reading();break;
+ case 'practice':html=practice();break;
+ case 'retell':html=page('<small>Mind movie · Retell</small><h1>Picture the scene</h1><p class="story" style="--size:'+p.size+'px">'+book[current].retell+'</p><p>Tell it in your own words. What happened first, next and last?</p>'+button('told','I told the story','gold')+button('practice'+current,'Check the story','light'));break;
+ case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(count()===4?button('visit6','Investigate the falls'):'') );break;
+ case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold'));break;
+ default:html=options()
+ }
+ game.innerHTML=['intro','pick','teacher'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
+ window.scrollTo(0,0);
+ const h=game.querySelector('h1,h2,.map');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
+ animate();
+}
+function start(i){
+ current=i;p.last=i;record().open=true;save();paint('read')
+}
+function act(a){
+ fx=[];message='';
+ const n=Number(a.slice(-1));
+ if(a==='intro'){intro=0;paint('intro');return}
+ if(a==='continue'){intro++;paint('intro');return}
+ if(a==='pick'){p=empty();user=-1;paint('pick');return}
+ if(a.startsWith('user')||a.startsWith('assign')){
+  user=a.startsWith('assign')?Number(a.at(-2)):n;p=load(user);bells=[];save();
+  if(a.startsWith('assign')){p.assigned=n;start(n);return}
+  if(p.mode==='Focus'&&next()>=0){start(next());return}
+  paint('map');return
+ }
+ if(a.startsWith('visit')||a==='home'){place=a==='home'?5:n;bells=[];paint(place===5?'home':'scene');return}
+ if(a.startsWith('start')){start(n);return}
+ if(a.startsWith('practice')){current=n;paint('practice');return}
+ if(a.startsWith('pick')){
+  const r=record();r.attempts++;
+  if(n===book[current].answer){
+   message=r.solved?'Good recall.':'Clue solved · +5 points';r.solved=true;r.correct++;bell(2);a='earned'
+  }else{message='Try again. Open the story below to look for evidence.';a='practice'}
+ }
+ if(a.startsWith('bell')){
+  bell(n);bells.push(n);
+  if(bells.length<3){paint('scene');return}
+  if(bells.join('')!=='201'){message='Try small, large, then middle.';bells=[];paint('scene');return}
+  a='find'
+ }
+ if(a==='find'){
+  if(!has(place))p.found.push(place);
+  a=place===5?'home':'scene';bell(1)
+ }
+ if(a.startsWith('plant')){
+  if(p.flowers.length<count())p.flowers.push(n);
+  a='home';bell(2)
+ }
+ if(a==='finish'){
+  const r=record();r.reads++;r.open=false;
+  if(p.assigned===current)p.assigned=null;
+  message=['','First read · +10 points','Second read · +5 points'][r.reads]||'Another reading complete';
+  a='earned';bell(1)
+ }
+ if(a==='help'){record().help++;const b=book[current];message=b.word+'  /  '+b.parts+' — '+b.meaning;save();const hint=$('#wordhint');hint.textContent=message;hint.hidden=false;hint.scrollIntoView({block:'nearest'});return}
+ if(a==='told'){record().retells=(record().retells||0)+1;a='journal'}
+ if(a==='night'){p.night=!p.night;a='map'}
+ if(a==='smaller'||a==='larger'){p.size=Math.min(36,Math.max(18,p.size+(a==='larger'?2:-2)));a=view}
+ if(['sound','plain','calm'].includes(a)){
+  if(a==='calm'&&(p.mode==='Focus'||reduced.matches)){flash('Your current preferences keep motion off.');return}
+  p[a]=!p[a];if(a==='sound')bell(0);a='options'
+ }
+ if(['Explore','Focus'].includes(a)){p.mode=a;a='options'}
+ save();paint(a)
+}
+game.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(a)act(a)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&user>=0)act('map')});
+game.addEventListener('pointerdown',e=>{
+ if(calm()||e.target.closest('button')||!e.target.closest('.map,.art'))return;
+ fx.push({x:e.clientX,y:e.clientY,time:performance.now()});fx=fx.slice(-5)
+});
+function butterflies(t,rect){
+ for(let k=0;k<3;k++){
+  const x=rect.x+rect.width*(.20+.095*Math.cos(.54*t+k*2)),y=rect.y+rect.height*(.64+.06*Math.sin(t*.83+k)) + 8*Math.sin(2.7*t+k);
+  ctx.save();ctx.translate(x,y);ctx.rotate(.48*Math.sin(t+k));
+  for(const sign of [-1,1]){
+   ctx.save();ctx.scale(sign*(.58+.39*Math.sin(14*t+k)),1);
+   ctx.fillStyle=k===0?'#51cbff':'#ffd36c';ctx.strokeStyle='#39404e';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(0,1);ctx.bezierCurveTo(3,-10,14,-11,8,-2);ctx.bezierCurveTo(12,7,1,7,0,1);ctx.fill();ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+ }
+}
+function animate(){
+ cancelAnimationFrame(frame);
+ const scale=Math.min(1.5,devicePixelRatio),w=innerWidth,h=innerHeight;
+ canvas.width=w*scale;canvas.height=h*scale;ctx.scale(scale,scale);
+ if(calm()||document.hidden||!['map','intro','home','scene','earned','pick'].includes(view))return;
+ const mapNode=$('.map'),sceneNode=$('.art');
+ const sprites=Array.from({length:55},()=>[Math.random(),Math.random(),Math.random()]);
+ const falls=Array.from({length:140},()=>[Math.random(),Math.random(),Math.random()]);
+ let last=0;
+ function light(x,y,r,color){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ffbe4000');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)
+ }
+ function update(now){
+  frame=requestAnimationFrame(update);
+  if(now-last<33)return;
+  last=now;const t=now/1000;ctx.clearRect(0,0,w,h);
+  const rect=(mapNode||sceneNode)?.getBoundingClientRect()||{x:0,y:0,width:w,height:h};
+  const X=x=>rect.x+rect.width*x,Y=y=>rect.y+rect.height*y;
+  ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
+  const tall=rect.width<rect.height;
+  if(mapNode){
+   for(const [a,b,c] of falls){
+    const q=(b+t*(.76+c*.47))%1,side=a>.5;
+    const x=X((tall?side?.802:.682:side?.902:.792)+.033*((a*2)%1-.5)-q*.021);
+    const y=Y((tall?.31:.342)+q*q*(tall?.15:.212));
+    ctx.fillStyle='rgba(230,252,255,'+(.15+c*.34)+')';ctx.fillRect(x,y,1+c,1+q*9);
+    if(c>.53){ctx.fillStyle='rgba(255,255,231,'+(.35+.33*Math.sin(t*4+a*53))+')';ctx.fillRect(X((tall?.61:.65)+.18*a),Y((tall?.48:.57)+b*.042),2+4*c,1.5)}
+   }
+   if(has(7))light(X(tall?.74:.847),Y(tall?.39:.452),38+8*Math.sin(t*2),'#ffeb72');
+   if(p.night)for(const xy of (tall?[[.2,.24],[.37,.25],[.81,.18]]:[[.18,.36],[.25,.32],[.82,.19],[.93,.17]]))light(X(xy[0]),Y(xy[1]),26+4*Math.sin(t*3),'#ffd45fcc');
+  }
+  for(const [a,b,c] of sprites){
+   const fire=mapNode?(a>.54||p.night):sceneNode&&[3,7,6,4].includes(place);
+   if(fire){
+    const x=X(a)+12*Math.sin(t*1.4+b*28),y=Y(b)+16*Math.cos(t+c*45);
+    ctx.globalAlpha=.55+.44*Math.sin(t*2+c*31);light(x,y,6+c*6,'#ffdf7b');ctx.fillStyle='#ffffbc';ctx.fillRect(x-1,y-1,2,2);ctx.globalAlpha=1;
+   }else{
+    const y=(b+t*(.026+c*.042))%1;
+    const x=(a+y*.35+.026*Math.sin(4*y+t+a*63))%1;
+    ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(t*c*3+a*27);ctx.scale(1,.2+.8*Math.abs(Math.sin(t*1.5+13*b)));
+    ctx.fillStyle=c>.3?'#ffc8d9e3':'#fff0d8cb';ctx.beginPath();ctx.ellipse(0,0,3+c*4,1+c*2,0,0,Math.PI*2);ctx.fill();ctx.restore()
+   }
+  }
+  if((mapNode&&!p.night)||(sceneNode&&[1,5].includes(place)))butterflies(t,rect);
+  fx=fx.filter(f=>now-f.time<1200);
+  for(const f of fx){
+   const t=(now-f.time)/1200;
+   ctx.strokeStyle='rgba(255,245,181,'+(1-t)+')';ctx.lineWidth=2;
+   for(let j=0;j<3;j++){ctx.beginPath();ctx.ellipse(f.x,f.y,12+t*50+j*8,5+t*20+j*3,0,0,Math.PI*2);ctx.stroke()}
+  }
+  ctx.restore()
+ }
+ frame=requestAnimationFrame(update)
+}
+window.addEventListener('resize',animate);document.addEventListener('visibilitychange',animate);reduced.addEventListener('change',animate);
+paint('intro')
