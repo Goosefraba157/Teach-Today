@@ -50,18 +50,12 @@ function tellRowan(start,tools){
   all('[data-g=checkLeaf]').forEach(el=>el.onclick=()=>{
    get('.leafResult').textContent=el.textContent===b.choices[0]?'Yes. Show where you found the clue.':'Look back at the story. Try again.'
   });
-  async function narrate(first,last){
+  get('[data-g=readPage]').onclick=()=>{
    const id=stop();
-   for(let n=first;n<=last;n++){
-    if(id!==token())return;
-    groups[n].classList.add('lit');
-    await say(terms[n],id,first===last?.50:.85);
-    groups[n].classList.remove('lit');
-    if(n!==last)await delay(260)
-   }
-  }
-  get('[data-g=readPage]').onclick=()=>narrate(0,terms.length-1);
-  all('[data-g=curve]').forEach((el,n)=>el.onclick=()=>narrate(n,n));
+   const rows=all('.prose p').map(row=>[...row.querySelectorAll('.phraseUnit')].map(el=>({text:terms[groups.indexOf(el)],el})));
+   tools.narrate(rows,id,'lit')
+  };
+  all('[data-g=curve]').forEach((el,n)=>el.onclick=()=>tools.narrate([[{text:terms[n],el:groups[n]}]],stop(),'lit'));
   all('.term').forEach(el=>el.onclick=async()=>{
    const id=stop();
    const w=el.textContent.toLowerCase().replace(/[^a-z]/g,'');

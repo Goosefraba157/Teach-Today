@@ -38,7 +38,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
   assert.match(await p.locator('.cue').textContent(),/partner/);
   await tap('.dividerLine button');await p.locator('.dividerLine button').nth(1).tap();
   await go('compare');assert(await p.locator('[data-g=vote0]').isDisabled());
-  await go('listen0');await p.waitForTimeout(600);await go('listen1');await go('vote1');
+  await go('listen0');await p.waitForFunction(()=>!labReader.busy());await go('listen1');await go('vote1');
   assert.equal(await p.locator('.take.favorite').count(),1);await snap('voting');await go('vote0');await go('next');await go('menu');
   await go('play2');await snap('builder');
   const keys=await p.evaluate(()=>splitCard(spoken.at(-1),0).parts);

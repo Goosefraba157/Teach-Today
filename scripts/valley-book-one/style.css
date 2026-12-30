@@ -513,3 +513,15 @@ button.painting:focus-visible{outline-offset:-5px}
 .panorama:has(.near[data-stop]) .pullback{left:var(--edge);right:auto;top:12px}
 .scenic .tour,.scenic .pullback{display:none}
 .panorama .bus,.panorama .mini{-webkit-tap-highlight-color:transparent}
+
+#pace button{color:#123b3d;background:#fff9e8;border-color:#b8ac8b}
+#pace button[aria-pressed=true]{color:white;background:#134747}
+::highlight(valleySoft){background-color:rgba(243,179,54,.065)}
+::highlight(valleyWarm){background-color:rgba(243,179,54,.13)}
+::highlight(valleyGlow){background-color:rgba(243,179,54,.21)}
+::highlight(labgold){background-color:rgba(246,185,46,.23)}
+::highlight(labpink){background-color:rgba(244,100,153,.22)}
+::highlight(labglued){background-color:rgba(80,183,125,.25)}
+::highlight(labending){background-color:rgba(77,153,239,.22)}
+.readingTip{position:fixed;z-index:7;left:50%;translate:-50%;width:max-content;max-width:90vw;padding:9px 17px;background:#0b3436f5;border:1px solid #e5cb92;color:#fff9e9;font:16px/1.4 Georgia,serif;box-shadow:0 3px 14px #08272836;animation:tipIn .65s ease-out}
+@keyframes tipIn{from{opacity:0}}

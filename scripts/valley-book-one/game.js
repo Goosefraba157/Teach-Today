@@ -238,9 +238,10 @@ function practice(){
  return page('<small>'+b.title+' · Check the story</small><h2>'+b.ask+'</h2><div class="list">'+b.options.map((o,i)=>button('pick'+i,o,'light')).join('')+'</div><p role="status" class="wrong">'+message+'</p><details><summary>Look back at the story</summary><p class="story" style="--size:'+p.size+'px">'+(b.local||b.demo).replaceAll('|',' ')+'</p></details><div class="row">'+button('retell','Retell instead')+button('journal','Visit journal','light')+'</div>')
 }
 function options(){
- return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion. Rowan’s trail and thoughts stay hidden during Focus.</p>'+button('solo',p.solo?'Rowan’s trail · Off':'Rowan’s trail · On','light')+'<div class="row">'+button('narrate','Auto-read previews · '+(p.narrate===false?'Off':'On'))+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
+ return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Read aloud speed</h3>'+labReader.menu+'<h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion. Rowan’s trail and thoughts stay hidden during Focus.</p>'+button('solo',p.solo?'Rowan’s trail · Off':'Rowan’s trail · On','light')+'<div class="row">'+button('narrate','Auto-read previews · '+(p.narrate===false?'Off':'On'))+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
 }
 function paint(name){
+ labReader.stop();
  endPreview();
  view=name;document.body.classList.toggle('plain',p.plain);
  document.documentElement.toggleAttribute('data-calm',calm());
@@ -266,6 +267,7 @@ function paint(name){
   $('.shell').classList.add('panorama');
   $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull()
  }
+ if(name==='options')labReader.settings();
  window.scrollTo(0,0);
  const h=game.querySelector('h1,h2,.map');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
  animate();

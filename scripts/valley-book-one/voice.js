@@ -18,13 +18,13 @@ function attachQuestion(card,i){
  const listen=panel.querySelector('.listen'),tiles=panel.querySelector('.tiles');
  const buttons=[...panel.querySelectorAll('.phrase button')];
  const buffers=new Map();
- let serial=0,source,speech,timer,active=false;
+ let serial=0,source,timer,guide,active=false;
  const mark=n=>buttons.forEach((el,j)=>el.classList.toggle('lit',n===j));
  const hint=()=>{tiles.textContent='Tap a word'};
  function stop(keep=false){
   serial++;clearTimeout(timer);
   if(source){source.onended=null;source.stop();source=null}
-  if(speech){speech.onend=speech.onerror=speech.onboundary=null;synth.cancel();speech=null}
+  clearTimeout(guide);labReader.stop(card)
   mark(-1);active=false;listen.classList.remove('busy');listen.textContent='Hear Rowan';
   if(!keep)hint();else for(const tile of tiles.children)tile.classList.remove('joined')
  }
@@ -44,11 +44,7 @@ function attachQuestion(card,i){
    }
    step();if(!tiles.children.length)tiles.textContent='No local voice';return
   }
-  const u=speech=new SpeechSynthesisUtterance(text);
-  u.voice=voice;u.lang=voice.lang;u.rate=.85;
-  // Some offline voices omit word boundaries. Cancel the paced guide on the first real word.
-  let guide;
-  u.onstart=()=>{
+  labReader.play([[{text}]],{owner:card,word:n!=null,show(){
    if(id!==serial)return;
    mark(n??0);
    if(n!=null)return;
@@ -60,16 +56,15 @@ function attachQuestion(card,i){
     },180+words[j-1][0].length*46)
    }
    advance(1)
-  };
-  u.onboundary=e=>{
+  },boundary(part,e){
    if(id!==serial||n!=null||e.name==='sentence')return;
    if(e.charIndex>0)clearTimeout(guide);
    mark(words.filter(w=>w.index<=e.charIndex).length-1)
-  };
-  u.onend=()=>{if(id===serial)stop(n!=null&&tiles.children.length>0)};
-  u.onerror=()=>{if(id===serial){stop();tiles.textContent='Tap to retry'}};
-  timer=setTimeout(()=>{if(id===serial)stop()},10000);
-  synth.speak(u)
+  }}).then(ok=>{
+   if(id!==serial)return;
+   stop(n!=null&&tiles.children.length>0);
+   if(!ok)tiles.textContent='Tap to retry'
+  })
  }
  function read(){speak(line,null,start())}
  function show(parts){

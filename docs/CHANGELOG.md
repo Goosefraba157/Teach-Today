@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #23 connected Book 1 narration to grouped tap reading, previews, phrasing games and the finale. Added temporary word colors, three reading speeds and quiet idle tips.
+
 - Logos #22 replaced runtime interpolation with twelve newly detailed terrain panels assembled into 3840 × 2162 and 2560 × 3200 maps. Verified both offline and preview artwork.
 
 - Logos #21 added full-viewport story and mission maps, scenery mode, high-resolution camera paintings and a direct yellow bus stop. The overview renders at twice the resolution on each axis.

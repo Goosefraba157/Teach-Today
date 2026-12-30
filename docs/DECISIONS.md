@@ -13,6 +13,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 Use the first AB entry in each substep 1.3 through 1.6. Bind by Section 9 ID. In the separate demo, a name selection opens a fictional browser-local save only. Keep demo work separate from roster authentication, live records and any future lesson adapter.
 
+Use the reviewed Book 1 lesson functions for adventure narration and whole words. Keep companion artwork, the original lesson and lesson data outside Git. Slow is the default. Keep teaching hints optional and separate from achievement and assistance records.
+
 ## Reading Lab narrative (2026-12-29)
 
 Reading Lab story direction (#10). Keep Morrocoy as the existing Teach Today mascot. In the adventure, reveal the mentor only through other characters’ memories, objects and unexplained consequences. No direct appearance, portrait, silhouette, voice or promised reveal. Give each episode a solvable local mystery and leave a larger question open. Optional discoveries never gate reading.

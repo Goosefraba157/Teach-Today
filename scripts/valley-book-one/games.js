@@ -87,26 +87,25 @@ function playValley(action,index){
  dialog.className='arc';dialog.setAttribute('aria-label',story?book[index].title+' games':'Valley games');
  document.body.append(dialog);
  const get=s=>dialog.querySelector(s),all=s=>[...dialog.querySelectorAll(s)];
- let token=0,audioNode,utterance,mode,round,items,pace=1,paused=false;
+ let token=0,audioNode,mode,round,items,pace=1,paused=false;
  const synth=window.speechSynthesis;
  function cancel(){
   token++;
   if(audioNode){audioNode.stop();audioNode=null}
-  if(utterance){synth.cancel();utterance=null}
+  labReader.stop(dialog)
  }
  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const tell=t=>{get('.cue').textContent=t};
- async function say(text,id,rate=.85){
-  if(id!==token)return;
-  const v=synth?.getVoices().find(v=>v.localService&&/^en\b/.test(v.lang));
-  if(!v){tell('Read aloud with your partner · No local English voice');return delay(850)}
-  await new Promise(resolve=>{
-   const u=utterance=new SpeechSynthesisUtterance(text);
-   u.voice=v;u.rate=rate;u.lang=v.lang;
-   const timer=setTimeout(()=>{if(id===token&&utterance===u)synth.cancel();resolve()},9000);
-   u.onend=u.onerror=()=>{clearTimeout(timer);if(utterance===u)utterance=null;resolve()};
-   synth.speak(u)
-  })
+ function narrate(lines,id,cls='now',options={}){
+  if(id!==token)return Promise.resolve(false);
+  let lit;
+  const clear=()=>lit?.classList.remove(cls);
+  return labReader.play(lines,{owner:dialog,clear,show(part){
+   clear();lit=part.el;lit?.classList.add(cls)
+  },unavailable:()=>tell('Read aloud with your partner · No local English voice'),...options})
+ }
+ function say(text,id,rate){
+  return narrate([[{text}]],id,'now',{word:!text.trim().includes(' '),rate})
  }
  async function clip(part,id){
   const k=/^(ll|ff|ss)$/.test(part)?part[0]:part;
@@ -203,17 +202,16 @@ function playValley(action,index){
   bar.innerHTML=btn('model','Hear a model')+btn('next','I read it →','gold');
   get('[data-g=next]').disabled=true;
   tell('Tap each scoop in order. Read the words together.');
-  function enqueue(j,gap){
+  function enqueue(j){
    const id=token;
    queue=queue.then(async()=>{
     if(id!==token)return;
-    chips[j].classList.add('now');await say(parts[j],id,.50);chips[j].classList.remove('now');
-    if(gap)await delay(650)
+    await narrate([[{text:parts[j],el:chips[j]}]],id)
    })
   }
   chips.forEach((el,j)=>el.onclick=()=>{
    if(j>pos){tell('Start with the blue ring.');return}
-   enqueue(j,false);
+   enqueue(j);
    if(j===pos){
     el.classList.remove('waiting');el.classList.add('used');pos++;
     if(pos===parts.length){tell('Now read the whole sentence aloud.');get('[data-g=next]').disabled=false}
@@ -221,7 +219,7 @@ function playValley(action,index){
    }
   });
   get('[data-g=model]').onclick=()=>{
-   cancel();queue=Promise.resolve();chips.forEach((el,j)=>{el.classList.remove('now');enqueue(j,true)})
+   cancel();queue=narrate([parts.map((text,j)=>({text,el:chips[j]}))],token)
   }
  }
  function groupPhrases(board,bar){
@@ -266,14 +264,12 @@ function playValley(action,index){
      cancel();const id=token;
      all('.take span').forEach(el=>el.classList.remove('speaking'));
      const nodes=all('.take')[j].querySelectorAll('span');
-     for(const [k,s] of line.entries()){
-      if(id!==token)return;
-      nodes[k].classList.add('speaking');
-      await say(s,id,.78);if(id!==token)return;
-      nodes[k].classList.remove('speaking');
-      if(k<line.length-1)await delay(420)
-     }
+     const completed=await narrate([line.map((text,k)=>({text,el:nodes[k]}))],id,'speaking');
      if(id!==token)return;
+     if(!completed){
+      tell('Read both versions with a partner. Which sounds smoother?');
+      all('[data-g^=vote]').forEach(el=>el.disabled=false);return
+     }
      heard.add(j);
      if(heard.size===2){
       all('[data-g^=vote]').forEach(el=>el.disabled=false);
@@ -467,7 +463,7 @@ function playValley(action,index){
  else if(paused){paused=false;if(resume)resume();else show()}};
  document.addEventListener('visibilitychange',hide);
  dialog.onclose=()=>{cancel();document.removeEventListener('visibilitychange',hide);dialog.remove()};
- const tools={dialog,get,all,btn,cancel,clip,say,delay,token:()=>token,tell};
+ const tools={dialog,get,all,btn,cancel,clip,say,narrate,delay,token:()=>token,tell};
  if(action.startsWith('quest')){
   dialog.classList.add('questDialog');dialog.setAttribute('aria-label',quests[index][0]);
   resume=startQuest(index,tools)
