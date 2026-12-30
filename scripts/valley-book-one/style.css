@@ -345,3 +345,79 @@ button.painting:focus-visible{outline-offset:-5px}
 .team svg{width:46px;height:46px}
 .team.turn{background:#fff0b9;border-color:#ce8a27;box-shadow:0 3px #986327}
 @media(max-width:500px){.team{font-size:16px}.team svg{width:34px;height:34px}}
+
+/* A separate map layer keeps optional quests clear of story targets. */
+.questPin{--s:clamp(54px,5.4vw,88px);position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;display:grid;justify-items:center;background:none;box-shadow:none;border:0;padding:0}
+.questPin i{width:var(--s);aspect-ratio:1;border-radius:50%;background:url(missions.jpg) var(--spot)/370% 306%;border:3px solid #ffe1a0;box-shadow:0 0 0 3px #123a38,0 6px 12px #001c28a1;transition:scale .28s}
+.questPin:hover i,.questPin:focus-visible i{scale:1.1}
+.questPin span{position:relative;margin-top:-6px;padding:4px 11px;white-space:nowrap;border-radius:24px;background:linear-gradient(#165448,#062732);color:#fffade;border:1px solid #ffd78c;font-size:clamp(13px,1.1vw,17px);box-shadow:0 5px 10px #0e262e55}
+.questPin b{position:absolute;right:12%;top:2%;border-radius:50%;background:#0a4144;color:#7dffe4;padding:0 6px;border:1px solid #ffdc85}
+@media(orientation:portrait),(max-width:810px){
+ .questPin{left:var(--u);top:var(--v);--s:clamp(45px,8vw,70px)}
+ .questPin span{white-space:normal;line-height:1.2;max-width:100px}
+}
+@media(max-width:610px){.questPin{--s:40px}.questPin span{font-size:11px;max-width:76px;padding:3px 5px}.questPin b{font-size:11px}}
+@media(min-width:951px) and (max-width:1200px){.bottom .row{gap:6px}.bottom .row button{font-size:14px;padding:8px 10px}}
+.missionSky{position:relative;isolation:isolate;overflow:hidden;background:#103e40;min-height:155px;display:grid;align-content:end}
+.questInvite{display:flex;gap:16px;text-align:left;align-items:center;font:23px/1.35 Georgia}
+.guide{width:100px;flex-shrink:0;aspect-ratio:1;border-radius:50%;border:3px solid #e0a64c;background:var(--fox) 85% 15%/400%}
+.task{display:grid;place-items:center;gap:10px;margin-top:16px;font-size:21px}
+.task small{color:#7b4b22}
+.inputs button{font:23px Georgia}
+.arc .inputs .used{background:#c6efce;color:#174830}
+.alchemy,.task:has(.crystal){display:flex;justify-content:center;gap:8px}
+.alchemy span,.crystal{font:bold 44px Georgia;min-width:60px;background:#fffdf4;border:2px solid #e7c381;border-radius:14px;box-shadow:0 4px #c9974c;padding:8px}
+.alchemy .change,.crystal.pulse{background:#ffe099;box-shadow:0 0 18px #edab2a}
+.crystal{color:#116674}
+.hunt,.clueMap{width:100%;height:clamp(160px,28vh,245px);border-radius:18px;position:relative;background:var(--land) center/cover}
+.clueMap{background:var(--land) var(--scene)/210% auto}
+.hunt button{position:absolute;translate:-50% -50%;left:18%;top:31%;background:#ffe295;color:#312610!important;border:3px double #714521;border-radius:12px;font:bold 26px Georgia;box-shadow:0 3px 9px #152e2e99}
+.hunt button:nth-child(2){left:36%;top:73%}.hunt button:nth-child(3){left:62%;top:33%}.hunt button:nth-child(4){left:81%;top:68%}
+.planks{min-height:52px;border-bottom:4px solid #8b593c;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px}
+.planks span{background:#ffe5a9;border:1px solid #af7342;border-radius:7px;padding:7px}
+.jamJar{border:3px solid #862441;border-top:11px double #e8b958;border-radius:13px 13px 24px 24px;background:linear-gradient(115deg,#941940,#c33858,#711539);min-width:88px;min-height:80px}
+.bases{display:flex;gap:12px;min-height:70px;align-items:center}
+.bases i{display:grid;place-items:center;font:22px Georgia;background:#fffcf3;width:44px;height:44px;border:2px solid #bb8231;border-radius:8px}
+.bases i:nth-child(2){align-self:start}.bases .lit{background:#ffc658}
+.lights{display:flex;gap:10px}
+.lantern{min-width:75px;min-height:82px;border:4px double #ffdf90;border-radius:44%;background:linear-gradient(#963e22,#c04d23,#8f311e);box-shadow:0 0 18px #ecaf5577}
+.lantern.chosen,.lantern:disabled{background:#ffe493;color:#542a14!important}
+.gemPrize,.sealGem{font:64px/1.2 Georgia;color:#2caa96;text-shadow:0 3px #10434a,0 0 18px #65d7b3}
+.gemPrize{animation:deal .35s ease}
+.unlock,.bookHead{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.unlock{width:100%;background:#154637;padding:12px;border-radius:16px;color:#fff3c9;justify-content:start}
+.unlock small{color:#ffdf9c}.unlock button{margin-top:6px}
+.chapterArt{aspect-ratio:3/2;background:url(finale.jpg) var(--crop)/200% 200%;border-radius:16px;box-shadow:0 3px 12px #091d2550;width:100%}
+.unlock .chapterArt,.gameTile .chapterArt{width:36%;flex-shrink:0}
+.storyBook{width:min(1040px,95vw)}
+.bookHead{background:#103e40;color:#fff4d8;padding:10px 16px;position:sticky;top:0;z-index:1}
+.chapter{display:grid;grid-template-columns:38% 1fr;align-items:start;gap:24px}
+.chapter h3{margin-top:12px}
+.chapter .prose{text-align:left;font:var(--size)/1.7 Georgia;color:#112f34}
+.plain .prose,.plain .term{font-family:system-ui}
+.phraseUnit{display:inline-block;position:relative;padding:0 0 13px;margin:0 2px 8px;border-radius:7px}
+.arc .phraseUnit button{background:none;color:inherit;margin:0;padding:0;border:0;min-height:0;font:inherit}
+.arc .phraseUnit .lit,.arc .phraseUnit.lit{background:#ffe08c}
+.arc .phraseUnit [data-g=curve]{position:absolute;left:0;bottom:-5px;height:23px;width:100%;display:block}
+.phraseUnit svg{display:block;stroke:#276954;stroke-width:3;fill:none;height:15px;width:100%}
+.blendPane{display:flex;justify-content:center;flex-wrap:wrap;gap:3px;min-height:52px;margin-top:8px}
+.arc .blendPane button{font:bold 26px Georgia;color:#122d33;padding:5px 9px;border-radius:9px;min-width:40px}
+.arc .blendPane .ending{border-radius:50%;border:3px solid #1762bd;background:#fff;color:#1762bd}
+.blendPane .sounding{box-shadow:inset 0 -5px #165e46}
+:root:not([data-calm]) .blendPane .sounding{transform:translateY(-3px)}
+.blendPane .joined{background:#dcf4e5}
+.review{padding:0 22px 22px}
+.review details{border-top:1px solid #b68954;padding:12px;font-size:19px}
+.review summary{cursor:pointer;font-weight:bold;color:#174740}
+@media(max-width:810px){
+ .chapter{grid-template-columns:1fr;gap:8px}
+ .chapter .chapterArt{width:min(330px,90%);margin:auto}
+ .chapter .prose{text-align:center}
+ .guide{width:70px}.questInvite{font-size:20px}
+}
+
+.missionSky:before{content:"";position:absolute;z-index:-1;width:100%;aspect-ratio:3/2;top:50%;left:0;transform:translateY(-50%);background:linear-gradient(90deg,#05282ddc 4%,#09293730 80%),url(missions.jpg) var(--spot)/300% 300%}
+.arc .missionSky h2{text-shadow:0 2px 7px #03242e}
+.arc .memories{align-items:stretch}
+.arc .memories button{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 28%;min-width:0;overflow-wrap:anywhere;padding:6px 6px 10px;font-size:clamp(16px,2.2vw,20px)}
+.memoryStill{display:block;width:100%;aspect-ratio:4/3;border-radius:12px;background:url(memories.jpg) var(--xy)/300% 400%;pointer-events:none}

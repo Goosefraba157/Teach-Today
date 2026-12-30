@@ -462,10 +462,16 @@ function playValley(action,index){
   if(a==='repeat')playWord(get('.board'));
   if(a==='pace'){pace=(pace+1)%3;show()}
  };
- const hide=()=>{if(document.hidden){cancel();if(mode!=null&&round<items.length)paused=true}
- else if(paused){paused=false;show()}};
+ let resume;
+ const hide=()=>{if(document.hidden){cancel();if(resume||mode!=null&&round<items.length)paused=true}
+ else if(paused){paused=false;if(resume)resume();else show()}};
  document.addEventListener('visibilitychange',hide);
  dialog.onclose=()=>{cancel();document.removeEventListener('visibilitychange',hide);dialog.remove()};
- if(action.startsWith('wild'))begin(index-4);else menu();
+ const tools={dialog,get,all,btn,cancel,clip,say,delay,token:()=>token,tell};
+ if(action.startsWith('quest')){
+  dialog.classList.add('questDialog');dialog.setAttribute('aria-label',quests[index][0]);
+  resume=startQuest(index,tools)
+ }else if(action==='finale'||action.startsWith('chapter'))tellRowan(action==='finale'?null:index,tools);
+ else if(action.startsWith('wild'))begin(index-4);else menu();
  dialog.showModal()
 }
