@@ -35,7 +35,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
    if(!i)await snap('sprint');
    await go('next');await go('menu');
    for(const k of [1,2,4]){await go('play'+k);await go('menu')}
-   await go('play5');await click('.dividerLine button');await go('example');await go('menu');
+   await go('play5');await go('compare');await go('edit');await go('menu');
    await go('play3');
    assert(await page.locator('[data-g=next]').isDisabled());
    if(!i)await snap('scoop');

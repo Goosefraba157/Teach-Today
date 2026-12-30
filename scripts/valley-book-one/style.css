@@ -317,3 +317,31 @@ button.painting:focus-visible{outline-offset:-5px}
  .tour .gold{grid-column:3}
  .tourStart{font-size:14px;padding:8px}
 }
+
+/* Optional story challenges */
+.contests,.rack,.slots,.answers,.beats{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.contests{margin-top:14px}
+.arc .contests button{background:#fff9e7;color:#174939;border:2px solid #588663;font-size:15px}
+.readings,.race .score,.beats,.answers,.slots,.rack{width:100%}
+.take{display:flex;gap:14px;align-items:center;padding:12px 8px;border-radius:16px;border:2px solid transparent}
+.take+.take{border-top-color:#d4ba86}
+.take button{flex-shrink:0}
+.take>div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex:1}
+.take span{padding:5px 8px;border-radius:10px 10px 40% 40%;border-bottom:3px solid #307d74;font:23px/1.45 Georgia}
+.take .speaking{background:#ffd081}
+.take.favorite{background:#dff3dc;border-color:#348166}
+.arc .rack button,.slots span{min-width:58px;font:600 32px Georgia;color:#12383a;border-radius:12px;padding:9px 14px;box-shadow:0 3px #c4a777}
+.slots{font:46px Georgia;min-height:72px}
+.slots span:not([class]){background:#fffdf4;border:2px dashed #906132}
+.rack button:disabled{opacity:.32}
+.score{font:600 21px Georgia}
+.beats i{width:23px;height:23px;border:2px solid #97602a;border-radius:50%;background:#ffefd3}
+.beats .lit{background:#ffb631;box-shadow:0 0 18px #ed9d11}
+.answers button{min-width:24%;font:30px Georgia}
+.answers button.used{opacity:1;outline:3px solid #348166}
+@media(max-width:610px){.take{flex-direction:column;gap:4px}.take span{font-size:18px}.arc .rack button,.slots span{min-width:40px;padding:6px}.answers button{font-size:22px}}
+.race .score{display:flex;gap:12px;justify-content:center;align-items:center}
+.team{display:flex;align-items:center;gap:9px;padding:4px 14px 4px 5px;border:2px solid transparent;border-radius:40px}
+.team svg{width:46px;height:46px}
+.team.turn{background:#fff0b9;border-color:#ce8a27;box-shadow:0 3px #986327}
+@media(max-width:500px){.team{font-size:16px}.team svg{width:34px;height:34px}}

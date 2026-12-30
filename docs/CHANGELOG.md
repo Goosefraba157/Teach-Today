@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #19 added flexible scoop comparisons, combined tricky and extra words, Word Builder and two optional Sound Sprint challenges. Match scores stay separate from reading progress.
+
 - Logos #18 added on-demand local speech to the Book 1 preview, with existing narration, button actions and typography preserved.
 
 - Logos #17 added painted secondary locations, guided story tours and retelling prompts to all four Book 1 map previews and completion screens.

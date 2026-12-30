@@ -1,6 +1,6 @@
 'use strict';
 const wildNames=['Windmill echoes','Orchard pairs','River crossing','Sun dial'];
-const storyNames=['Sound sprint','Tricky words','Extra words','Scoop and read','Missing sound','Find the scoops'];
+const storyNames=['Sound sprint','Tricky & extra words','Word builder','Scoop and read','Missing sound','Find the scoops'];
 const sampleDecks=[
  ['A hat fell|on the mat. A cat sat|on it. Kit ran in|and got|the hat. A brass key|fell out. The cat|had kept it|safe.','a and the','key out safe','fell brass kept'],
  ['Ben ran|up the hill. He fell|and cut his lip. A pal got|a cloth|for Ben. Ben sat|on a log. His pal sat|with him|until dusk.','he his for','until dusk','a and'],
@@ -41,12 +41,48 @@ const fragments=[
  'On the other side of the water, a shadow is drawing a circle in the mist.',
  'The last stone clicks. A note slides out. “I have your map. How did you get mine?”'
 ];
+// Compact team crests keep the turn visible even when the device is passed.
+function teamCrest(owl){
+ return '<svg aria-hidden="true" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="'+(owl?'#193d5e':'#1d5947')+'" stroke="#e4b365" stroke-width="3"/>'+
+ (owl?'<path fill="#8599c2" d="M10 13l13 6q9-3 18 0l13-6-3 17q6 24-19 27Q7 54 13 30Z"/><path fill="#e7e6e0" d="M16 31h32Q44 55 32 53T16 31"/>':
+ '<path fill="#e86622" d="M9 9l16 11h14L55 9l-4 20 6 9-25 17L7 38l6-9Z"/><path fill="#ffecc9" d="M7 38q15-7 25 6 10-13 25-6L32 55Z"/><path fill="#582c29" d="M12 15l10 8-7 5Zm40 0-10 8 7 5Z"/>')+
+ [22,42].map(cx=>'<circle cx="'+cx+'" cy="32" r="'+(owl?10:5)+'" fill="#ffdf82"/><circle cx="'+cx+'" cy="32" r="'+(owl?6:4)+'" fill="#152235"/><circle cx="'+(cx-1)+'" cy="30" r="1.7" fill="white"/>').join('')+
+ (owl?'<path fill="#e68f15" d="M28 42l4-4 4 4-4 6Z"/>':'<path fill="#2d2126" d="M26 45h12l-6 7Z"/>')+'</svg>'
+}
+function votingLines(lines){
+ // A speaker may finish one sentence and begin another inside a single quote.
+ return lines.flatMap(parts=>parts.join('|').split(/(?<=[.!?][”"]?)(?: |\|)(?=[“"A-Z])/).map(s=>s.split('|')))
+  .filter(v=>v.join(' ').split(/\s+/).length>=4)
+}
+function groupWords(words,breaks){
+ const groups=[];
+ for(const [j,w] of words.entries()){
+  if(!j||breaks.has(j))groups.push(w);
+  else groups[groups.length-1]+=' '+w
+ }
+ return groups
+}
+function otherReading(parts,mine){
+ const words=parts.join(' ').split(/\s+/),cuts=new Set();
+ let end=0,last=0;
+ for(const part of parts){
+  end+=part.split(/\s+/).length;
+  if(end-last>=2&&words.length-end>=2){cuts.add(end);last=end}
+ }
+ const model=groupWords(words,cuts);
+ if(model.join('|')!==mine.join('|'))return model;
+ // If both sound the same, compare one smooth phrase with a two-part reading.
+ return mine.length>1?[words.join(' ')]:groupWords(words,new Set([Math.floor(words.length/2)]))
+}
 const gameBuffers=new Map();
 function playValley(action,index){
  $('.peek')?.stopQuestion?.();
  const story=action.startsWith('games'),deck=story?deckFor(index):null;
  const stampKey=j=>(story?index+'-':'place-')+j;
- const stamped=j=>p.stamps?.includes(stampKey(j));
+ // Keep the two earned word stamps, even though they now share one deck.
+ const awards=j=>story&&j===1?[1,2]:[story&&j===2?'build':j];
+ const stamped=j=>awards(j).every(k=>p.stamps?.includes(stampKey(k)));
+ let challenge='',duel=false,streak=0,best=0,scores=[],answers=[];
  const dialog=document.createElement('dialog');
  dialog.className='arc';dialog.setAttribute('aria-label',story?book[index].title+' games':'Valley games');
  document.body.append(dialog);
@@ -95,36 +131,55 @@ function playValley(action,index){
  function menu(){
   cancel();mode=null;
   const names=story?storyNames:wildNames;
-  const notes=story?[deck[0].length+' words · Tap and blend',deck[1].length+' instant words',deck[2].length+' story words',deck[3].length+' sentences · Follow the curves','Fill the empty sound card','Choose the phrase breaks']:['Repeat the lantern pattern','Match the hidden harvest','Step on stones from low to high','Complete the petal pattern'];
+  const notes=story?[deck[0].length+' words · Solo or duel',deck[1].length+' tricky + '+deck[2].length+' extra','Build words from sounds',deck[3].length+' sentences · Follow the curves','Fill the empty sound card','Listen, compare and vote']:['Repeat the lantern pattern','Match the hidden harvest','Step on stones from low to high','Complete the petal pattern'];
   layout(story?'Story games':'Valley games','<div class="gameGrid">'+names.map((name,j)=>btn('play'+j,'<span class="badgeArt" style="--spot:'+['0 0','100% 0','0 100%','100% 100%','0 0','100% 100%'][j]+'"></span><span>'+name+(stamped(j)?' ✓':'')+'<em>'+(story?'':pinNames[j+4]+' · ')+notes[j]+'</em>','gameTile')).join('')+'</div>',story?'Play before or after reading. Close to return to your story.':'Explore all four places in any order.')
  }
- function begin(j){
+ function begin(j,variant=''){
+  challenge=variant;duel=challenge==='duel';scores=[0,0];streak=best=0;answers=[];
   mode=j;round=0;paused=false;
-  items=story?(j===5?shuffled(deck[3].filter(v=>v.length>1)):j===3?deck[3]:shuffled(deck[j===4?0:j])):Array(3);
+  if(!story)items=Array(3);
+  else if(challenge)items=shuffled(soundDeck()).slice(0,6);
+  else if(j===5)items=shuffled(votingLines(deck[3]));
+  else if(j===3)items=deck[3];
+  else if(j===2)items=shuffled(soundDeck()).slice(0,6);
+  else if(j===1)items=shuffled([...new Set([...deck[1],...deck[2]])]);
+  else items=shuffled(deck[0]);
   show()
  }
  function show(){
   cancel();
   if(round===items.length){
    const placeId=story?index:mode+4;
-   if(!stamped(mode)){p.stamps??=[];p.stamps.push(stampKey(mode));save()}
+   if(!stamped(mode)){
+    p.stamps??=[];
+    for(const k of awards(mode))if(!p.stamps.includes(stampKey(k)))p.stamps.push(stampKey(k));
+    save()
+   }
+   if(challenge){
+    const headline=!duel?'Best streak · '+best:scores[0]===scores[1]?'A tie!':scores[0]>scores[1]?'Fox wins!':'Owl wins!';
+    const tally=duel?'Fox '+scores[0]+' · Owl '+scores[1]:scores[0]+' of '+items.length+' words matched';
+    layout(headline,'<div class="finishArt">'+miniature(index)+'</div><h3>'+tally+'</h3><p class="fragment">'+fragments[index]+'</p><div class="arcRow">'+btn('again','Rematch','gold')+btn('menu','More games')+'</div>');return
+   }
    layout('Trail complete','<div class="finishArt">'+miniature(story?index:mode)+'</div><h3>'+items.length+' '+(story?(mode===3||mode===5)?'sentences':'cards':'rounds')+' explored</h3><p class="fragment">'+fragments[placeId]+'</p><div class="arcRow">'+btn('again','Play again','gold')+btn('menu','More games')+'</div>');return
   }
-  const name=(story?storyNames:wildNames)[mode];
+  const name=challenge?(duel?'Fox vs. Owl':'Sound streak'):(story?storyNames:wildNames)[mode];
   layout(name,'<progress max="'+items.length+'" value="'+(round+1)+'"></progress><b>'+(round+1)+' / '+items.length+'</b><div class="board"></div><div class="arcRow"></div>');
   const board=get('.board'),bar=get('.arcRow');
   if(!story)return wild(board,bar);
+  if(challenge)return race(board,bar);
+  if(mode===2)return build(board,bar);
   if(mode===3)return scoops(board,bar);
   if(mode===4)return missing(board,bar);
   if(mode===5)return groupPhrases(board,bar);
   bar.innerHTML=btn('pace',['My pace','Auto','Fast'][pace])+btn('repeat','Replay')+btn('next','Next →','gold');
+  if(mode===0)bar.insertAdjacentHTML('afterend','<div class="contests">'+btn('streak','Sound streak · Solo')+btn('duel','Fox vs. Owl · 2 players')+'</div>');
   playWord(board)
  }
  async function playWord(board){
   cancel();const id=token,word=items[round];
   const card=document.createElement('button');card.className='wordCard';card.dataset.g='next';card.setAttribute('aria-label',word+' · next card');
   card.textContent=word;board.replaceChildren(card);
-  tell('Read aloud. Tap the card to move on.');
+  tell(mode===1?(deck[1].includes(word)?'Tricky word':'Extra word')+' · Read it aloud.':'Read aloud. Tap the card to move on.');
   await delay(pace===2?180:350);if(id!==token)return;
   if(mode===0){
    const {parts,suffix}=splitCard(word,index);
@@ -170,23 +225,148 @@ function playValley(action,index){
   }
  }
  function groupPhrases(board,bar){
-  const parts=items[round],words=parts.join(' ').split(' ');
-  const breaks=new Set();let count=0;
-  for(const part of parts.slice(0,-1)){count+=part.split(' ').length;breaks.add(count)}
-  board.innerHTML='<div class="dividerLine">'+words.map((word,j)=>
-   '<span>'+word+(j===words.length-1?'':'<button aria-label="Break after '+word+'" aria-pressed="false">·</button>')+'</span>').join('')+'</div>';
-  const gaps=all('.dividerLine button');
-  tell('Tap between words to make '+parts.length+' scoops.');
-  gaps.forEach(el=>el.onclick=()=>{
-   const on=el.getAttribute('aria-pressed')==='false';
-   el.setAttribute('aria-pressed',String(on));el.textContent=on?'|':'·'
+  const parts=items[round],words=parts.join(' ').split(/\s+/);
+  const breaks=new Set();
+  function edit(){
+   cancel();
+   board.innerHTML='<div class="dividerLine">'+words.map((word,j)=>
+    '<span>'+word+(j===words.length-1?'':'<button aria-label="Break after '+word+'" aria-pressed="'+breaks.has(j+1)+'">'+(breaks.has(j+1)?'|':'·')+'</button>')+'</span>').join('')+'</div>';
+   tell('Tap the dots to mark pauses. Keep two or more words together.');
+   all('.dividerLine button').forEach((el,j)=>el.onclick=()=>{
+    if(breaks.has(j+1))breaks.delete(j+1);else breaks.add(j+1);
+    el.setAttribute('aria-pressed',String(breaks.has(j+1)));el.textContent=breaks.has(j+1)?'|':'·';
+    tell('Read it aloud. How does it flow?')
+   });
+   bar.innerHTML=btn('compare','Compare readings','gold');
+   get('[data-g=compare]').onclick=()=>{
+    const mine=groupWords(words,breaks);
+    if(mine.some(chunk=>!chunk.includes(' '))){
+     tell('One word needs a partner. Tap a nearby break to join them.');return
+    }
+    compare(mine,otherReading(parts,mine))
+   }
+  }
+  function compare(mine,other){
+   const readings=[mine,other],heard=new Set();
+   board.innerHTML='<div class="readings">'+readings.map((parts,j)=>
+    '<div class="take">'+btn('listen'+j,j?'Hear B':'Hear A')+'<div>'+parts.map(s=>'<span>'+s+'</span>').join(' ')+'</div></div>').join('')+'</div>';
+   bar.innerHTML=btn('edit','Change pauses')+btn('vote0','I like A')+btn('vote1','I like B');
+   get('[data-g=edit]').onclick=edit;
+   tell('Listen to both. Which sounds smoother to you?');
+   readings.forEach((line,j)=>{
+    const vote=get('[data-g=vote'+j+']');
+    vote.disabled=true;
+    vote.onclick=()=>{
+     cancel();all('.take span').forEach(el=>el.classList.remove('speaking'));
+     all('.take').forEach((el,k)=>el.classList.toggle('favorite',k===j));
+     tell('You chose '+(j?'B':'A')+'. Read it your way. What sounded good to you?');
+     if(!get('[data-g=next]'))bar.insertAdjacentHTML('beforeend',btn('next','Next →','gold'))
+    };
+    get('[data-g=listen'+j+']').onclick=async()=>{
+     cancel();const id=token;
+     all('.take span').forEach(el=>el.classList.remove('speaking'));
+     const nodes=all('.take')[j].querySelectorAll('span');
+     for(const [k,s] of line.entries()){
+      if(id!==token)return;
+      nodes[k].classList.add('speaking');
+      await say(s,id,.78);if(id!==token)return;
+      nodes[k].classList.remove('speaking');
+      if(k<line.length-1)await delay(420)
+     }
+     if(id!==token)return;
+     heard.add(j);
+     if(heard.size===2){
+      all('[data-g^=vote]').forEach(el=>el.disabled=false);
+      tell('Both ways work. Which do you like best?')
+     }
+    }
+   })
+  }
+  edit()
+ }
+ // Use the same sound groups as the passage. Suffix words stay in the
+ // regular sprint, where students see the ending and hear the whole word.
+ function soundDeck(){
+  return deck[0].filter(w=>!splitCard(w,index).suffix)
+ }
+ async function sequence(parts,step=()=>{}){
+  cancel();const id=token;
+  for(const [j,part] of parts.entries()){
+   step(j);
+   await clip(part,id);if(id!==token)return false
+  }
+  return true
+ }
+ function build(board,bar){
+  const word=items[round],{parts}=splitCard(word,index);
+  let tiles=shuffled(parts);
+  if(tiles.join('')===parts.join(''))tiles.push(tiles.shift());
+  board.classList.add('build');
+  board.innerHTML='<div class="slots">'+parts.map(()=>'<span>·</span>').join('')+'</div><div class="rack">'+tiles.map(k=>btn('tile',k,/^(am|an|all)$/.test(k)?'glue':/^[aeiou]$/.test(k)?'vowel':'consonant')).join('')+'</div>';
+  bar.innerHTML=btn('hear','Hear word')+btn('slow','Sound it out');
+  const slots=all('.slots span');
+  const hint=()=>{cancel();say(word,token)};
+  get('[data-g=hear]').onclick=hint;
+  get('[data-g=slow]').onclick=()=>sequence(parts);
+  let pos=0;
+  all('.rack button').forEach(el=>el.onclick=async()=>{
+   cancel();const id=token,k=el.textContent;
+   if(k!==parts[pos]){
+    tell('Listen for the next sound. Try another card.');await clip(k,id);return
+   }
+   el.disabled=true;slots[pos].textContent=k;slots[pos].className=el.className;
+   pos++;tell('Blend the sounds together.');
+   if(pos===parts.length){
+    bar.innerHTML=btn('next','Next →','gold');
+    await clip(k,id);if(id!==token)return;
+    board.querySelector('.slots').textContent=word;
+    tell('You built it! Now read the word.');say(word,id)
+   }else await clip(k,id)
   });
-  bar.innerHTML=btn('check','Check scoops','gold')+btn('example','Show model');
-  get('[data-g=check]').onclick=()=>{
-   if(gaps.every((el,j)=>(el.getAttribute('aria-pressed')==='true')===breaks.has(j+1)))scoops(board,bar);
-   else tell('Try another grouping, or compare it with the model.')
+  tell(['Pack the cat’s bag','Mend the stone wall','Fill the jam shelf','Round the bases'][index]+' · Build the word from left to right.');
+  if(synth?.getVoices().some(v=>v.localService&&/^en\b/.test(v.lang)))hint();else sequence(parts)
+ }
+ function race(board,bar){
+  const word=items[round],{parts}=splitCard(word,index);
+  const player=duel?round%2:0;
+  const others=shuffled(soundDeck().filter(w=>w!==word));
+  const distance=w=>Math.abs(w.length-word.length)+[...w].filter((c,j)=>c!==word[j]).length;
+  others.sort((a,b)=>distance(a)-distance(b));
+  const choices=shuffled([word,...others.slice(0,2)]);
+  board.classList.add('race');
+  board.innerHTML='<div class="score"></div><div class="beats">'+parts.map(()=>'<i></i>').join('')+'</div><div class="answers">'+choices.map(w=>btn('match',w)).join('')+'</div>';
+  const score=()=>{
+   get('.score').innerHTML=duel?['Fox','Owl'].map((name,j)=>
+    '<span class="team '+(player===j?'turn':'')+'">'+teamCrest(j)+name+' · '+scores[j]+'</span>').join(''):
+    'Streak '+streak+' · Best this round '+best
   };
-  get('[data-g=example]').onclick=()=>scoops(board,bar)
+  const dots=all('.beats i'),buttons=all('.answers button');
+  const listen=async()=>{
+   buttons.forEach(el=>el.disabled=true);
+   if(!await sequence(parts,j=>dots.forEach((el,k)=>el.classList.toggle('lit',k===j))))return;
+   dots.forEach(el=>el.classList.remove('lit'));
+   buttons.forEach(el=>el.disabled=false)
+  };
+  const result=answers[round];
+  function reveal(){
+   buttons.forEach(el=>{el.disabled=true;el.classList.toggle('used',el.textContent===word)});
+   score();
+   tell(resultText(answers[round],word));
+   bar.innerHTML=btn('next',duel&&round<items.length-1?'Pass to '+(player?'Fox':'Owl')+' →':'Next →','gold')
+  }
+  if(result!==undefined){reveal();return}
+  buttons.forEach(el=>el.onclick=()=>{
+   if(answers[round]!==undefined)return;
+   const hit=answers[round]=el.textContent===word;
+   if(hit)scores[player]++;
+   streak=hit?streak+1:0;best=Math.max(streak,best);
+   reveal();say(word,token)
+  });
+  score();tell((duel?(player?'Owl':'Fox')+', listen':'Listen')+' to the sounds. Pick the word they make.');
+  bar.innerHTML=btn('againSound','Hear again');get('[data-g=againSound]').onclick=listen;listen()
+ }
+ function resultText(hit,word){
+  return (hit?'You matched it! ':'The sounds make ')+word+'. Read it aloud.'
  }
  function missing(board,bar){
   const word=items[round],{parts,suffix}=splitCard(word,index);
@@ -276,7 +456,8 @@ function playValley(action,index){
   if(a==='close')dialog.close();
   if(a==='menu')menu();
   if(a.startsWith('play'))begin(Number(a.slice(4)));
-  if(a==='again')begin(mode);
+  if(a==='again')begin(mode,challenge);
+  if(a==='streak'||a==='duel')begin(0,a);
   if(a==='next'){round++;show()}
   if(a==='repeat')playWord(get('.board'));
   if(a==='pace'){pace=(pace+1)%3;show()}
