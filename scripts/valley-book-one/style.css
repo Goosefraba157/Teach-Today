@@ -174,14 +174,14 @@ h1[tabindex],h2[tabindex],.map[tabindex]{outline:none}
 .rowan{position:absolute;left:var(--left);top:var(--top);translate:-50% -50%;padding:0;border:none;background:none;width:10%;min-width:56px;min-height:48px;line-height:0;filter:drop-shadow(0 1px 2px #fff5cd)}
 .rowan:hover{box-shadow:none;filter:drop-shadow(0 0 6px #fff8ad)}
 .rowan svg{overflow:visible;width:100%}
-.spot0{--left:35%;--top:53%}
-.spot1{--left:40%;--top:76%}
+.spot0{--left:38%;--top:67%}
+.spot1{--left:42%;--top:79%}
 .spot2{--left:14%;--top:80%}
 @media(orientation:portrait),(max-width:810px){
  .rowan{width:14%}.spot0{--left:28%;--top:39%}.spot1{--left:45%;--top:68%}.spot2{--left:16%;--top:61%}
 }
 @media(max-width:610px){
- .spot0{--left:46%;--top:39%}.spot1{--left:50%;--top:70%}.spot2{--left:14%;--top:63%}
+ .spot0{--left:46%;--top:39%}.spot1{--left:50%;--top:70%}.spot2{--left:12%;--top:60%}
 }
 .near .rowan{visibility:hidden}
 .rowan .brush{transform-origin:76px 89px;animation:brush 7s ease-in-out infinite}
@@ -241,10 +241,10 @@ button.painting:focus-visible{outline-offset:-5px}
 }
 
 /* Story miniatures and the optional play table */
-.mini{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:7.2%;min-width:48px;min-height:44px;padding:0;border:0;background:none;filter:drop-shadow(1px 3px 2px #14292488);transition:scale .7s ease,opacity .4s}
+.mini{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:8%;height:9%;min-width:44px;min-height:44px;padding:0;border:0;background:transparent}
+.mini:focus-visible{outline-color:#ffe29a;box-shadow:0 0 0 4px #113331}
 .diorama{display:block;width:100%;aspect-ratio:1;background:url(mini.png) var(--crop)/200% 200%}
 .pin{z-index:2}.near .pin{z-index:0}
-.near .mini{opacity:0}.near .mini.selected{opacity:1;scale:1.1}
 @media(orientation:portrait),(max-width:810px){.mini{left:var(--u);top:var(--v);width:11%}}
 .peek article{position:relative}
 .peek .playTag{position:absolute;right:12px;top:7px;min-height:36px;font-size:14px;padding:4px 12px;color:#694017;background:#ffdfa0;border-color:#dfaa4e}
@@ -296,5 +296,3 @@ button.painting:focus-visible{outline-offset:-5px}
 .arc .wordCard .now.vowel{background:#fecaca}
 .arc .wordCard .now.glue{background:#bbf7d0}
 .arc .wordCard .now.consonant{background:#fef3c7}
-.near .mini.selected[data-a=visit3]{translate:-50% 14%}
-.mini{transition:scale .7s ease,opacity .4s,translate 1.15s cubic-bezier(.28,.02,.13,1)}

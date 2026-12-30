@@ -3,16 +3,16 @@ const $=s=>document.querySelector(s), game=$('#game'), canvas=$('#air'), ctx=can
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const names=['Alex','Sam','Riley'];
 const sites=[
- ['Blossom Tree',20,46,21,31,'room','0 0','“Master Morrocoy never marked a path in ink. Hold this paper to the light.”'],
- ['Whispering Fields',29,76,21,76,'path','0 0','“A ribbon tied to a signpost. Someone wanted us to find this.”'],
+ ['Blossom Tree',18,47,21,32,'room','0 0','“Master Morrocoy never marked a path in ink. Hold this paper to the light.”'],
+ ['Whispering Fields',26,72,21,70,'path','0 0','“A ribbon tied to a signpost. Someone wanted us to find this.”'],
  ['Pebblebrook',51,66,47,59,'path','100% 0','“That boat is sailing upstream. Care to explain that?”'],
- ['Lantern Woods',83,26,52,25,'path','0 100%','“The lamps aren’t lit with fire. Look closer.”'],
+ ['Lantern Woods',81,32,58,28,'path','0 100%','“The lamps aren’t lit with fire. Look closer.”'],
  ['Windmill Hill',49,32,79,19,'room','100% 0','“Three bells, no wind. Let’s find out what wakes the mill.”'],
  ['Orchard',12,91,27,50,'path','100% 100%','“That little cottage is ours. What shall we grow?”'],
  ['Hidden Falls',84,54,75,44,'room','100% 100%','“A library behind a waterfall. Imagine the trouble they have keeping the books dry.”'],
  ['Sun Circle',73,88,78,81,'room','0 100%','“Seven stones cast shadows. An eighth shadow points to the falls.”']
 ];
-const pinNames=['Treehouse','Fields','Bridge','Woods','Windmill','Orchard','Falls','Circle'];
+const pinNames=['Treehouse','Fields','Bridge','Ballpark','Windmill','Orchard','Falls','Circle'];
 const finds=['On the map, the bells are marked small, large, middle.','A silk ribbon carries the same sun as Rowan’s clasp.','Inside the boat is a ticket for a voyage that leaves tomorrow. It was stamped a hundred years ago.','Each lantern holds a tiny swarm of fireflies. Together they spell EAST.','A fourth bell answers from the stones beyond the bridge.','Someone has scratched the outline of a wave into the cottage door.','The book is open at a map of Treasure Cove. Under it are the words “You have been here before.”','The eighth shadow turns to gold. A door opens behind the falls.'];
 const tasks=['Lift the map','Untie the ribbon','Unfold the boat','Inspect a lantern','','Inspect the door','Read the open book','Trace the shadow'];
 const seal='<svg class="sun" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37" fill="#7e441d" stroke="#f1c775" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="#a06628" stroke="#ffdc8f"/>'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 40 40)" fill="#ffda81" d="M34 23L40 10L46 23Z"/>').join('')+'<circle cx="40" cy="40" r="18" fill="#ffc95b"/><circle cx="40" cy="40" r="11" stroke="#8b4c22" stroke-width="4" fill="#ffe6a6"/></svg>';
@@ -126,31 +126,31 @@ function map(){
 }
 // Keep the same map surface mounted during the push in and pull back.
 const destinations=[
- {wide:[.216,.342],tall:[.20,.245],action:'Enter treehouse',sample:'A hat, a cat and the clink of a key. What was the cat keeping safe?',reader:'Tim’s red hat is missing. The only witness has whiskers.'},
- {wide:[.27,.67],tall:[.25,.715],action:'Walk the fields',sample:'Ben took a tumble on the hill. What can his friend do to help?',reader:'One leap from the path to a log. What happens when Bill loses his footing?'},
- {wide:[.505,.57],tall:[.46,.54],action:'Explore the bridge',sample:'A tiny visitor is stuck in a drop of jam. Pam has a plan.',reader:'Pam promised Dad some jam. What if the shop by the mill has none?'},
- {wide:[.855,.185],tall:[.54,.265],action:'Follow the lanterns',sample:'A crack of the bat. Can Nick make it home?',reader:'The score is tied. Nick steps up to bat as the fans call his name.'}
+ {wide:[.243,.37],tall:[.22,.26],action:'Enter treehouse',sample:'A hat, a cat and the clink of a key. What was the cat keeping safe?',reader:'Tim’s red hat is missing. The only witness has whiskers.'},
+ {wide:[.32,.79],tall:[.21,.77],action:'Walk the fields',sample:'Ben took a tumble on the hill. What can his friend do to help?',reader:'One leap from the path to a log. What happens when Bill loses his footing?'},
+ {wide:[.334,.56],tall:[.76,.535],action:'Explore the bridge',sample:'A tiny visitor is stuck in a drop of jam. Pam has a plan.',reader:'Pam promised Dad some jam. What if the shop by the mill has none?'},
+ {wide:[.865,.246],tall:[.623,.222],action:'Follow the lanterns',sample:'A crack of the bat. Can Nick make it home?',reader:'The score is tied. Nick steps up to bat as the fans call his name.'}
 ];
 function aim(){
  const wrap=$('.mapWrap'),map=$('.map');
  if(!wrap||!wrap.classList.contains('near'))return;
  const w=map.offsetWidth,h=map.offsetHeight,portrait=h>w;
  const [x,y]=destinations[place][portrait?'tall':'wide'];
- const right=place>=2;
- const z=portrait?1.83:1.94;
+ const right=place===3;
+ wrap.classList.toggle('flip',right);
+ // The low meadow needs a closer push to clear the portrait preview.
+ const z=portrait?(place===1?2.85:1.83):1.94;
  // Position the landmark in the visible space beside the story, and keep the painted edges out of view.
  const shift=(pos,target,length,gap)=>{
   const edge=Math.min((z-1)/2,Math.max(0,gap/(2*length)));
   return Math.round(length*Math.max(1-z+edge,Math.min(-edge,target-z*pos)));
  };
- map.style.transform='translate3d('+shift(x,portrait?.5:right?.685:.315,w,wrap.clientWidth-w)+'px,'+shift(y,portrait?.285:.48,h,wrap.clientHeight-h)+'px,0) scale('+z+')';
+ map.style.transform='translate3d('+shift(x,portrait?.5:right?.685:place===2?.21:.315,w,wrap.clientWidth-w)+'px,'+shift(y,portrait?.285:.48,h,wrap.clientHeight-h)+'px,0) scale('+z+')';
 }
 function preview(i){
  if($('.near'))return;
  place=i;
  const wrap=$('.mapWrap'),map=$('.map'),b=book[i],d=destinations[i];
- wrap.classList.toggle('flip',i>=2);
- map.querySelectorAll('.mini').forEach((m,n)=>m.classList.toggle('selected',i===n));
  wrap.classList.add('near');
  map.inert=true;
  $('.bottom').inert=true;
