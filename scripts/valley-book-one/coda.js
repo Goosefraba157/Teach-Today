@@ -167,8 +167,12 @@ function coda(action,index,tools){
     all('[data-g=swap]').forEach(el=>el.onclick=async()=>{
      if(el.textContent!==b[pos]){el.disabled=true;tell('Try a different sound to make “'+b+'”.');return}
      all('.puzzle button').forEach(x=>x.disabled=true);
-     const id=token();get('.change').textContent=b[pos];await clip(b[pos],id);if(id!==token())return;
-     await tools.say(b,id);if(id!==token())return;
+     const id=token();get('.change').textContent=b[pos];
+     // A device may drop the audio end event. Never strand a correct answer.
+     const model=async()=>{await clip(b[pos],id);if(id===token())await tools.say(b,id)};
+     await Promise.race([model(),delay(4000)]);
+     if(id!==token())return;
+     cancel();
      if(++step===3)win();else change()
     })
    }change()

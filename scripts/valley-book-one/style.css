@@ -618,3 +618,29 @@ button.readAll:is(:hover,:focus-visible,[data-playing]){background:#1a615b;borde
 .cardWarning:empty{display:none}
 .cardWarning:not(:empty){display:block;padding:8px 14px;background:#fff1cc;color:#43250a}
 @media(max-width:480px){.arcSky:has(.readAll){padding-top:112px}.arcSky button.readAll{top:62px}}
+.wildSign{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;background:none;border:0;box-shadow:none;padding:3px;width:clamp(48px,4vw,72px);aspect-ratio:1;z-index:1}
+.wildSign svg{width:100%;height:100%;filter:drop-shadow(0 2px 2px #3e1f0f99) drop-shadow(0 0 7px #ffec88)}
+.wildSign.visited svg{filter:drop-shadow(0 2px 2px #32190299)}
+.wildSign:hover svg,.wildSign:focus-visible svg{scale:1.18}
+.near .wildSign,.scenic .wildSign{visibility:hidden}
+@media(orientation:portrait){.wildSign{left:var(--u);top:var(--v)}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-calm]) .sign0 svg{animation:petalRise 2.8s alternate infinite ease-in-out}
+ :root:not([data-calm]) .sign1 svg{animation:perch 6s infinite}
+ :root:not([data-calm]) .sign2 svg{animation:paperDrift 3s infinite alternate ease-in-out}
+ :root:not([data-calm]) .sign3 svg{animation:lamp 4s infinite alternate ease-in-out;transform-origin:50% 0}
+}
+@keyframes petalRise{to{transform:rotate(12deg) scale(.89)}}
+@keyframes perch{55%,65%,75%{transform:translateY(0)}60%,70%{transform:translateY(-7px) rotate(-7deg)}}
+@keyframes paperDrift{from{transform:translate(-8px,2px) rotate(-6deg)}to{transform:translate(6px,-4px) rotate(5deg)}}
+@keyframes lamp{from{transform:rotate(-8deg)}to{transform:rotate(8deg);filter:drop-shadow(0 0 16px #ffca44)}}
+.fieldSplit{display:grid;grid-template-columns:1fr 1fr;gap:clamp(22px,3vw,52px);align-items:center}
+.fieldArt{aspect-ratio:1;background:url(seeds.jpg) var(--crop)/200% 200%;border-radius:25px;box-shadow:0 10px 25px #66381240}
+.fieldSplit .readAll{justify-self:start}
+.wordShelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:12px}
+.wordShelf button{font:bold 26px Georgia;padding:16px}
+.wordShelf small{display:block;font-size:11px;margin-top:7px}
+.echoText{font:600 clamp(30px,4vw,54px)/1.65 Georgia;color:#153e3b;overflow-wrap:anywhere}
+.echoText span{border-bottom:3px solid #be853b77;border-radius:0 0 42% 42%;padding:0 5px 4px;box-decoration-break:clone}
+.echoNow{background:#ffe099;border-bottom-color:#00786f!important}
+@media(max-width:800px){.fieldSplit{grid-template-columns:1fr}.fieldArt{width:min(100%,40svh);justify-self:center}}

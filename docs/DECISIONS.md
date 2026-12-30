@@ -19,6 +19,10 @@ Use the reviewed Book 1 lesson functions for adventure narration and whole words
 
 Keep lesson documents confined to the standalone build. The sandboxed lesson returns practice and finish signals only for the active profile and passage. Never import browser-wide historic totals. Award bounded stars for distinct activities. A finish signal, a self-reported read and a supporting line are different practice indicators. None establishes oral accuracy. Preserve help and retries without penalties.
 
+## Book 1 word practice (#28)
+
+Standalone accepts a student-requested word-help event over the active lesson port only for a word present in the selected passage. Keep words and optional self-ratings browser-local per fictional profile. No microphone, automated fluency judgment or completion credit. Hosted samples use separate saves.
+
 ## Reading Lab narrative (2026-12-29)
 
 Reading Lab story direction (#10). Keep Morrocoy as the existing Teach Today mascot. In the adventure, reveal the mentor only through other characters’ memories, objects and unexplained consequences. No direct appearance, portrait, silhouette, voice or promised reveal. Give each episode a solvable local mystery and leave a larger question open. Optional discoveries never gate reading.

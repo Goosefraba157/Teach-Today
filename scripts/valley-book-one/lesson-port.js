@@ -13,6 +13,10 @@ function launchLesson(){
  port.onmessage=({data})=>{
   if(!frame.isConnected||view!=='lesson'||current!==i||user!==profile||completed||data?.id!==b.id)return;
   const gain=$('#lessonGain');
+  if(data.event==='word'&&typeof data.word==='string'){
+   if(b.local.toLowerCase().match(/[a-z]+/g).includes(data.word))keepWord(data.word);
+   return
+  }
   if(data.event==='finished'){
    completed=true;
    const before=points();
@@ -31,7 +35,7 @@ function launchLesson(){
   }
  };
  frame.onload=()=>{if(frame.isConnected)frame.contentWindow.postMessage('valley-lesson','*',[channel.port2])};
- const raw=atob(offlineBooks[i]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ const raw=atob(offlineBooks[b.id]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
  // Unique opaque origin, no access to parent storage. Only this frame has the
  // return port. The lesson selector is replaced by the map's four launch links.
  const doc=new TextDecoder().decode(bytes);
@@ -45,6 +49,13 @@ function lessonAdapter(id,rate){
  window.addEventListener('message',e=>{
   if(e.source!==parent||e.data!=='valley-lesson'||!e.ports[0])return;
   const port=e.ports[0],send=event=>port.postMessage({id,event});
+  // Use the native student-help signal. Modeled words and warm-ups
+  // do not call recordHelp and never populate the word collection.
+  const help=recordHelp;
+  recordHelp=function(word,type){
+   help(word,type);
+   port.postMessage({id,event:'word',word:word.toLowerCase()})
+  };
   const original=award;
   award=function(key,...rest){
    original(key,...rest);

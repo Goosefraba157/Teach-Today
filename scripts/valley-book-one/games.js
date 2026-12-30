@@ -76,6 +76,7 @@ function otherReading(parts,mine){
 }
 const gameBuffers=new Map();
 function playValley(action,index){
+ hush();
  $('.peek')?.stopQuestion?.();
  const story=action.startsWith('games'),deck=story?deckFor(index):null;
  const stampKey=j=>(story?index+'-':'place-')+j;

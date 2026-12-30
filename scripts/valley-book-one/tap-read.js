@@ -48,7 +48,7 @@
   document.querySelector('.panorama').append(note);
   const box=fox.getBoundingClientRect(),cx=box.left+box.width/2,cy=box.top+box.height/2;
   const w=note.offsetWidth,h=note.offsetHeight;
-  const obstacles=[...game.querySelectorAll('.pin,.questPin,.bus,.mini,.bar,.lenses')].map(el=>el.getBoundingClientRect());
+  const obstacles=[...game.querySelectorAll('.pin,.questPin,.bus,.mini,.wildSign,.bar,.lenses')].map(el=>el.getBoundingClientRect());
   const fit=x=>Math.min(innerWidth-w-10,Math.max(10,x));
   const positions=[];
   for(const x of [cx-w/2,cx-32,cx-w+32]){
