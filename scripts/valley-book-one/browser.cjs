@@ -19,12 +19,22 @@ for(const [width,height,local] of [[1366,768,false],[1024,768,false],[768,1024,f
   assert(a.x>=0&&a.right<=width,JSON.stringify([width,i,a]));
   for(const b of pins.slice(i+1))assert(a.right<=b.x||b.right<=a.x||a.bottom<=b.y||b.bottom<=a.y,'overlap '+width+' '+i)
  }
- await act('visit0');await snap('tree');
+ const surface=await p.locator('.map').elementHandle();
+ await act('visit0');
+ await p.locator('.painting').evaluate(async el=>{
+  const img=new Image();img.src=getComputedStyle(el,'::before').backgroundImage.slice(5,-2);await img.decode();
+ });
+ await snap('peek');
+ assert(await surface.evaluate(node=>node===document.querySelector('.map')&&node.inert&&node.getBoundingClientRect().width>1.7*node.offsetWidth));
+ assert.equal(await p.locator('.peek h2').textContent(),'The Cat Got the Hat');
+ await p.keyboard.press('Escape');
+ assert.equal(await p.locator('.near').count(),0);
+ await go('visit0','inside0');await snap('tree');
  await go('find','visit4','bell1','bell1','bell0','bell2','bell0','bell1','visit7','find','visit6','find','map');
  for(let i=0;i<4;i++){
   await go('visit'+i,'start'+i,'help','larger');
   assert.equal(await p.locator('.story').count(),1);
-  await go('map','start'+i,'finish','practice'+i,'pick'+[1,0,0,0][i],'pick'+[0,1,1,2][i],'retell','told','home','plant'+i,'map');
+  await go('map','visit'+i,'start'+i,'finish','practice'+i,'pick'+[1,0,0,0][i],'pick'+[0,1,1,2][i],'retell','told','home','plant'+i,'map');
  }
  assert.match(await p.locator('.bottom').innerText(),/4\/4 read/);
  await go('visit6','ending','journal','options','sound','plain','calm','map','night','pick','user1');

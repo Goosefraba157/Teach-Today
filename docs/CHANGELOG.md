@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #12 added in-map camera movement and illustrated sneak peeks for all four Book 1 stories. Previewing leaves progress unchanged.
+
 - Logos #11 built an isolated four-story valley with named fictional saves, optional clues, journal, garden, sample exercises and a separate offline build. Browser and fictional receiver tests passed. No V1 changes.
 
 - Logos #10 added an original fictional story and two clues plus a local preview generator, adjustable reader, session journal and Chrome checks at four widths. V1 unchanged.

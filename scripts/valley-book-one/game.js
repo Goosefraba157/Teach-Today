@@ -76,8 +76,58 @@ function map(){
  return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
  const done=i<4?record(i).reads:has(i),active=i===goal;
  return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i>'+pinNames[i]+'</button>'
- }).join('')+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'start'+goal,goal<0?'Visit the falls':status(goal)+' story '+(goal+1),'gold')+'</div></div>'
+ }).join('')+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
 }
+// Keep the same map surface mounted during the push in and pull back.
+const destinations=[
+ {wide:[.216,.342],tall:[.20,.245],action:'Enter treehouse',sample:'A hat, a cat and the clink of a key. What was the cat keeping safe?',reader:'Tim’s red hat is missing. The only witness has whiskers.'},
+ {wide:[.27,.67],tall:[.25,.715],action:'Walk the fields',sample:'Ben took a tumble on the hill. What can his friend do to help?',reader:'One leap from the path to a log. What happens when Bill loses his footing?'},
+ {wide:[.505,.57],tall:[.46,.54],action:'Explore the bridge',sample:'A tiny visitor is stuck in a drop of jam. Pam has a plan.',reader:'Pam promised Dad some jam. What if the shop by the mill has none?'},
+ {wide:[.855,.185],tall:[.54,.265],action:'Follow the lanterns',sample:'Six flags. One last bend. Can Nick find a way through?',reader:'The score is tied. Nick steps up to bat as the fans call his name.'}
+];
+function aim(){
+ const wrap=$('.mapWrap'),map=$('.map');
+ if(!wrap||!wrap.classList.contains('near'))return;
+ const w=map.offsetWidth,h=map.offsetHeight,portrait=h>w;
+ const [x,y]=destinations[place][portrait?'tall':'wide'];
+ const right=place>=2;
+ const z=portrait?1.83:1.94;
+ // Position the landmark in the visible space beside the story, and keep the painted edges out of view.
+ const shift=(pos,target,length,gap)=>{
+  const edge=Math.min((z-1)/2,Math.max(0,gap/(2*length)));
+  return Math.round(length*Math.max(1-z+edge,Math.min(-edge,target-z*pos)));
+ };
+ map.style.transform='translate3d('+shift(x,portrait?.5:right?.685:.315,w,wrap.clientWidth-w)+'px,'+shift(y,portrait?.285:.48,h,wrap.clientHeight-h)+'px,0) scale('+z+')';
+}
+function preview(i){
+ if($('.near'))return;
+ place=i;
+ const wrap=$('.mapWrap'),map=$('.map'),b=book[i],d=destinations[i];
+ wrap.classList.toggle('flip',i>=2);
+ wrap.classList.add('near');
+ map.inert=true;
+ $('.bottom').inert=true;
+ const card=document.createElement('section');
+ card.setAttribute('aria-label','Story preview');
+ card.className='peek';
+ card.innerHTML='<div class="painting" style="--crop:'+['0 0','100% 0','0 100%','100% 100%'][i]+'"></div>'+
+ '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small><h2>'+b.title+'</h2><p>'+(b.local?d.reader:d.sample)+'</p>'+
+ '<div class="choices">'+button('start'+i,status(i)+' reading','gold')+button('inside'+i,d.action)+'</div></article>';
+ wrap.append(card);
+ const back=document.createElement('button');
+ back.className='pullback';back.dataset.a='map';back.textContent='Full map';
+ wrap.append(back);
+ aim();
+ const title=card.querySelector('h2');title.tabIndex=-1;title.focus({preventScroll:true});
+}
+function pullBack(){
+ const map=$('.map');
+ $('.near').classList.remove('near','flip');
+ $('.peek').remove();$('.pullback').remove();
+ map.style.transform='';map.inert=false;$('.bottom').inert=false;
+ map.querySelectorAll('.pin')[place].focus({preventScroll:true});
+}
+
 function inspect(i){
  const [x,y]=[[56,81],[75,45],[78,81],[34,29],[53,27],[54,56],[53,13],[52,65]][i];
  const a=i===4?'bell0':i===7&&!has(4)?'visit4':'find';
@@ -153,6 +203,9 @@ function start(i){
 function act(a){
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a==='map'&&$('.near')){pullBack();return}
+ if(view==='map'&&a.startsWith('visit')&&n<4){preview(n);return}
+ if(a.startsWith('inside')){place=n;paint('scene');return}
  if(a==='intro'){intro=0;paint('intro');return}
  if(a==='continue'){intro++;paint('intro');return}
  if(a==='pick'){p=empty();user=-1;paint('pick');return}
@@ -237,6 +290,12 @@ function animate(){
   if(now-last<33)return;
   last=now;const t=now/1000;ctx.clearRect(0,0,w,h);
   const rect=(mapNode||sceneNode)?.getBoundingClientRect()||{x:0,y:0,width:w,height:h};
+  if(mapNode){
+   const bounds=mapNode.parentElement.getBoundingClientRect();
+   ctx.save();ctx.beginPath();ctx.rect(bounds.x,bounds.y,bounds.width,bounds.height);ctx.clip()
+  }
+  const cut=mapNode?.closest('.near')?.querySelector('.peek')?.getBoundingClientRect();
+  if(cut){ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.rect(cut.x,cut.y,cut.width,cut.height);ctx.clip('evenodd')}
   const X=x=>rect.x+rect.width*x,Y=y=>rect.y+rect.height*y;
   ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
   const tall=rect.width<rect.height;
@@ -270,9 +329,20 @@ function animate(){
    ctx.strokeStyle='rgba(255,245,181,'+(1-t)+')';ctx.lineWidth=2;
    for(let j=0;j<3;j++){ctx.beginPath();ctx.ellipse(f.x,f.y,12+t*50+j*8,5+t*20+j*3,0,0,Math.PI*2);ctx.stroke()}
   }
-  ctx.restore()
+  ctx.restore();if(cut)ctx.restore();if(mapNode)ctx.restore()
  }
  frame=requestAnimationFrame(update)
 }
-window.addEventListener('resize',animate);document.addEventListener('visibilitychange',animate);reduced.addEventListener('change',animate);
+window.addEventListener('resize',()=>{aim();animate()});
+game.addEventListener('click',e=>{
+ if(view!=='map'||e.target.closest('button,.peek'))return;
+ if($('.near')&&e.target.closest('.mapWrap')){pullBack();return}
+ if(!e.target.closest('.map'))return;
+ const r=$('.map').getBoundingClientRect();
+ const i=destinations.findIndex(d=>{
+  const [x,y]=d[r.height>r.width?'tall':'wide'];
+  return Math.hypot((e.clientX-r.left)/r.width-x,(e.clientY-r.top)/r.height-y)<.092
+ });
+ if(i>=0)preview(i)
+});document.addEventListener('visibilitychange',animate);reduced.addEventListener('change',animate);
 paint('intro')
