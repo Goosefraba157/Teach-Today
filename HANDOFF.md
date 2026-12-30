@@ -8,6 +8,8 @@
 ## Last Updated
 2026-12-29
 
+- Logos #11 | logos/valley-book-one from 229aea7. Goal: isolated laptop and tablet Book 1 demo. Added scripts/valley-book-one/book.js, changelog and decision. First AB per substep verified against Section 9. Next build a local fictional profile selector, explorable map and exercises and verify persistence. No live records, V1 deployment or migration. Coordinate lesson integration and reconcile docs before merge.
+
 - Logos issue #10 | logos/blossom-tree from 47d18c9. Goal: offline Book 1 mystery preview. Completed scripts/blossom-tree/{story.json,build.mjs,preview.html.in,test.cjs}, handoff, changelog and narrative decision. Run node scripts/blossom-tree/build.mjs <local 3:2 fox PNG> <output.html> outside tracked output paths, then node scripts/blossom-tree/test.cjs <output.html> with Playwright and Chrome. Local artwork and generated preview stay untracked. Synthetic progress resets on reload. Chrome checks passed at widths 320, 375, 768 and 1366 including reduced motion, resume, retry, reread and journal. No physical devices tested. Next review the clue pacing and test on iPad and school hardware before connecting any lesson. Coordinate IDs and result format with Original before integration and reconcile shared docs against main. No deployment, migration or live data changes.
 
 ### 2026-12-28

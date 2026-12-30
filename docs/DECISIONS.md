@@ -9,6 +9,10 @@ This file records decisions future chats should not accidentally reverse. Curren
 - **Boundary:** `/v2/` remains intact but paused. Its ideas may be reviewed later; it is not the active route.
 - **Public entry and sign-in:** The website root and `index.html` open `TeachToday.html` directly, retaining query/fragment and the same origin. The original dashboard is a byte-preserved legacy reference at `legacy-teacher-shell.html` in Creator Tools. The welcome screen starts Google popup sign-in from a direct tap, stays available through preparation/failure, and allows local continuation. Browser sign-in keeps the existing protected legacy Firebase workflow; native Stage remains local-only. The welcome screen never promises the planned cross-device Stage Sync Center is active.
 
+## Book 1 preview (2026-12-29)
+
+Use the first AB entry in each substep 1.3 through 1.6. Bind by Section 9 ID. In the separate demo, a name selection opens a fictional browser-local save only. Keep demo work separate from roster authentication, live records and any future lesson adapter.
+
 ## Reading Lab narrative (2026-12-29)
 
 Reading Lab story direction (#10). Keep Morrocoy as the existing Teach Today mascot. In the adventure, reveal the mentor only through other characters’ memories, objects and unexplained consequences. No direct appearance, portrait, silhouette, voice or promised reveal. Give each episode a solvable local mystery and leave a larger question open. Optional discoveries never gate reading.

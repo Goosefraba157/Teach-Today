@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #11 added the four first-AB slots for Book 1 with original demo activities.
+
 - Logos #10 added an original fictional story and two clues plus a local preview generator, adjustable reader, session journal and Chrome checks at four widths. V1 unchanged.
 
 ## 2026-12-28
