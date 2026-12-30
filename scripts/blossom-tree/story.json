@@ -1,0 +1,14 @@
+{
+  "id": "demo-blossom-tree",
+  "title": "The missing bridge",
+  "pages": [
+    "The bridge was gone. On the bank, Rowan found a map. A small gold sun marked a bend in the stream.",
+    "“That’s the mark on my clasp.” Rowan held the map up to the light. “Master Morrocoy taught me to check both sides.”",
+    "On the back, a thin blue line ran under the roots of the tree. We ducked under a branch. Six flat stones led across the stream.",
+    "We got to the far bank with dry paws and dry boots. Rowan shook out the map. A wet print of my boot stained one corner. I hadn’t stepped on it."
+  ],
+  "finds": [
+    {"question":"How did we cross?","options":["On a fallen branch","On six stones","Over the bridge"],"answer":1,"hint":"Look under the roots in the third part.","name":"The ford","note":"The back of the map showed a way under the tree. Its seal matches Rowan’s clasp."},
+    {"question":"Which detail doesn’t fit?","options":["The wet boot print","The blue line","The gold sun"],"answer":0,"hint":"Compare the boots with the mark on the map in the last part.","name":"The wet print","note":"We crossed with dry boots. The print on the map was wet. Rowan says it was there before we set out."}
+  ]
+}

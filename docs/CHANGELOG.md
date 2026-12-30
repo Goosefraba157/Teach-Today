@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2026-12-29
+
+- Logos #10 added an original fictional story and two clues for an isolated Book 1 preview. No runtime changes.
+
 ## 2026-12-28
 
 - Added task ownership, checkpoint verification and safe takeover steps for Original and Logos. Verified a two-account review and return on issue #2. Combined the recovery guidance from PR #1 with separate checkouts and a review-only handoff. No application or live data changes.
