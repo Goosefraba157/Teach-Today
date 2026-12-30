@@ -8,9 +8,9 @@ const sites=[
  ['Pebblebrook',51,66,47,59,'path','100% 0','“That boat is sailing upstream. Care to explain that?”'],
  ['Lantern Woods',81,32,58,28,'path','0 100%','“The lamps aren’t lit with fire. Look closer.”'],
  ['Windmill Hill',49,33,84,24,'room','100% 0','“Three bells, no wind. Let’s find out what wakes the mill.”'],
- ['Orchard',12,91,13,51,'path','100% 100%','“That little cottage is ours. What shall we grow?”'],
+ ['Orchard',12,84,13,51,'path','100% 100%','“That little cottage is ours. What shall we grow?”'],
  ['Hidden Falls',84,54,72,42,'room','100% 100%','“A library behind a waterfall. Imagine the trouble they have keeping the books dry.”'],
- ['Sun Circle',73,88,78,81,'room','0 100%','“Seven stones cast shadows. An eighth shadow points to the falls.”']
+ ['Sun Circle',73,83,78,81,'room','0 100%','“Seven stones cast shadows. An eighth shadow points to the falls.”']
 ];
 const pinNames=['Treehouse','Fields','Bridge','Ballpark','Windmill','Orchard','Falls','Circle'];
 const finds=['On the map, the bells are marked small, large, middle.','A silk ribbon carries the same sun as Rowan’s clasp.','Inside the boat is a ticket for a voyage that leaves tomorrow. It was stamped a hundred years ago.','Each lantern holds a tiny swarm of fireflies. Together they spell EAST.','A fourth bell answers from the stones beyond the bridge.','Someone has scratched the outline of a wave into the cottage door.','The book is open at a map of Treasure Cove. Under it are the words “You have been here before.”','The eighth shadow turns to gold. A door opens behind the falls.'];
@@ -121,7 +121,7 @@ function map(){
  const goal=next();
  return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
  const done=i<4?record(i).reads:has(i),active=i===goal;
- return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i>'+pinNames[i]+'</button>'
+ return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i><span>'+pinNames[i]+'</span></button>'
  }).join('')+landmarks()+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('missions','Missions')+button('finale','Rowan · '+count()+'/4')+button('arcade','Valley games')+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
 }
 // Keep the same map surface mounted during the push in and pull back.
@@ -135,6 +135,7 @@ function aim(){
  const wrap=$('.mapWrap'),map=$('.map');
  if(!wrap||!wrap.classList.contains('near'))return;
  const w=map.offsetWidth,h=map.offsetHeight,portrait=h>w;
+ focusPainting(wrap);
  const stop=storyPlaces[place][wrap.dataset.stop];
  const [x,y]=stop?stop.slice(portrait?4:2):destinations[place][portrait?'tall':'wide'];
  const right=place===3;
@@ -153,6 +154,7 @@ function preview(i){
  place=i;
  const wrap=$('.mapWrap'),map=$('.map'),b=book[i],d=destinations[i];
  wrap.classList.add('near');
+ $('header [data-a=map]').dataset.a='overview';
  map.inert=true;
  $('.bottom').inert=true;
  const card=document.createElement('section');
@@ -180,10 +182,13 @@ function pullBack(){
  endPreview();
  const map=$('.map');
  $('.tourStart').remove();$('.tour')?.remove();delete $('.near').dataset.stop;
+ $('header [data-a=overview]').dataset.a='map';
+ delete $('.near').dataset.frame;
+ document.querySelectorAll('.closeArt').forEach(el=>{el.classList.remove('ready');setTimeout(()=>el.remove(),550)});
  $('.near').classList.remove('near','flip');
  $('.peek').remove();$('.pullback').remove();
  map.style.transform='';map.inert=false;$('.bottom').inert=false;
- map.querySelectorAll('.pin')[place].focus({preventScroll:true});
+ const origin=map.parentElement.dataset.bus?map.querySelector('.bus'):map.querySelectorAll('.pin')[place];delete map.parentElement.dataset.bus;origin.focus({preventScroll:true});
 }
 
 function inspect(i){
@@ -257,6 +262,10 @@ function paint(name){
  default:html=options()
  }
  game.innerHTML=['intro','pick','teacher'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
+ if($('.mapWrap')){
+  $('.shell').classList.add('panorama');
+  $('.shell').insertAdjacentHTML('beforeend',panoramaControls());updateFull();paintTerrain()
+ }
  window.scrollTo(0,0);
  const h=game.querySelector('h1,h2,.map');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
  animate();
@@ -267,6 +276,15 @@ function start(i){
 function act(a){
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a==='bus'){preview(2);tourStop(3);$('.near').dataset.bus='yes';return}
+ if(a==='expand'){toggleFull();return}
+ if(a==='scenery'){
+  const active=$('.panorama').classList.toggle('scenic');
+  const b=$('[data-a=scenery]');
+  b.setAttribute('aria-pressed',String(active));
+  b.setAttribute('aria-label',b.title=active?'Show map controls':'Hide map controls');
+  return
+ }
  if(a==='finale'||a.startsWith('chapter')||a.startsWith('quest')){playValley(a,n);return}
  if(a.startsWith('revisit')){paint('map');preview(n);tourStop(0);return}
  if(a==='tour'){tourStop(0);return}
@@ -331,7 +349,7 @@ function act(a){
  save();paint(a)
 }
 game.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(a)act(a)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&user>=0&&!document.querySelector('dialog[open]'))act('map')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&user>=0&&!document.querySelector('dialog[open]'))act($('.scenic')?'scenery':'map')});
 game.addEventListener('pointerdown',e=>{
  if(calm()||e.target.closest('button')||!e.target.closest('.map,.art'))return;
  fx.push({x:e.clientX,y:e.clientY,time:performance.now()});fx=fx.slice(-5)
@@ -375,6 +393,7 @@ function animate(){
   ctx.save();ctx.beginPath();ctx.rect(rect.x,rect.y,rect.width,rect.height);ctx.clip();
   const tall=rect.width<rect.height;
   if(mapNode){
+   if(!mapNode.parentElement.querySelector('.closeArt.ready')){
    for(const [a,b,c] of falls){
     const q=(b+t*(.76+c*.47))%1,side=a>.5;
     const x=X((tall?side?.802:.682:side?.902:.792)+.033*((a*2)%1-.5)-q*.021);
@@ -384,6 +403,7 @@ function animate(){
    }
    if(has(7))light(X(tall?.74:.847),Y(tall?.39:.452),38+8*Math.sin(t*2),'#ffeb72');
    if(p.night)for(const xy of (tall?[[.2,.24],[.37,.25],[.81,.18]]:[[.18,.36],[.25,.32],[.82,.19],[.93,.17]]))light(X(xy[0]),Y(xy[1]),26+4*Math.sin(t*3),'#ffd45fcc');
+  }
   }
   for(const [a,b,c] of sprites){
    const fire=mapNode?(a>.54||p.night):sceneNode&&[3,7,6,4].includes(place);
@@ -408,8 +428,9 @@ function animate(){
  }
  frame=requestAnimationFrame(update)
 }
-window.addEventListener('resize',()=>{aim();animate()});
+window.addEventListener('resize',()=>{aim();paintTerrain();animate()});
 game.addEventListener('click',e=>{
+ if($('.scenic')&&!e.target.closest('button')){act('scenery');return}
  if(view!=='map'||e.target.closest('button,.peek,.tour'))return;
  if($('.near')&&e.target.closest('.mapWrap')){pullBack();return}
  if(!e.target.closest('.map'))return;

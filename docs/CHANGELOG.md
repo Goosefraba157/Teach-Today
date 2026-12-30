@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #21 added full-viewport story and mission maps, scenery mode, high-resolution camera paintings and a direct yellow bus stop. The overview renders at twice the resolution on each axis.
+
 - Logos #20 added nine optional illustrated Blossom Valley missions, collectible gems and four progressive pages of Rowan and the Silent Bell to the standalone prototype. Curriculum review pending.
 
 - Logos #19 added flexible scoop comparisons, combined tricky and extra words, Word Builder and two optional Sound Sprint challenges. Match scores stay separate from reading progress.

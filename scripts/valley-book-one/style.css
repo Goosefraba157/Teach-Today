@@ -241,11 +241,11 @@ button.painting:focus-visible{outline-offset:-5px}
 }
 
 /* Story miniatures and the optional play table */
-.mini{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:8%;height:9%;min-width:44px;min-height:44px;padding:0;border:0;background:transparent}
+.mini,.bus{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:8%;height:9%;min-width:44px;min-height:44px;padding:0;border:0;background:transparent}
 .mini:focus-visible{outline-color:#ffe29a;box-shadow:0 0 0 4px #113331}
 .diorama{display:block;width:100%;aspect-ratio:1;background:url(mini.png) var(--crop)/200% 200%}
 .pin{z-index:2}.near .pin{z-index:0}
-@media(orientation:portrait),(max-width:810px){.mini{left:var(--u);top:var(--v);width:11%}}
+@media(orientation:portrait),(max-width:810px){.mini,.bus{left:var(--u);top:var(--v);width:11%}}
 .peek article{position:relative}
 .peek .playTag{position:absolute;right:12px;top:7px;min-height:36px;font-size:14px;padding:4px 12px;color:#694017;background:#ffdfa0;border-color:#dfaa4e}
 .peek small{font-size:11px;letter-spacing:.08em;padding-right:94px;min-height:23px}
@@ -421,3 +421,96 @@ button.painting:focus-visible{outline-offset:-5px}
 .arc .memories{align-items:stretch}
 .arc .memories button{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 28%;min-width:0;overflow-wrap:anywhere;padding:6px 6px 10px;font-size:clamp(16px,2.2vw,20px)}
 .memoryStill{display:block;width:100%;aspect-ratio:4/3;border-radius:12px;background:url(memories.jpg) var(--xy)/300% 400%;pointer-events:none}
+
+/* Float the controls over the sky and foreground. Keep all map anchors
+   in the artwork coordinate system, including when the tablet rotates. */
+.panorama{position:relative;height:100vh;height:100dvh;min-height:0;overflow:hidden;--edge:clamp(10px,1.4vw,24px)}
+.panorama .mapWrap{position:absolute;inset:0;display:grid;grid-template:100% / 100%;padding:0;background:#0c3434}
+.panorama .mapWrap:before{display:none}
+.panorama .map{width:100%;height:100%;max-width:none;min-width:0;aspect-ratio:auto;box-shadow:none}
+.panorama .bar,.lenses{position:absolute;z-index:4;left:0;right:0;pointer-events:none;gap:8px}
+.panorama .bar{padding:12px var(--edge);border:0;flex-wrap:nowrap}
+.panorama header{top:0;padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(#031c29ac,transparent)}
+.panorama .bottom{bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#041e27ab)}
+.panorama .bar button,.panorama .bar .logo,.panorama .bottom>div:first-child,.lenses button{pointer-events:auto;box-shadow:0 2px 8px #00181d47;background:#062e31ed;border:1px solid #fce4a899}
+.panorama .bar button{padding:7px 15px;min-height:44px;font-size:15px}
+.panorama nav,.panorama .row{gap:6px;flex-wrap:nowrap}
+.panorama .bar .logo,.panorama .bottom>div:first-child{border-radius:24px;padding:6px 16px;font-size:16px;line-height:1.25}
+.panorama .bar .logo{font:21px Georgia;gap:9px;padding-left:8px}
+.panorama .logo .sun{width:36px}
+.panorama .logo small,.panorama .bottom .sub{font-size:12px;margin:0}
+.panorama .bar .gold{background:linear-gradient(#fff0b5,#ffc060);color:#43230a;border:1px solid #ffecb3}
+.panorama .pin{font-size:clamp(14px,1vw,17px);padding:4px 11px 4px 5px;gap:5px;min-height:40px}
+.panorama .pin i{width:27px;height:27px;line-height:25px;font-size:15px}
+.lenses{display:flex;justify-content:center;top:12px;left:auto;right:calc(var(--edge) + 148px)}
+.lenses button{display:grid;place-items:center;padding:0;width:44px;height:44px;min-height:44px}
+.lenses button[aria-pressed=true]{background:#ffdc90;color:#153238}
+.panorama header nav{margin-right:100px}
+.panorama:has(.near) .bar,.panorama:has(.near) .lenses,.scenic .bar,.scenic .pin,.scenic .mini,.scenic .bus,.scenic .questPin,.scenic .rowan,.scenic [data-a=expand]{display:none}
+.scenic .lenses{right:var(--edge);opacity:.52}
+.scenic .lenses:hover,.scenic .lenses:focus-within{opacity:1}
+.art0{background-image:url(hd0.jpg)}
+.art1{background-image:url(hd1.jpg)}
+.art2{background-image:url(hd2.jpg)}
+.art3{background-image:url(hd3.jpg)}
+.art4{background-image:url(hd4.jpg)}
+.art5{background-image:url(hd5.jpg)}
+.art6{background-image:url(hd6.jpg)}
+.closeArt{position:absolute;inset:0;z-index:1;pointer-events:none;background-position:var(--subject) var(--high);background-size:cover;opacity:0;transition:opacity .45s;transform:scale(1.035);transform-origin:var(--subject) var(--high)}
+.closeArt.ready{opacity:1;transform:none;transition:opacity .5s .38s,transform 1.1s .28s ease-out}
+.mapWrap:has(.night) .closeArt{filter:brightness(.67) saturate(.88) hue-rotate(8deg)}
+.near:after{z-index:1}
+.near[data-stop]:after{display:none}
+.near .peek,.near .pullback{z-index:2}
+.panorama .tour{bottom:max(12px,env(safe-area-inset-bottom));padding:10px 14px;border-radius:22px;border-width:1px}
+.panorama .tour h3{font-size:24px;margin:0}
+@media(min-aspect-ratio:6/5) and (max-aspect-ratio:3/2) and (min-width:811px){
+ .panorama .map{width:108%}
+}
+@media(max-width:1110px){
+ .panorama .bar button{font-size:14px;padding:7px 10px}
+ .panorama .bar .logo{font-size:18px}
+ .panorama .bottom>div:first-child{font-size:14px;padding:7px 11px}
+ .lenses{right:136px}
+}
+@media(max-width:940px){
+ .panorama .bar .logo small,.panorama .bottom .sub{display:none}
+ .panorama header nav{margin-right:98px}
+ .panorama .bar .logo{font-size:16px;gap:5px;padding:4px 9px}
+ .panorama .bottom{flex-wrap:wrap;justify-content:center;gap:5px}
+ .panorama .bottom .row{justify-content:center;flex-wrap:wrap}
+ .panorama .bottom>div:first-child{white-space:nowrap}
+}
+@media(max-width:740px){
+ .panorama header{flex-wrap:wrap;justify-content:space-between}
+ .panorama header nav{order:3;margin:0;width:100%;justify-content:center}
+ .panorama .logo .sun{display:none}
+ .panorama .bar button{font-size:13px;padding:5px 8px}
+ .panorama .bottom{padding-bottom:7px}
+ .lenses{right:116px;gap:4px}
+ .panorama .pin{font-size:12px;padding:4px 7px}
+ .panorama .pin i{display:none}
+}
+.terrain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2}
+.panorama .map.night:before{z-index:-1}
+@media(orientation:landscape) and (min-width:811px){
+ .panorama .spot2{--left:16%;--top:84%}
+ .panorama .pin[data-a=visit5]{top:68%;left:10%}
+ .near:not([data-stop]) .art1{right:25%;background-position:100% 50%;mask-image:linear-gradient(90deg,black 86%,transparent)}
+}
+@media(max-width:740px){
+ .panorama header.bar{flex-wrap:wrap;justify-content:space-between}
+ .panorama .bar .logo{font-size:14px}
+ .panorama header.bar nav{margin:0}
+}
+@media(orientation:portrait){.art0{background-image:url(hdbus.jpg)}}
+@media(orientation:landscape) and (min-width:811px){
+ .near:not([data-stop]):has(.art1.ready):after{
+  inset:0 0 0 55%;backdrop-filter:blur(14px);background:#04293270;
+  mask-image:linear-gradient(90deg,transparent,#000 38%);transition:opacity .4s
+ }
+}
+.panorama:has(.near[data-stop]) .lenses{display:flex;right:var(--edge);top:12px}
+.panorama:has(.near[data-stop]) .pullback{left:var(--edge);right:auto;top:12px}
+.scenic .tour,.scenic .pullback{display:none}
+.panorama .bus,.panorama .mini{-webkit-tap-highlight-color:transparent}

@@ -3,7 +3,7 @@
 import{readFileSync as read,writeFileSync as write,copyFileSync}from'node:fs';
 import{resolve,join}from'node:path';
 const [site,out,clipFile,memoryFile]=process.argv.slice(2);
-if(!site)throw Error('Supply a preview directory with fox, valley, vertical, rooms, items, trail, stories and paths JPG files plus missions.jpg, finale.jpg, memories.jpg and mini.png');
+if(!site)throw Error('Supply a preview directory with fox, valley, vertical, rooms, items, trail, stories and paths JPG files plus missions.jpg, finale.jpg, memories.jpg, hd0 through hd6 JPGs, hdbus.jpg and mini.png');
 const src=name=>new URL(name,import.meta.url);
 for(const f of ['index.html','game.js','book.js','style.css','voice.js','valley.js','games.js','missions.js','finale.js','tap-read.js'])copyFileSync(src(f),join(site,f));
 // Supply only the approved sound subset for private previews. Never package a lesson file.
