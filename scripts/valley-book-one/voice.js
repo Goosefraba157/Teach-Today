@@ -124,7 +124,7 @@ function attachQuestion(card,i){
   if(soundParts[words[n][0].replace('?','')])el.className='decode';
   el.onclick=()=>tap(n)
  });
- hint();listen.onclick=()=>active?stop():read();
+ card.stopQuestion=stop;hint();listen.onclick=()=>active?stop():read();
  const hide=()=>{if(document.hidden)stop()};
  document.addEventListener('visibilitychange',hide);
  endPreview=()=>{stop();document.removeEventListener('visibilitychange',hide);endPreview=()=>{}};

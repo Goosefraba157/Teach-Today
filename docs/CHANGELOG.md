@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #15 added four zoomable map miniatures, replayable word and phrase practice, four exploration games and optional journal clues. Reading progress stays independent.
+
 - Logos #14 added optional read-aloud questions, tappable sound cards and reversible illustration zoom for the four Book 1 previews. No reading credit or assistance events.
 
 - Logos #13 made location dialogue optional and added a quiet animated map fox, an illustrated butterfly trail and journal replay. No reading rewards are tied to exploration.

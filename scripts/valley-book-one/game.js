@@ -122,14 +122,14 @@ function map(){
  return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
  const done=i<4?record(i).reads:has(i),active=i===goal;
  return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i>'+pinNames[i]+'</button>'
- }).join('')+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
+ }).join('')+landmarks()+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('arcade','Valley games')+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
 }
 // Keep the same map surface mounted during the push in and pull back.
 const destinations=[
  {wide:[.216,.342],tall:[.20,.245],action:'Enter treehouse',sample:'A hat, a cat and the clink of a key. What was the cat keeping safe?',reader:'Tim’s red hat is missing. The only witness has whiskers.'},
  {wide:[.27,.67],tall:[.25,.715],action:'Walk the fields',sample:'Ben took a tumble on the hill. What can his friend do to help?',reader:'One leap from the path to a log. What happens when Bill loses his footing?'},
  {wide:[.505,.57],tall:[.46,.54],action:'Explore the bridge',sample:'A tiny visitor is stuck in a drop of jam. Pam has a plan.',reader:'Pam promised Dad some jam. What if the shop by the mill has none?'},
- {wide:[.855,.185],tall:[.54,.265],action:'Follow the lanterns',sample:'Six flags. One last bend. Can Nick find a way through?',reader:'The score is tied. Nick steps up to bat as the fans call his name.'}
+ {wide:[.855,.185],tall:[.54,.265],action:'Follow the lanterns',sample:'A crack of the bat. Can Nick make it home?',reader:'The score is tied. Nick steps up to bat as the fans call his name.'}
 ];
 function aim(){
  const wrap=$('.mapWrap'),map=$('.map');
@@ -150,6 +150,7 @@ function preview(i){
  place=i;
  const wrap=$('.mapWrap'),map=$('.map'),b=book[i],d=destinations[i];
  wrap.classList.toggle('flip',i>=2);
+ map.querySelectorAll('.mini').forEach((m,n)=>m.classList.toggle('selected',i===n));
  wrap.classList.add('near');
  map.inert=true;
  $('.bottom').inert=true;
@@ -157,7 +158,7 @@ function preview(i){
  card.setAttribute('aria-label','Story preview');
  card.className='peek';
  card.innerHTML='<button class="painting" aria-label="Look closer at the illustration" aria-pressed="false" style="--crop:'+['0 0','100% 0','0 100%','100% 100%'][i]+'"></button>'+
- '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small><h2>'+b.title+'</h2>'+(roaming()?'<div class="question"></div>':'<p>'+(b.local?d.reader:d.sample)+'</p>')+
+ '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small>'+button('games'+i,'Play games','playTag')+'<h2>'+b.title+'</h2>'+(roaming()?'<div class="question"></div>':'<p>'+(b.local?d.reader:d.sample)+'</p>')+
  '<div class="choices">'+button('start'+i,status(i)+' reading','gold')+button('inside'+i,d.action)+'</div></article>';
  wrap.append(card);
  const picture=card.querySelector('.painting');
@@ -198,6 +199,7 @@ function scene(i){
  }else if(!has(i))content+=button('find',tasks[i],'light');
  else content+='<div class="hint"><small>Journal discovery</small>'+finds[i]+'</div>'+([0,4,7].includes(i)?button('visit'+({0:4,4:7,7:6}[i]),'Follow the clue'):'');
  if(i===5)content+='<h3>My garden</h3><p>Each first read gives you a seed. Choose its color.</p><div class="row">'+(p.flowers.length<count()?['Rose','Gold','Violet','Ivory'].map((c,n)=>button('plant'+n,c,'light')).join(''):'Planted '+p.flowers.length+' of 4')+'</div>'+button('shelf','Visit the bookshelf');
+ content+=i<4?button('games'+i,'Story games'):button('wild'+i,wildNames[i-4]);
  if(i===6&&count()===4&&has(6))content+=button('ending','Open the last page','gold');
  return '<section class="scene enter"><div class="visual"><div class="art" style="--bg:var(--'+(locked?'land':image)+');--pos:'+pos+';'+(locked?'background-size:290% auto;background-position:99% 49%':'')+'">'+(locked?'':inspect(i))+(i===5?'<div class="flowers">'+p.flowers.map(flower).join('')+'</div>':'')+'</div>'+note(locked,caption)+'</div><article class="page stack"><small>Blossom Valley</small><h1>'+title+'</h1>'+content+button('map','Back to map','light')+'</article></section>'
 }
@@ -209,7 +211,7 @@ function library(){
  return '<section class="page"><div class="box stack"><small>'+names[user]+' · '+points()+' points · '+count()+' of 4 read</small><h1>'+(view==='journal'?'Field journal':'My bookshelf')+'</h1><div class="cols">'+book.map((b,i)=>{
  const r=record(i);
  return '<article class="paper">'+(r.reads?treasure(i):'')+'<small>'+pinNames[i]+' · '+(r.reads?'Read '+r.reads+'×':r.open?'In progress':'Unread')+'</small><h3>'+b.title+'</h3><p>'+(r.reads?'Collected · '+b.prize:'First read · 10 points')+(r.solved?' · Practice ✓':'')+'</p><div class="row">'+button('start'+i,status(i),'gold')+(r.reads?button('practice'+i,'Practice'):'')+'</div></article>'
- }).join('')+'</div>'+(view==='journal'?trailNotes()+'<h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
+ }).join('')+'</div>'+(view==='journal'?trailNotes()+'<h2>Hidden messages · '+(p.stamps||[]).length+'/28 stamps</h2>'+fragments.map((line,j)=>(p.stamps||[]).some(key=>j<4?key.startsWith(j+'-'):key==='place-'+(j-4))?'<details><summary>'+sites[j][0]+'</summary><p>'+line+'</p></details>':'').join('')+'<p>Finish any game at a place to find its message.</p><h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
 }
 function readingLines(text,b){
  const sentences=text.match(/[^.!?]+[.!?]+[”’]?|[^.!?]+$/g)||[text];
@@ -244,7 +246,7 @@ function paint(name){
  case 'read':html=reading();break;
  case 'practice':html=practice();break;
  case 'retell':html=page('<small>Mind movie · Retell</small><h1>Picture the scene</h1><p class="story" style="--size:'+p.size+'px">'+book[current].retell+'</p><p>Tell it in your own words. What happened first, next and last?</p>'+button('told','I told the story','gold')+button('practice'+current,'Check the story','light'));break;
- case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(count()===4?button('visit6','Investigate the falls'):'') );break;
+ case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+button('games'+current,'Story games')+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(count()===4?button('visit6','Investigate the falls'):'') );break;
  case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold'));break;
  default:html=options()
  }
@@ -259,6 +261,7 @@ function start(i){
 function act(a){
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a==='arcade'||a.startsWith('games')||a.startsWith('wild')){playValley(a,n);return}
  if(a.startsWith('track')&&n<=p.trail){stopIndex=n;paint('track');return}
  if(a==='wings'){
   if(view!=='track'||stopIndex!==p.trail||p.trail>=3)return;
@@ -318,7 +321,7 @@ function act(a){
  save();paint(a)
 }
 game.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(a)act(a)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&user>=0)act('map')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&user>=0&&!document.querySelector('dialog[open]'))act('map')});
 game.addEventListener('pointerdown',e=>{
  if(calm()||e.target.closest('button')||!e.target.closest('.map,.art'))return;
  fx.push({x:e.clientX,y:e.clientY,time:performance.now()});fx=fx.slice(-5)

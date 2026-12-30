@@ -239,3 +239,62 @@ button.painting:focus-visible{outline-offset:-5px}
  button.painting.detail:before{translate:0 13%}
  button.painting:before{transition-property:scale,translate}
 }
+
+/* Story miniatures and the optional play table */
+.mini{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;width:7.2%;min-width:48px;min-height:44px;padding:0;border:0;background:none;filter:drop-shadow(1px 3px 2px #14292488);transition:scale .7s ease,opacity .4s}
+.diorama{display:block;width:100%;aspect-ratio:1;background:url(mini.png) var(--crop)/200% 200%}
+.pin{z-index:2}.near .pin{z-index:0}
+.near .mini{opacity:0}.near .mini.selected{opacity:1;scale:1.1}
+@media(orientation:portrait),(max-width:810px){.mini{left:var(--u);top:var(--v);width:11%}}
+.peek article{position:relative}
+.peek .playTag{position:absolute;right:12px;top:7px;min-height:36px;font-size:14px;padding:4px 12px;color:#694017;background:#ffdfa0;border-color:#dfaa4e}
+.peek small{font-size:11px;letter-spacing:.08em;padding-right:94px;min-height:23px}
+.arc{width:min(740px,94vw);max-height:94svh;padding:0;overflow:auto;background:#fff8df;color:#163c37;border:3px solid #ffdc8c;border-radius:28px;box-shadow:0 20px 80px #001315aa}
+.arc::backdrop{background:#03222591;backdrop-filter:blur(3px)}
+.arcSky{position:relative;padding:60px 22px 17px;color:white;background:linear-gradient(#092d3638,#062e31ef),var(--scene) var(--view)/200% auto}
+.arcSky h2{font-size:clamp(28px,4vw,42px)}
+.arcSky button{position:absolute;top:10px;right:12px;background:#073439df}
+.arcSky button:first-child:not(:only-of-type){left:12px;right:auto}
+.arcBody{text-align:center;padding:clamp(13px,2vw,24px);background:radial-gradient(ellipse at top,#fffef7,#f8eac6)}
+.arcBody button:not(.gold){color:white}
+.arcBody progress{accent-color:#217263;width:70%;margin-right:15px}
+.gameGrid,.pairs.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gameTile{display:flex;align-items:center;text-align:left;gap:13px;background:linear-gradient(115deg,#205f54,#103b3e);box-shadow:0 4px #b28f54,inset 0 0 0 2px #fcda8b45;border-radius:18px;min-height:98px;padding:12px}
+.gameTile em{display:block;font:15px/1.25 Georgia;color:#ffe6ac;margin-top:4px}
+.badgeArt{flex:0 0 62px;aspect-ratio:1;background:url(items.jpg) var(--spot)/200% 200%;border-radius:50%;box-shadow:0 0 0 2px #eeb854}
+.cue{margin-top:16px;min-height:26px}
+.arcRow,.board{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:15px}
+.board{min-height:175px;align-content:center}
+.board .wordCard{width:96%;min-height:175px;background:#fffcf4;border:2px solid #d6b979;box-shadow:0 6px #ddbd7d,0 12px 28px #6e380e24;font:bold clamp(38px,7vw,72px) Georgia;animation:deal .23s ease-out}
+.arcBody .board :is(.wordCard,.scoop){color:#153c38}
+.wordCard span{display:inline-block;padding:0 .14em;border-radius:10px;margin:2px}
+.wordCard .ending{border:3px solid #1762bd;border-radius:50%;color:#164d91}
+.wordCard .now{box-shadow:inset 0 -6px #165e46}
+:root:not([data-calm]) .wordCard .now{transform:translateY(-4px)}
+.wordCard.merged span,.board .used{background:#dcf4e5;color:#165e46!important}
+.scoop{background:#fff8e4;font:26px Georgia;padding:12px 8px}
+.scoop svg{display:block;width:100%;height:15px;stroke:#27644b;stroke-width:3;fill:none}
+.scoop.waiting{outline:3px solid #2466c0}
+.board .now,.arcBody .board .now.scoop{background:#ffda85;color:#173633!important;box-shadow:0 0 22px #ffbf4d}
+.finishArt{width:150px;margin:auto}
+.board .lamp{height:105px;border:4px double #fff4b3;border-radius:45%;min-width:82px}
+.lamp0{background:#a13928}.lamp1{background:#925b08}.lamp2{background:#26745a}.lamp3{background:#224b89}
+.board .lamp.now{opacity:1;outline:5px solid #e49319}
+.pairs.board{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pairs button{padding:10px 3px;border-radius:13px;min-height:62px}
+.river{padding:16px 7%;background:linear-gradient(#07576577,#03323277),var(--land) 70% 70%/200%;border-radius:28px}
+.river button,.petal,[data-g=symbol]{border-radius:50%;font-size:24px;min-width:55px}
+.petal{color:#fce6a8;background:#1c5247;line-height:55px}
+@keyframes deal{from{opacity:.3;transform:translateY(10px) scale(.94)}}
+@media(max-width:620px){.gameGrid{grid-template-columns:1fr}.gameTile{min-height:65px}.badgeArt{flex-basis:42px}.arcBody button{font-size:15px}.board .wordCard{font-size:32px}.scoop{font-size:21px!important}}
+.dividerLine{font:clamp(21px,3vw,30px)/2 Georgia}
+.dividerLine span{display:inline-block}
+.arc .dividerLine button{color:#1f6057;background:#e7efcf;border:0;border-radius:10px;min-width:38px;font-size:24px;padding:2px;margin:0 4px}
+.arc .dividerLine button[aria-pressed=true]{color:white;background:#16616b}
+.fragment{font:21px/1.4 Georgia;max-width:480px;margin:12px auto}
+.arc .wordCard .now{outline:3px solid #165e46}
+.arc .wordCard .now.vowel{background:#fecaca}
+.arc .wordCard .now.glue{background:#bbf7d0}
+.arc .wordCard .now.consonant{background:#fef3c7}
+.near .mini.selected[data-a=visit3]{translate:-50% 14%}
+.mini{transition:scale .7s ease,opacity .4s,translate 1.15s cubic-bezier(.28,.02,.13,1)}
