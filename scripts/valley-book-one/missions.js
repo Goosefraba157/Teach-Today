@@ -45,7 +45,8 @@ function startQuest(i,tools){
  function shell(title,body,prompt){
   cancel();
   dialog.innerHTML='<div class="arcSky missionSky" style="--spot:'+questSpot(i)+'"><button data-g="close">Close</button><small>'+where+' · '+title+'</small><h2>'+name+'</h2></div><div class="arcBody">'+body+'<p class="cue" role="status"></p></div>';
-  tell(prompt);dialog.scrollTop=0
+  tell(prompt);dialog.scrollTop=0;
+  if(get('.questInvite,.gemPrize'))addCardReader(get('.arcSky'),dialog,'.arcSky h2,.questInvite p,.arcBody>h3,.arcBody>p')
  }
  function choose(container,values,fn,style=''){
   container.innerHTML=values.map((v,j)=>btn('choice'+j,v,style)).join('');

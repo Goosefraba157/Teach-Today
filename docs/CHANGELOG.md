@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #27 added Read all and Stop to Book 1 information cards with the existing voice, speed settings and moving highlight.
+
 - Logos #26 added an illustrated collected story, return mysteries, landmark games and capped practice rewards. Standalone links four local lessons through an isolated frame. Owner-only preview retains samples. Fixed reward notices intercepting buttons.
 
 - Logos #25 added map camera moves before entering four landmarks and mission pins, with direct artwork taps and reduced-motion handling.

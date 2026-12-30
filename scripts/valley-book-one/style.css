@@ -254,7 +254,7 @@ button.painting:focus-visible{outline-offset:-5px}
 .arcSky{position:relative;padding:60px 22px 17px;color:white;background:linear-gradient(#092d3638,#062e31ef),var(--scene) var(--view)/200% auto}
 .arcSky h2{font-size:clamp(28px,4vw,42px)}
 .arcSky button{position:absolute;top:10px;right:12px;background:#073439df}
-.arcSky button:first-child:not(:only-of-type){left:12px;right:auto}
+.arcSky button[data-g=menu]{left:12px;right:auto}
 .arcBody{text-align:center;padding:clamp(13px,2vw,24px);background:radial-gradient(ellipse at top,#fffef7,#f8eac6)}
 .arcBody button:not(.gold){color:white}
 .arcBody progress{accent-color:#217263;width:70%;margin-right:15px}
@@ -608,3 +608,13 @@ button.painting:focus-visible{outline-offset:-5px}
  :root:not([data-calm]) .codaCover:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 79% 54%,#fffad5 1px,#ffcd6633 4px,transparent 12px),radial-gradient(circle at 57% 69%,#ffecaa 1px,transparent 6px),radial-gradient(circle at 91% 38%,#fff8c9 1px,transparent 5px),radial-gradient(circle at 68% 31%,#ffeeb4 1px,transparent 4px);animation:seaLights 6s ease-in-out infinite alternate}
 }
 @keyframes seaLights{from{opacity:.15;transform:translateY(4%)}65%{opacity:.95}to{opacity:.35;transform:translate(2%,-6%)}}
+.listenRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+button.readAll,.folioBar button.readAll,.arcSky button.readAll{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:114px;padding:7px 12px;font-weight:600;line-height:1.2;font-family:inherit;font-size:15px;background:#103e40;color:#fff9e7;border:1px solid #cfa860;border-radius:26px;white-space:nowrap}
+.readAll svg{color:#ffd77e}
+button.readAll:is(:hover,:focus-visible,[data-playing]){background:#1a615b;border-color:#ffdc8a}
+.readAll[data-playing] svg{background:currentColor;border-radius:3px;width:12px;height:12px}
+.readAll[data-playing] path{display:none}
+.arcSky button.readAll{left:50%;right:auto;translate:-50% 0}
+.cardWarning:empty{display:none}
+.cardWarning:not(:empty){display:block;padding:8px 14px;background:#fff1cc;color:#43250a}
+@media(max-width:480px){.arcSky:has(.readAll){padding-top:112px}.arcSky button.readAll{top:62px}}

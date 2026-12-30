@@ -202,6 +202,41 @@
    if(m)light(m.index,m.index+m[0].length)
   }}
  }
+ // Supply only the text of this card. Navigation, prizes and hidden hints
+ // never enter the queue. Use the same lesson player and Range cues as taps.
+ window.addCardReader=(bar,root,selector)=>{
+  if(!bar||bar.querySelector('.readAll'))return;
+  const button=document.createElement('button');
+  button.type='button';button.className='readAll';
+  button.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span>Read all</span>';
+  const label=button.lastElementChild;
+  const warning=document.createElement('span');warning.role='status';warning.className='cardWarning';
+  bar.insertBefore(button,bar.querySelector('[data-g=close]'));bar.after(warning);
+  button.onclick=()=>{
+   if(button.dataset.playing){stop();return}
+   stop();warning.textContent='';
+   const lines=[];
+   for(const el of root.querySelectorAll(selector)){
+    if(!el.getClientRects().length)continue;
+    const raw=el.textContent.split(' · +')[0];
+    const value=el.matches('.hint')?raw.slice(el.querySelector('small')?.textContent.length||0):raw;
+    const text=clean(el.querySelector('br')?el.innerText:value).replaceAll(' · ','. ').replace(/(\d+)\/(\d+)/g,'$1 of $2');
+    if(text)lines.push([{text,el,a:0,b:value.length,value,offset:raw.length-value.length}])
+   }
+   if(!lines.length)return;
+   button.dataset.playing='yes';label.textContent='Stop';
+   let cue;
+   function clear(){
+    cue?.clear();label.textContent='Read all';delete button.dataset.playing
+   }
+   labReader.play(lines,{owner:'tap',clear,show(part){
+    if(!part.el.isConnected){stop();return}
+    cue?.clear();cue=guide(part.el,part.value,part.offset,false);cue.show(part)
+   },boundary(part,event){cue?.boundary(part,event)},unavailable(){
+    clear();warning.textContent='Choose an English voice on this device to listen.'
+   }})
+  }
+ };
  function read(value,origin,word=false,source=origin,at=0){
   stop();
   const text=clean(value).replace(/\bBook I\b/g,'Book one').replace(/(\d+)\/(\d+)/g,'$1 of $2');
@@ -336,6 +371,7 @@
    read(value,button);return
   }
   if(button){
+   if(button.matches('.readAll')&&!e.altKey){last=null;return}
    last=null;stop();
    if(e.altKey&&!button.matches(preset)){
     e.preventDefault();e.stopImmediatePropagation();read(label(button),button)

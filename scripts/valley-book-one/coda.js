@@ -71,6 +71,7 @@ function coda(action,index,tools){
  function screen(content,back){
   cancel();dialog.innerHTML='<div class="folioBar">'+(back?btn('returnBook','‹ Book'):'<small>Blossom Valley · Book I</small>')+btn('close','Close')+'</div>'+content;
   dialog.scrollTop=0;
+  if(get('.moonSea,.spread:not(article)'))addCardReader(get('.folioBar'),dialog,'.spread small,.spread h2,.spread p,.moonSea small,.moonSea h2,.moonSea p');
   if(back)get('[data-g=returnBook]').onclick=cover
  }
  function leave(a){dialog.close();act(a)}

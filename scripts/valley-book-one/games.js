@@ -124,6 +124,7 @@ function playValley(action,index){
  function layout(title,body,help=''){
   dialog.innerHTML='<div class="arcSky" style="--scene:'+ (story?'url(stories.jpg)':index===4?'var(--room)':'var(--land)')+';--view:'+ (story?['0 0','100% 0','0 100%','100% 100%'][index]:'center')+'"><button data-g="close">Close</button><small>'+(story?book[index].title:'Blossom Valley')+'</small><h2>'+title+'</h2></div><div class="arcBody">'+body+'<p class="cue" role="status">'+help+'</p></div>';
   if(mode!=null)get('.arcSky').insertAdjacentHTML('afterbegin','<button data-g="menu">‹ Games</button>');
+  if(get('.fragment'))addCardReader(get('.arcSky'),dialog,'.arcSky h2,.arcBody h3,.fragment,.cue');
   dialog.scrollTop=0
  }
  const btn=(key,label,cls='')=>'<button class="'+cls+'" data-g="'+key+'">'+label+'</button>';

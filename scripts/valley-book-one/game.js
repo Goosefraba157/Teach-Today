@@ -326,6 +326,20 @@ function paint(name){
  if(name==='lesson')launchLesson();
  if(name==='home'||name==='scene')landmarkPlay(place);
  if(name==='options')labReader.settings();
+ if(['track','home','scene','rewards','retell','ending','practice','evidence','earned'].includes(name)){
+  const card=game.querySelector('article.stack'),tag=card?.querySelector(':scope > small');
+  if(tag){
+   const bar=document.createElement('div');bar.className='listenRow';
+   tag.before(bar);bar.append(tag);
+   addCardReader(bar,card,':scope > h1,:scope > h2,:scope > h3,:scope > p,:scope > .hint,.list button,.unlock h3,.cols .paper')
+  }
+ }
+ if(name==='read')addCardReader($('.readbar .row'),game,'.sheet h1,.story p');
+ if(name==='sides'||name==='journal')for(const item of game.querySelectorAll('details')){
+  if(!item.querySelector('p'))continue;
+  const bar=document.createElement('div');bar.className='listenRow';
+  item.querySelector('summary').after(bar);addCardReader(bar,item,'summary,p')
+ }
  window.scrollTo(0,0);
  const h=game.querySelector('h1,h2,.map');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
  animate();
