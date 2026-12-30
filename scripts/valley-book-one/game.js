@@ -4,12 +4,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const names=['Alex','Sam','Riley'];
 const sites=[
  ['Blossom Tree',18,47,21,32,'room','0 0','“Master Morrocoy never marked a path in ink. Hold this paper to the light.”'],
- ['Whispering Fields',26,72,21,70,'path','0 0','“A ribbon tied to a signpost. Someone wanted us to find this.”'],
+ ['Whispering Fields',24,72,29,68,'path','0 0','“A ribbon tied to a signpost. Someone wanted us to find this.”'],
  ['Pebblebrook',51,66,47,59,'path','100% 0','“That boat is sailing upstream. Care to explain that?”'],
  ['Lantern Woods',81,32,58,28,'path','0 100%','“The lamps aren’t lit with fire. Look closer.”'],
- ['Windmill Hill',49,32,79,19,'room','100% 0','“Three bells, no wind. Let’s find out what wakes the mill.”'],
- ['Orchard',12,91,27,50,'path','100% 100%','“That little cottage is ours. What shall we grow?”'],
- ['Hidden Falls',84,54,75,44,'room','100% 100%','“A library behind a waterfall. Imagine the trouble they have keeping the books dry.”'],
+ ['Windmill Hill',49,33,84,24,'room','100% 0','“Three bells, no wind. Let’s find out what wakes the mill.”'],
+ ['Orchard',12,91,13,51,'path','100% 100%','“That little cottage is ours. What shall we grow?”'],
+ ['Hidden Falls',84,54,72,42,'room','100% 100%','“A library behind a waterfall. Imagine the trouble they have keeping the books dry.”'],
  ['Sun Circle',73,88,78,81,'room','0 100%','“Seven stones cast shadows. An eighth shadow points to the falls.”']
 ];
 const pinNames=['Treehouse','Fields','Bridge','Ballpark','Windmill','Orchard','Falls','Circle'];
@@ -135,17 +135,18 @@ function aim(){
  const wrap=$('.mapWrap'),map=$('.map');
  if(!wrap||!wrap.classList.contains('near'))return;
  const w=map.offsetWidth,h=map.offsetHeight,portrait=h>w;
- const [x,y]=destinations[place][portrait?'tall':'wide'];
+ const stop=storyPlaces[place][wrap.dataset.stop];
+ const [x,y]=stop?stop.slice(portrait?4:2):destinations[place][portrait?'tall':'wide'];
  const right=place===3;
  wrap.classList.toggle('flip',right);
  // The low meadow needs a closer push to clear the portrait preview.
- const z=portrait?(place===1?2.85:1.83):1.94;
+ const z=stop?3.15:portrait?(place===1?2.85:1.83):1.94;
  // Position the landmark in the visible space beside the story, and keep the painted edges out of view.
  const shift=(pos,target,length,gap)=>{
   const edge=Math.min((z-1)/2,Math.max(0,gap/(2*length)));
   return Math.round(length*Math.max(1-z+edge,Math.min(-edge,target-z*pos)));
  };
- map.style.transform='translate3d('+shift(x,portrait?.5:right?.685:place===2?.21:.315,w,wrap.clientWidth-w)+'px,'+shift(y,portrait?.285:.48,h,wrap.clientHeight-h)+'px,0) scale('+z+')';
+ map.style.transform='translate3d('+shift(x,stop?.5:portrait?.5:right?.685:place===2?.21:.315,w,wrap.clientWidth-w)+'px,'+shift(y,stop?.38:portrait?.285:.48,h,wrap.clientHeight-h)+'px,0) scale('+z+')';
 }
 function preview(i){
  if($('.near'))return;
@@ -171,12 +172,14 @@ function preview(i){
  const back=document.createElement('button');
  back.className='pullback';back.dataset.a='map';back.textContent='Full map';
  wrap.append(back);
+ wrap.insertAdjacentHTML('beforeend',button('tour','Explore story places','tourStart'));
  aim();
  const title=card.querySelector('h2');title.tabIndex=-1;title.focus({preventScroll:true});
 }
 function pullBack(){
  endPreview();
  const map=$('.map');
+ $('.tourStart').remove();$('.tour')?.remove();delete $('.near').dataset.stop;
  $('.near').classList.remove('near','flip');
  $('.peek').remove();$('.pullback').remove();
  map.style.transform='';map.inert=false;$('.bottom').inert=false;
@@ -246,7 +249,7 @@ function paint(name){
  case 'read':html=reading();break;
  case 'practice':html=practice();break;
  case 'retell':html=page('<small>Mind movie · Retell</small><h1>Picture the scene</h1><p class="story" style="--size:'+p.size+'px">'+book[current].retell+'</p><p>Tell it in your own words. What happened first, next and last?</p>'+button('told','I told the story','gold')+button('practice'+current,'Check the story','light'));break;
- case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+button('games'+current,'Story games')+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(count()===4?button('visit6','Investigate the falls'):'') );break;
+ case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+button('revisit'+current,'Explore story places')+button('games'+current,'Story games')+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(count()===4?button('visit6','Investigate the falls'):'') );break;
  case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold'));break;
  default:html=options()
  }
@@ -261,6 +264,9 @@ function start(i){
 function act(a){
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a.startsWith('revisit')){paint('map');preview(n);tourStop(0);return}
+ if(a==='tour'){tourStop(0);return}
+ if(a==='previousStop'||a==='nextStop'){tourStop(Number($('.near').dataset.stop)+(a==='nextStop'?1:-1));return}
  if(a==='arcade'||a.startsWith('games')||a.startsWith('wild')){playValley(a,n);return}
  if(a.startsWith('track')&&n<=p.trail){stopIndex=n;paint('track');return}
  if(a==='wings'){
@@ -400,7 +406,7 @@ function animate(){
 }
 window.addEventListener('resize',()=>{aim();animate()});
 game.addEventListener('click',e=>{
- if(view!=='map'||e.target.closest('button,.peek'))return;
+ if(view!=='map'||e.target.closest('button,.peek,.tour'))return;
  if($('.near')&&e.target.closest('.mapWrap')){pullBack();return}
  if(!e.target.closest('.map'))return;
  const r=$('.map').getBoundingClientRect();

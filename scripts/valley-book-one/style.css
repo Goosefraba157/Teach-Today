@@ -181,7 +181,7 @@ h1[tabindex],h2[tabindex],.map[tabindex]{outline:none}
  .rowan{width:14%}.spot0{--left:28%;--top:39%}.spot1{--left:45%;--top:68%}.spot2{--left:16%;--top:61%}
 }
 @media(max-width:610px){
- .spot0{--left:46%;--top:39%}.spot1{--left:50%;--top:70%}.spot2{--left:12%;--top:60%}
+ .spot0{--left:46%;--top:39%}.spot1{--left:50%;--top:70%}.spot2{--left:8%;--top:63%}
 }
 .near .rowan{visibility:hidden}
 .rowan .brush{transform-origin:76px 89px;animation:brush 7s ease-in-out infinite}
@@ -296,3 +296,24 @@ button.painting:focus-visible{outline-offset:-5px}
 .arc .wordCard .now.vowel{background:#fecaca}
 .arc .wordCard .now.glue{background:#bbf7d0}
 .arc .wordCard .now.consonant{background:#fef3c7}
+
+/* Story tours keep the same map under the camera. */
+.tourStart,.tour{position:absolute;z-index:3;box-shadow:0 4px 18px #001f27aa}
+.tourStart{left:3%;bottom:4%;background:#143f3afa;color:#ffe4a5;border-color:#ffdb85}
+.flip .tourStart{left:auto;right:3%}
+.near[data-stop] .peek,.near[data-stop] .tourStart{display:none}
+.tour{bottom:4%;width:min(94%,650px);display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:16px 20px;border-radius:24px;border:2px solid #ecc477;background:linear-gradient(135deg,#123f3bf7,#062d32fa);text-align:center}
+.tour h3{font-size:28px;margin:4px 0}
+.tour p{font:18px/1.3 Georgia}
+.tour button{min-width:94px}
+@media(orientation:portrait),(max-width:810px){
+ .near .tourStart{top:4%;bottom:auto;left:auto;right:3%}
+ .near.flip .tourStart{left:3%;right:auto}
+ .near[data-stop]{padding-bottom:0}
+}
+@media(max-width:610px){
+ .tour{padding:10px;gap:8px}
+ .tour div{grid-area:1/1/2/4}
+ .tour .gold{grid-column:3}
+ .tourStart{font-size:14px;padding:8px}
+}
