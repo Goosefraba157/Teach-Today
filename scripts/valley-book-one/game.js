@@ -18,7 +18,7 @@ const tasks=['Lift the map','Untie the ribbon','Unfold the boat','Inspect a lant
 const seal='<svg class="sun" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37" fill="#7e441d" stroke="#f1c775" stroke-width="3"/><circle cx="40" cy="40" r="32" fill="#a06628" stroke="#ffdc8f"/>'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 40 40)" fill="#ffda81" d="M34 23L40 10L46 23Z"/>').join('')+'<circle cx="40" cy="40" r="18" fill="#ffc95b"/><circle cx="40" cy="40" r="11" stroke="#8b4c22" stroke-width="4" fill="#ffe6a6"/></svg>';
 const localEdition=book.every(b=>b.local);
 const key='valley.book1.'+(localEdition?'reader':'sample')+'.v1.';
-const empty=()=>({records:{},found:[],flowers:[],sound:false,calm:false,night:false,size:24,plain:false,mode:'Explore',last:0,assigned:null,seen:false});
+const empty=()=>({records:{},found:[],flowers:[],sound:false,calm:false,night:false,size:24,plain:false,mode:'Explore',last:0,assigned:null,seen:false,trail:0,solo:false});
 let user=-1,p=empty(),view='intro',place=0,current=0,bells=[],saved=true,notice,frame,ac,fx=[],message='',intro=0;
 function load(n){
  try{return {...empty(),...JSON.parse(localStorage.getItem(key+n)||'{}')}}catch{return empty()}
@@ -71,12 +71,58 @@ function teacher(){
  }).join('')+'</article>'
  }).join('')+button('pick','Back to names')+'</div></section>'
 }
+// Optional visual side story. It never creates a reading record or changes an assignment.
+const stops=[
+ {name:'A visitor in the grass',where:'Meadow',x:83,y:70,clue:'Look just past Rowan’s nose.',alt:'Rowan crouches beside a white flower in the meadow.',detail:'It took off just before Rowan sneezed. A trail of blue dust leads down to the stream.'},
+ {name:'Under the bridge',where:'Stream',x:76,y:72,clue:'Look in the reflection below the outstretched paw.',alt:'Rowan dips a paw into the stream beside the old bridge.',detail:'The reflection flutters away. A moment later the butterfly follows. Which one was real?'},
+ {name:'A very good hiding place',where:'Orchard',x:71,y:26,clue:'One of those ears has a visitor.',alt:'Rowan sleeps beneath an apple tree. A letter lies between its roots.',detail:'Rowan sleeps through the whole thing. Beneath a root lies a letter sealed with a tiny sun.'},
+ {name:'The unfinished sketch',where:'The Golden Shell',alt:'A painted blue butterfly and a looping trail on a page sealed with a gold sun.',detail:'Someone drew the butterfly’s whole flight before we set out. The line ends at a little circle of stones. A single blue scale is still stuck to the wax.'}
+];
+let stopIndex=0;
+function roaming(){return !p.solo&&p.mode!=='Focus'}
+function rowan(){
+ if(!roaming()||p.trail>=3)return '';
+ // Small jointed fox. Ear flick and tail settle play independently of body motion.
+ return '<button class="rowan spot'+p.trail+'" data-a="track'+p.trail+'" aria-label="Find Rowan · '+stops[p.trail].where+'">'+
+ '<svg viewBox="0 0 180 124" aria-hidden="true"><defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#ffaf36"/><stop offset=".4" stop-color="#e96618"/><stop offset="1" stop-color="#9b3216"/></linearGradient></defs>'+
+ '<ellipse cx="91" cy="111" rx="56" ry="6" fill="#362610" opacity=".46"/>'+
+ '<g stroke="#612a1d" stroke-width="2" stroke-linejoin="round">'+
+ '<g class="brush"><path fill="url(#coat)" d="M76 85Q58 90 40 67Q29 46 9 51Q21 56 14 76Q11 99 36 105L30 108Q69 115 82 94Z"/><path fill="#fff6d3" stroke="none" d="M12 52Q19 58 21 66L23 61L30 81L34 71L39 95L42 83L46 105Q11 101 15 76Q22 57 12 52"/></g>'+
+ '<path fill="#482524" d="M87 76L91 106Q107 109 97 112H83L77 89M122 70L139 89L143 97L134 99L119 90L111 73"/>'+
+ '<path fill="url(#coat)" d="M65 95Q57 78 75 69Q90 62 109 59L126 44Q143 71 120 88L116 108L106 108L105 83Q97 82 85 90L75 105L65 104Z"/>'+
+ '<path fill="#fff5db" stroke="none" d="M99 66Q110 77 110 91L118 88L117 94Q135 76 131 60L112 56Z"/>'+
+ '<path fill="#32202a" d="M64 93L76 99L74 105Q82 105 81 112H64ZM105 94L118 94L116 105Q126 104 124 112H105Z"/>'+
+ '<g class="look"><path fill="#163d46" d="M130 29Q139 12 152 10L147 39Z"/>'+
+ '<path fill="url(#coat)" d="M104 54L99 56L108 35L113 28Q148 15 154 45L170 52Q160 72 132 68L102 61L110 58Z"/>'+
+ '<g class="ear"><path fill="#d9571b" d="M111 43Q98 35 94 6Q117 15 125 33"/><path fill="#42262a" stroke="none" d="M113 38L96 9Q111 17 119 35Z"/></g>'+
+ '<path fill="#fff5db" stroke="none" d="M106 59L120 56L111 48Q127 47 139 55L155 50L167 54Q154 72 128 66Z"/>'+
+ '<path class="blink" fill="#271f26" d="M132 40Q140 40 146 44Q138 51 132 40Z"/><circle cx="139" cy="43" r="1.4" fill="white" stroke="none"/><path fill="#2b2020" d="M162 50Q177 48 166 57Z"/><path d="M149 58Q154 61 162 58" fill="none" stroke-width="1.4"/></g>'+
+ '<path fill="#0c726c" d="M110 61Q90 47 67 60L78 63L72 69Q89 62 106 71Q123 82 134 70L131 64Q116 68 110 61Z"/><circle cx="127" cy="71" r="6" fill="#ffda70"/></g></svg></button>'
+}
+function trailPage(){
+ const s=stops[stopIndex],done=p.trail>stopIndex||stopIndex===3;
+ const crop=['0 0','100% 0','0 100%','100% 100%'][stopIndex];
+ const photo='<div class="butterflyScene" style="--crop:'+crop+'" role="img" aria-label="'+s.alt+'"></div>';
+ const target=done?'':'<button class="wingTarget" data-a="wings" style="left:'+s.x+'%;top:'+s.y+'%" aria-label="Find the blue butterfly"></button>';
+ const controls=done?'<p>'+s.detail+'</p>'+(stopIndex===2?button('track3','Open the letter','gold'):stopIndex===3?button('visit7','Visit the circle','gold'):button('map','Follow the trail','gold')): '<p>Can you spot the blue butterfly?</p><details class="trailHint"><summary>Show a hint</summary>'+s.clue+'</details>';
+ return '<section class="scene encounter"><div class="visual"><div class="trailArt">'+photo+target+'</div></div><article class="page stack"><small>Rowan’s trail · '+s.where+'</small><h1>'+s.name+'</h1>'+controls+'<hr><div class="row">'+button('journal','Field journal','light')+(done&&stopIndex<2?'':button('map','Back to map','light'))+'</div></article></section>'
+}
+function trailNotes(){
+ if(!roaming()&&!p.trail)return '';
+ return '<h2>Rowan’s trail</h2><div class="row">'+stops.map((s,i)=>i<p.trail||(i===3&&p.trail===3)?button('track'+i,s.where,'light'):'').join('')+'</div>'+
+ (roaming()&&p.trail<3?'<p>Look for Rowan by the '+stops[p.trail].where.toLowerCase()+'.</p>'+button('track'+p.trail,'Find Rowan'):'')
+}
+function note(locked,line){
+ if(!roaming())return '';
+ return '<details class="caption"><summary>Rowan’s thoughts</summary><p>'+(locked?'“There’s something behind the water.”':line)+'</p></details>'
+}
+
 function map(){
  const goal=next();
  return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
  const done=i<4?record(i).reads:has(i),active=i===goal;
  return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i>'+pinNames[i]+'</button>'
- }).join('')+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
+ }).join('')+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; '+points()+' points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'All four read · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+button(goal<0?'visit6':'visit'+goal,goal<0?'Visit the falls':'Preview story '+(goal+1),'gold')+'</div></div>'
 }
 // Keep the same map surface mounted during the push in and pull back.
 const destinations=[
@@ -145,7 +191,7 @@ function scene(i){
  else content+='<div class="hint"><small>Journal discovery</small>'+finds[i]+'</div>'+([0,4,7].includes(i)?button('visit'+({0:4,4:7,7:6}[i]),'Follow the clue'):'');
  if(i===5)content+='<h3>My garden</h3><p>Each first read gives you a seed. Choose its color.</p><div class="row">'+(p.flowers.length<count()?['Rose','Gold','Violet','Ivory'].map((c,n)=>button('plant'+n,c,'light')).join(''):'Planted '+p.flowers.length+' of 4')+'</div>'+button('shelf','Visit the bookshelf');
  if(i===6&&count()===4&&has(6))content+=button('ending','Open the last page','gold');
- return '<section class="scene enter"><div class="visual"><div class="art" style="--bg:var(--'+(locked?'land':image)+');--pos:'+pos+';'+(locked?'background-size:290% auto;background-position:99% 49%':'')+'">'+(locked?'':inspect(i))+(i===5?'<div class="flowers">'+p.flowers.map(flower).join('')+'</div>':'')+'</div><div class="caption">'+(locked?'“There’s something behind the water.”':caption)+'</div></div><article class="page stack"><small>Blossom Valley</small><h1>'+title+'</h1>'+content+button('map','Back to map','light')+'</article></section>'
+ return '<section class="scene enter"><div class="visual"><div class="art" style="--bg:var(--'+(locked?'land':image)+');--pos:'+pos+';'+(locked?'background-size:290% auto;background-position:99% 49%':'')+'">'+(locked?'':inspect(i))+(i===5?'<div class="flowers">'+p.flowers.map(flower).join('')+'</div>':'')+'</div>'+note(locked,caption)+'</div><article class="page stack"><small>Blossom Valley</small><h1>'+title+'</h1>'+content+button('map','Back to map','light')+'</article></section>'
 }
 function page(html){return '<section class="page"><article class="sheet stack enter">'+html+'</article></section>'}
 function treasure(i){
@@ -155,7 +201,7 @@ function library(){
  return '<section class="page"><div class="box stack"><small>'+names[user]+' · '+points()+' points · '+count()+' of 4 read</small><h1>'+(view==='journal'?'Field journal':'My bookshelf')+'</h1><div class="cols">'+book.map((b,i)=>{
  const r=record(i);
  return '<article class="paper">'+(r.reads?treasure(i):'')+'<small>'+pinNames[i]+' · '+(r.reads?'Read '+r.reads+'×':r.open?'In progress':'Unread')+'</small><h3>'+b.title+'</h3><p>'+(r.reads?'Collected · '+b.prize:'First read · 10 points')+(r.solved?' · Practice ✓':'')+'</p><div class="row">'+button('start'+i,status(i),'gold')+(r.reads?button('practice'+i,'Practice'):'')+'</div></article>'
- }).join('')+'</div>'+(view==='journal'?'<h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
+ }).join('')+'</div>'+(view==='journal'?trailNotes()+'<h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
 }
 function readingLines(text,b){
  const sentences=text.match(/[^.!?]+[.!?]+[”’]?|[^.!?]+$/g)||[text];
@@ -172,7 +218,7 @@ function practice(){
  return page('<small>'+b.title+' · Check the story</small><h2>'+b.ask+'</h2><div class="list">'+b.options.map((o,i)=>button('pick'+i,o,'light')).join('')+'</div><p role="status" class="wrong">'+message+'</p><details><summary>Look back at the story</summary><p class="story" style="--size:'+p.size+'px">'+(b.local||b.demo).replaceAll('|',' ')+'</p></details><div class="row">'+button('retell','Retell instead')+button('journal','Visit journal','light')+'</div>')
 }
 function options(){
- return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion.</p><div class="row">'+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
+ return page('<small>'+names[user]+' · Reading preferences</small><h1>Make it yours</h1><h3>Reading style</h3><div class="row">'+['Explore','Focus'].map(m=>button(m,m,m===p.mode?'chosen':'')).join('')+'</div><p>Focus opens your next story when you choose your profile and turns off motion. Rowan’s trail and thoughts stay hidden during Focus.</p>'+button('solo',p.solo?'Rowan’s trail · Off':'Rowan’s trail · On','light')+'<div class="row">'+button('sound','Bell sounds · '+(p.sound?'On':'Off'))+button('calm',reduced.matches?'Motion off · System':p.mode==='Focus'?'Motion off · Focus':'Motion · '+(p.calm?'Off':'On'))+button('plain',p.plain?'Simple font':'Book font')+'</div><div class="row">'+button('smaller','A−')+button('larger','A+')+p.size+' px</div><p class="story" style="--size:'+p.size+'px">Rowan watched the river turn to gold.</p>'+button('map','Done','gold')+button('intro','Replay the introduction','light'))
 }
 function paint(name){
  view=name;document.body.classList.toggle('plain',p.plain);
@@ -183,6 +229,7 @@ function paint(name){
  case 'pick':html=picker();break;
  case 'teacher':html=teacher();break;
  case 'map':html=map();break;
+ case 'track':html=trailPage();break;
  case 'home':case 'scene':html=scene(place);break;
  case 'journal':case 'shelf':html=library();break;
  case 'read':html=reading();break;
@@ -203,6 +250,11 @@ function start(i){
 function act(a){
  fx=[];message='';
  const n=Number(a.slice(-1));
+ if(a.startsWith('track')&&n<=p.trail){stopIndex=n;paint('track');return}
+ if(a==='wings'){
+  if(view!=='track'||stopIndex!==p.trail||p.trail>=3)return;
+  p.trail++;save();bell(2);paint('track');return
+ }
  if(a==='map'&&$('.near')){pullBack();return}
  if(view==='map'&&a.startsWith('visit')&&n<4){preview(n);return}
  if(a.startsWith('inside')){place=n;paint('scene');return}
@@ -248,7 +300,7 @@ function act(a){
  if(a==='told'){record().retells=(record().retells||0)+1;a='journal'}
  if(a==='night'){p.night=!p.night;a='map'}
  if(a==='smaller'||a==='larger'){p.size=Math.min(36,Math.max(18,p.size+(a==='larger'?2:-2)));a=view}
- if(['sound','plain','calm'].includes(a)){
+ if(['sound','plain','calm','solo'].includes(a)){
   if(a==='calm'&&(p.mode==='Focus'||reduced.matches)){flash('Your current preferences keep motion off.');return}
   p[a]=!p[a];if(a==='sound')bell(0);a='options'
  }

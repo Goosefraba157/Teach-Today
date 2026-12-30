@@ -3,7 +3,7 @@
 import{readFileSync as read,writeFileSync as write,copyFileSync}from'node:fs';
 import{resolve,join}from'node:path';
 const [site,out]=process.argv.slice(2);
-if(!site)throw Error('Supply a preview directory with fox, valley, vertical, rooms, items and paths JPG files');
+if(!site)throw Error('Supply a preview directory with fox, valley, vertical, rooms, items, trail, stories and paths JPG files');
 const src=name=>new URL(name,import.meta.url);
 for(const f of ['index.html','game.js','book.js','style.css'])copyFileSync(src(f),join(site,f));
 if(out){
