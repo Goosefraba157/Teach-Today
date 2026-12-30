@@ -544,3 +544,6 @@ button.painting:focus-visible{outline-offset:-5px}
  .foxNote .goThere{font-size:14px;min-height:38px}
 }
 .foxNote>b{position:absolute;top:-13px;left:13px;font:600 13px/20px system-ui;padding:0 10px;border-radius:12px;color:#fff1c6;background:#7b391b}
+.approaching .map{transition:transform .92s cubic-bezier(.24,.04,.16,1)}
+.approaching :is(.pin,.questPin,.rowan,.bar,.lenses){opacity:0;transition:opacity .16s ease;pointer-events:none}
+.approaching .bar button,.approaching .lenses button{pointer-events:none}

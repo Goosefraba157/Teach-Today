@@ -117,3 +117,41 @@ async function toggleFull(){
   else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
  }catch{flash('Use your browser’s full screen control.')}
 }
+
+// Actual painting coordinates, independent of the caption positions.
+const landscapeStops=[
+ [.494,.205,.805,.134], [.116,.789,.151,.624],
+ [.844,.418,.742,.397], [.727,.787,.770,.791]
+];
+let flight=null;
+function frameStop(){
+ if(!flight)return;
+ const {map,point}=flight;
+ const w=map.offsetWidth,h=map.offsetHeight,portrait=h>w;
+ const [x,y]=point.slice(portrait?2:0);
+ const zoom=2.24;
+ const shift=(pos,size)=>Math.round(size*Math.max(1-zoom,Math.min(0,.5-pos*zoom)));
+ map.style.transform='translate3d('+shift(x,w)+'px,'+shift(y,h)+'px,0) scale('+zoom+')'
+}
+function releaseCamera(){
+ if(!flight)return;
+ const {map,timer}=flight;flight=null;clearTimeout(timer);
+ map.style.transform='';map.inert=false;map.closest('.panorama').classList.remove('approaching')
+}
+function approach(point,arrive){
+ const map=$('.map');
+ if(!map||calm()||$('.near')){arrive();return}
+ map.inert=true;
+ map.closest('.panorama').classList.add('approaching');
+ flight={map,point,timer:setTimeout(()=>{
+  releaseCamera();
+  if(map.isConnected)arrive()
+ },1080)};
+ frameStop()
+}
+function locationAt(x,y,portrait){
+ return landscapeStops.findIndex(coords=>{
+  const [u,v]=coords.slice(portrait?2:0);
+  return Math.hypot((x-u)/(portrait?.075:.055),(y-v)/(portrait?.052:.078))<=1
+ })
+}

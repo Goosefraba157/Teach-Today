@@ -324,6 +324,10 @@ function start(i){
  current=i;p.last=i;record().open=true;save();paint('read')
 }
 function act(a){
+ if(flight){
+  if(a==='map')releaseCamera();
+  return
+ }
  fx=[];message='';
  const n=Number(a.slice(-1));
  if(a==='askRowan'){document.dispatchEvent(new Event('rowan-guide'));return}
@@ -335,6 +339,10 @@ function act(a){
   b.setAttribute('aria-pressed',String(active));
   b.setAttribute('aria-label',b.title=active?'Show map controls':'Hide map controls');
   return
+ }
+ if(view==='missions'&&a.startsWith('quest')){
+  const point=quests[n].slice(3,7).map(v=>v/100);
+  approach(point,()=>playValley(a,n));return
  }
  if(a==='finale'||a.startsWith('chapter')||a.startsWith('quest')){playValley(a,n);return}
  if(a.startsWith('revisit')){paint('map');preview(n);tourStop(0);return}
@@ -358,7 +366,13 @@ function act(a){
   if(p.mode==='Focus'&&next()>=0){start(next());return}
   paint('map');return
  }
- if(a.startsWith('visit')||a==='home'){place=a==='home'?5:n;bells=[];paint(place===5?'home':'scene');return}
+ if(a.startsWith('visit')||a==='home'){
+  const target=a==='home'?5:n;
+  const enter=()=>{place=target;bells=[];paint(place===5?'home':'scene')};
+  if(target>=4&&$('.map'))approach(landscapeStops[target-4],enter);
+  else enter();
+  return
+ }
  if(a.startsWith('start')){start(n);return}
  if(a.startsWith('practice')){current=n;paint('practice');return}
  if(a.startsWith('pick')){
@@ -479,10 +493,10 @@ function animate(){
  }
  frame=requestAnimationFrame(update)
 }
-window.addEventListener('resize',()=>{aim();if(!$(".near"))settleRowan();animate()});
+window.addEventListener('resize',()=>{aim();if(flight)frameStop();else if(!$('.near'))settleRowan();animate()});
 game.addEventListener('click',e=>{
  if($('.scenic')&&!e.target.closest('button')){act('scenery');return}
- if(view!=='map'||e.target.closest('button,.peek,.tour'))return;
+ if(flight||view!=='map'||e.target.closest('button,.peek,.tour'))return;
  if($('.near')&&e.target.closest('.mapWrap')){pullBack();return}
  if(!e.target.closest('.map'))return;
  const r=$('.map').getBoundingClientRect();
@@ -490,6 +504,8 @@ game.addEventListener('click',e=>{
   const [x,y]=d[r.height>r.width?'tall':'wide'];
   return Math.hypot((e.clientX-r.left)/r.width-x,(e.clientY-r.top)/r.height-y)<.092
  });
- if(i>=0)preview(i)
+ if(i>=0){preview(i);return}
+ const stop=locationAt((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r.height>r.width);
+ if(stop>=0)act('visit'+(stop+4))
 });document.addEventListener('visibilitychange',animate);reduced.addEventListener('change',animate);
 paint('intro')

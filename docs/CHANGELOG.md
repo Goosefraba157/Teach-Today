@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #25 added map camera moves before entering four landmarks and mission pins, with direct artwork taps and reduced-motion handling.
+
 - Logos #24 kept Rowan on both maps after the trail and added optional idle guidance plus a visible read-aloud scoop in dialogs and on the map.
 
 - Logos #23 connected Book 1 narration to grouped tap reading, previews, phrasing games and the finale. Added temporary word colors, three reading speeds and quiet idle tips.
