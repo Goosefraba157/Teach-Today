@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
-- Logos #31 added a disposable walkthrough, home checklist, map cottage and seven interactive keepsakes.
+- Logos #31 added a disposable walkthrough, home checklist, map cottage, seven interactive keepsakes and an optional rereading theme in the lesson wrapper.
 
 - Logos #30 added authenticated owner-only lesson loading, speech continuation and shorter gaps, interactive gem challenges, illustrated ending, word coaching and game examples. No live records or V1 changes.
 

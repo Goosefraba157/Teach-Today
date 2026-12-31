@@ -69,7 +69,7 @@ function inspectSpot(i,open=false){
  (i<0||open?'<p>'+(i<0?hint:text)+'</p>':'')+'<div class="row">'+(i>=0&&!open?button('unfold'+i,verb,'gold'):'')+
  (i>=0?button('den','Whole room'):'')+button('spot'+((i+1)%total),i<0?'Follow Rowan':'Next keepsake →',open?'gold':'')+'</div>';
  game.querySelectorAll('.spark').forEach((el,j)=>{
-  el.classList.toggle('known',found.includes(j));el.hidden=i>=0&&i!==j;
+  el.classList.toggle('known',found.includes(j));el.hidden=open||(i>=0&&i!==j);
   el.dataset.a=i===j?'unfold'+j:'spot'+j
  });
  addCardReader(panel.querySelector('.row'),panel,'h1,p');follow();
