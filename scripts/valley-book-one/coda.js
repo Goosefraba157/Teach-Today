@@ -86,7 +86,9 @@ function coda(action,index,tools){
   get('[data-g=shore]').onclick=()=>spread(4);links()
  }
  const pages=pagesOfRowan.concat(seaPages);
+ let reached=-1;
  function spread(n,listen=false){
+  if(n===reached+1)reached=n;
   const b=pages[n];
   screen('<article class="spread">'+(n===4?'<div class="tideArt" role="img" aria-label="A wave rises from Rowan’s map"></div>':illustration(n,b.title))+'<section><small>'+(n<4?'The four pieces':'Beyond the bell')+' · '+(n+1)+' / 8</small><h2>'+b.title+'</h2><div class="chapterLines">'+b.lines.map(line=>'<p>'+line.split('|').map(t=>'<span>'+t+'</span>').join(' ')+'</p>').join('')+'</div></section></article><div class="folioFoot">'+btn('prevLeaf','‹ Back')+btn('storyVoice','Read to me')+btn('nextLeaf',n===7?'Follow the prints':'Next ›','gold')+'</div>',true);
   get('[data-g=prevLeaf]').onclick=()=>n?spread(n-1):cover();
@@ -107,8 +109,12 @@ function coda(action,index,tools){
  function shore(){
   screen('<div class="codaCover moonSea"><small>At the edge of Treasure Cove</small><h2>The last print</h2><p>There is a note in the sand. I know that messy writing. It’s mine.</p>'+btn('lift','Brush away the sand','gold')+'</div>',true);
   get('[data-g=lift]').onclick=()=>{
+   if(reached===7){p.finalRead=true;save()}
    bell(1);
    get('.moonSea').innerHTML='<small>One last message</small><h2>“Rowan, when you find me, please don’t tell me who I grow up to be.”</h2><p>Behind me, a small voice says my name.</p><div>'+extras()+'</div>';
+   const ready=homeReady();
+   get('.moonSea div').insertAdjacentHTML('afterbegin',btn('buildHome',ready?'Finish Rowan’s home':'House checklist','gold'));
+   get('[data-g=buildHome]').onclick=()=>leave(ready?'housewarming':'checklist');
    links()
   }
  }

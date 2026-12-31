@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #31 added a disposable walkthrough, home checklist, map cottage and seven interactive keepsakes.
+
 - Logos #30 added authenticated owner-only lesson loading, speech continuation and shorter gaps, interactive gem challenges, illustrated ending, word coaching and game examples. No live records or V1 changes.
 
 - Logos #29 verified the standalone Treehouse handoff through the native final retell UI with an isolated fictional profile. Added a repeatable offline browser test without lesson text or payloads.

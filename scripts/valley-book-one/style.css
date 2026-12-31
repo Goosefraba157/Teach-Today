@@ -693,3 +693,40 @@ details.howTo{margin:0 auto 12px;padding:0;max-width:580px;background:transparen
 .miniExample b{border-radius:7px;background:#ffe9b9;padding:6px 12px;font:600 19px Georgia}
 @media(prefers-reduced-motion:no-preference){:root:not([data-calm]) .howTo[open] .miniExample b{animation:exampleTurn 3s infinite alternate}:root:not([data-calm]) .howTo[open] .miniExample b:last-child{animation-direction:alternate-reverse}}
 @keyframes exampleTurn{0%,36%{background:#ffe9b9}64%,100%{background:#c8f0d9;color:#114438}}
+
+/* The star room */
+.map .cabinPin{position:absolute;z-index:2;left:35.5%;top:73.5%;width:10%;aspect-ratio:1;transform:translate(-50%,-50%);border:0;background:radial-gradient(ellipse 55% 15% at 50% 85%,#2e160ac9,transparent),url(mini31.png) center/contain no-repeat;box-shadow:none;padding:0}
+.map .cabinPin span{position:absolute;top:92%;left:50%;transform:translateX(-50%);font-size:14px;white-space:nowrap;background:#113638ee;border:1px solid #fbc569;color:#ffe49f;padding:5px 11px;border-radius:30px}
+.near .cabinPin span,.scenic .cabinPin span{display:none}
+@media(orientation:portrait){.map .cabinPin{left:69.5%;top:84.6%;width:17%}}
+.hearth,.den{isolation:isolate;position:relative;min-height:100dvh;display:flex;flex-direction:column;background:#081e29;color:#fff6dc}
+.hearth header,.den header{position:absolute;z-index:2;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:16px;pointer-events:none}
+.hearth header button,.den header button{pointer-events:auto}
+.hearthArt{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#051e29 0%,#071c28ce 12%,transparent 32%),url(cabin.jpg) center/cover}
+.hearth article{margin:auto 0 0;padding:18px clamp(20px,4vw,90px);max-width:760px;text-shadow:0 2px 6px #100603,0 0 20px #130907}
+.hearth article:before{content:"";position:absolute;inset:40% 0 0;z-index:-1;background:radial-gradient(ellipse 60% 55% at 24% 73%,#0b1926df,transparent)}
+.hearth h1,.den h1{color:inherit;font:600 clamp(31px,3.4vw,66px)/1.1 Georgia;margin:4px 0}
+.hearth p,.den p{font:normal clamp(18px,1.55vw,25px)/1.35 Georgia;margin:8px 0 14px}
+.hearth small,.den small{color:#ffd88d}
+.hearth nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 4vw max(18px,env(safe-area-inset-bottom))}
+.hearth nav button{display:flex;align-items:center;gap:10px;background:#102e37ef;border-radius:17px;padding:11px 15px;text-align:left}
+.hearth nav small{font-size:16px;letter-spacing:0;padding-right:10px;border-right:1px solid #d9a458}
+.hearth nav button:hover{background:#285054}
+.den{height:100dvh;min-height:510px;background:radial-gradient(ellipse at 50% 45%,#693719,#0d1924 74%)}
+.roomStage{position:relative;overflow:hidden;flex:1}
+.roomPlane{position:absolute;width:1672px;height:941px;background:url(den.jpg) center/cover;transform-origin:0 0}
+:root:not([data-calm]) .roomPlane{transition:transform 1.25s cubic-bezier(.22,.65,.16,1)}
+.den article{position:relative;text-align:center;max-width:930px;margin:auto;padding:12px 20px max(15px,env(safe-area-inset-bottom));max-height:46dvh;overflow:auto}
+.den article .row{justify-content:center}
+.den h1{font-size:clamp(26px,2.3vw,38px)}
+.den .spark{position:absolute;width:48px;height:48px;padding:0;transform:translate(-50%,-50%) scale(var(--pinScale));border:1px solid #ffe9a6;background:radial-gradient(#ffda72,#b14a0c77 62%,#43190966);box-shadow:0 0 20px #ffcc6e}
+.spark:before{content:"";display:block;background:#fffbe1;width:30px;height:30px;margin:auto;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+.den .spark.known{background:#115457cc}
+:root:not([data-calm]) .spark:before{animation:glintHome 2.8s ease-in-out infinite alternate}
+@keyframes glintHome{to{transform:scale(.58) rotate(90deg)}}
+@media(orientation:portrait),(max-width:960px),(max-height:650px){
+ .hearthArt{position:relative;flex:1;min-height:42vw;background-position:34% center}
+ .hearth nav{grid-template-columns:repeat(2,1fr)}
+ .hearth article{padding-block:10px}
+ .hearth article:before{display:none}
+}

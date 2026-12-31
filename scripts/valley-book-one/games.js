@@ -472,7 +472,8 @@ function playValley(action,index){
  const hide=()=>{if(document.hidden){cancel();if(resume||mode!=null&&round<items.length)paused=true}
  else if(paused){paused=false;if(resume)resume();else show()}};
  document.addEventListener('visibilitychange',hide);
- dialog.onclose=()=>{cancel();document.removeEventListener('visibilitychange',hide);dialog.remove();document.querySelectorAll('.totalStars').forEach(el=>el.textContent=points());if(view==='gems')paint('gems')};
+ const hadHome=homeReady();
+ dialog.onclose=()=>{cancel();document.removeEventListener('visibilitychange',hide);dialog.remove();document.querySelectorAll('.totalStars').forEach(el=>el.textContent=points());if((view==='checklist'||view==='gems'||view==='map')&&!hadHome&&homeReady())paint('housewarming');else if(view==='gems'||view==='checklist')paint(view)};
  const tools={dialog,get,all,btn,cancel,clip,say,narrate,delay,token:()=>token,tell};
  if(action==='collection'||action==='relic')coda(action,index,tools);
  else if(action.startsWith('quest')){
