@@ -644,3 +644,52 @@ button.readAll:is(:hover,:focus-visible,[data-playing]){background:#1a615b;borde
 .echoText span{border-bottom:3px solid #be853b77;border-radius:0 0 42% 42%;padding:0 5px 4px;box-decoration-break:clone}
 .echoNow{background:#ffe099;border-bottom-color:#00786f!important}
 @media(max-width:800px){.fieldSplit{grid-template-columns:1fr}.fieldArt{width:min(100%,40svh);justify-self:center}}
+.lastWave{max-width:1040px}
+.lastWave .story{max-width:62ch;margin:auto}
+.tideArt{display:block;position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;background:#103c40 url(tide.jpg) center/cover;border:1px solid #ddaf65;border-radius:20px;box-shadow:0 8px 20px #3d251e30}
+button.tideArt{cursor:zoom-in;max-width:min(100%,86svh);justify-self:center}
+.lastWave:has(.wide){max-width:1360px}
+button.tideArt:hover,button.tideArt:focus-visible{background-image:url(tide.jpg);background-size:cover}
+button.tideArt.wide{cursor:zoom-out;max-width:none}
+.tideArt:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 87% 10%,#fff9b48c,transparent 9%),radial-gradient(circle at 39% 59%,#ffd35f99,transparent 15%),radial-gradient(circle at 57% 82%,#fff1a674,transparent 5%);mix-blend-mode:screen;pointer-events:none}
+.reviewWord .echoText{display:flex;gap:4px;flex-wrap:wrap;align-items:center;border-radius:12px}
+.reviewWord .soundBit{font-size:clamp(24px,3vw,39px);border:1px solid #bc872baa;border-radius:10px;background:#ffeab6;padding:0 8px}
+.reviewWord .pink{background:#ffd2de}.reviewWord .glued{background:#b6e7d2}.reviewWord .ending{background:#d5e4ff}
+.reviewWord .echoNow{box-shadow:0 0 0 6px #ffe099}
+.wordScene{aspect-ratio:1.1;background:url(stories.jpg) var(--crop)/200% 200%;border-radius:20px}
+.gemStage{position:relative;isolation:isolate}
+.gemStage .folioArt{max-width:none}
+.tracePath{position:absolute;inset:0;border-radius:18px;background:#061e3029}
+.traceKey{position:absolute;translate:-50% -50%;display:flex;align-items:center;justify-content:center;gap:4px;flex-direction:column;background:none;border:0;padding:0;box-shadow:none;min-width:46px;line-height:1}
+.traceKey svg{width:36px;height:36px;fill:#ffe8a0;filter:drop-shadow(0 2px 3px #261104);stroke:#72491b;stroke-width:.8}
+.traceKey span{border:1px solid #f7da96;background:#072e36ef;color:white;font:bold 18px Georgia;border-radius:20px;padding:5px 11px}
+.traceKey:disabled{opacity:.9}
+.traceKey.litGem span,.traceKey:hover span{color:#123636;background:#ffe07c}
+.litGem svg{fill:white;filter:drop-shadow(0 0 9px #ffdd5b);transform:scale(1.23)}
+.traced{opacity:.1;pointer-events:none}
+.gemPlay{margin-top:15px}.gemPlay .gemHint{font:600 17px/1.4 system-ui;color:#14605a}
+.gemTrack{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+.gemTrack span{font:bold 18px Georgia;padding:7px;background:#ffecb4;border-radius:9px}
+.gemPlay button:not(.gold),.folioMenu button:not(.gold){color:white}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-calm]) .tideArt:after{animation:saltGlow 3s ease-in-out alternate infinite}
+ :root:not([data-calm]) .traceKey.litGem svg{animation:gemJump .45s ease-out}
+ :root:not([data-calm]) .traced{transition:opacity .75s}
+ :root:not([data-calm]) .awakened{animation:gemLight 1.6s ease-out}
+ :root:not([data-calm]) .gemTrack span{animation:tipIn .32s}
+}
+@keyframes saltGlow{from{opacity:.12}to{opacity:1}}
+@keyframes gemLight{35%{box-shadow:0 0 36px #ffcf5e;filter:brightness(1.35) saturate(1.5)}}
+@keyframes gemJump{50%{transform:translateY(-10px) rotate(10deg) scale(1.32)}}
+@media(max-width:800px){.wordScene{max-height:26svh}.reviewWord{gap:12px}.gemStage{width:min(100%,63svh);margin:auto}}
+@media(max-width:520px){.traceKey span{font-size:15px;padding:5px 7px}.traceKey svg{width:25px;height:25px}.gemStage .folioArt{aspect-ratio:1.35}}
+details.howTo{margin:0 auto 12px;padding:0;max-width:580px;background:transparent;border:none;color:#123d3b;text-align:center}
+.howTo summary{display:inline-block;min-height:40px;line-height:40px;padding:0 16px;font-size:15px;cursor:pointer;border-radius:24px;background:#f0e5c8}
+.howTo summary:before{content:"+ ";color:#91621a}
+.howTo[open] summary:before{content:"− "}
+.howTo section{background:#fffaf0;padding:12px 16px;border:1px solid #e2c994;border-radius:17px;margin-top:6px}
+.howTo p{font:18px/1.4 Georgia;margin:0}
+.miniExample{display:flex;align-items:center;justify-content:center;gap:14px;color:#925523;margin:10px 0}
+.miniExample b{border-radius:7px;background:#ffe9b9;padding:6px 12px;font:600 19px Georgia}
+@media(prefers-reduced-motion:no-preference){:root:not([data-calm]) .howTo[open] .miniExample b{animation:exampleTurn 3s infinite alternate}:root:not([data-calm]) .howTo[open] .miniExample b:last-child{animation-direction:alternate-reverse}}
+@keyframes exampleTurn{0%,36%{background:#ffe9b9}64%,100%{background:#c8f0d9;color:#114438}}

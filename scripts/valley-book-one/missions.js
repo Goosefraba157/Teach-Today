@@ -84,6 +84,7 @@ function startQuest(i,tools){
   if(at===pack.length){finish();return}
   const item=pack[at];
   shell((at+1)+' of '+pack.length,'<progress max="'+pack.length+'" value="'+(at+1)+'"></progress><div class="task"></div><div class="arcRow inputs"></div><div class="arcRow extras"></div>','');
+  gameGuide(get('.arcBody'),'quest',i);
   const task=get('.task'),inputs=get('.inputs'),extras=get('.extras');
   let done=false;
   function win(message,read){

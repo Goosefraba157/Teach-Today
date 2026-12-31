@@ -1,4 +1,4 @@
-// Run with a local standalone HTML path. No server or existing user profile.
+// Use a standalone HTML path or a loopback copy of the owner build.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
@@ -7,7 +7,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
   p.setDefaultTimeout(7000);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.name));
-  await p.route(/^https?:/,r=>{errors.push('network');return r.abort()});
+  const url=process.argv[2].startsWith('http://127.0.0.1:')?new URL(process.argv[2]):pathToFileURL(process.argv[2]);
+  await p.route(/^https?:/,r=>{
+   if(new URL(r.request().url()).origin===url.origin)return r.continue();
+   errors.push('network');return r.abort()
+  });
   const f=p.frameLocator('iframe'),act=a=>p.locator('[data-a="'+a+'"]').first().tap();
   const tap=s=>f.locator(s).first().tap();
   const state=()=>p.evaluate(()=>[count(),record(0).reads,!!record(0).lab,Object.keys(p.words||{}).length,points()]);
@@ -19,7 +23,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
    await f.locator('#forward').waitFor();
    assert.equal(await f.locator('#bookChoice').evaluate(el=>el.selectedIndex),0)
   }
-  await p.goto(pathToFileURL(process.argv[2]).href);
+  await p.goto(url.href);
   await act('pick');await act('user0');await open();
   await act('map');await check('left before starting',[0,0,false,0,0]);
   await open();await tap('#forward');await f.locator('#practiceWord').waitFor();

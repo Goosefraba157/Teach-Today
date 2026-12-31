@@ -17,7 +17,7 @@ Use the reviewed Book 1 lesson functions for adventure narration and whole words
 
 ## Reading Lab lesson boundary and stars (#26)
 
-Keep lesson documents confined to the standalone build. The sandboxed lesson returns practice and finish signals only for the active profile and passage. Never import browser-wide historic totals. Award bounded stars for distinct activities. A finish signal, a self-reported read and a supporting line are different practice indicators. None establishes oral accuracy. Preserve help and retries without penalties.
+Keep original documents confined to the standalone build and the explicitly authorized owner-only Book 1 Site (#30). Never put payloads in shared Git. Check authenticated owner-only access before each private packaging and verify signed-out asset denial after deployment. Never broaden the audience or remix a build containing these documents. Use a separate clean sample build for demonstrations. The sandboxed lesson returns practice and finish signals only for the active profile and passage. Never import browser-wide historic totals. Award bounded stars for distinct activities. A finish signal, a self-reported read and a supporting line are different practice indicators. None establishes oral accuracy. Preserve help and retries without penalties.
 
 ## Book 1 word practice (#28)
 

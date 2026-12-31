@@ -39,7 +39,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{pat
    if(i===2){
     await end();await page.waitForFunction(()=>heard.at(-1).text==='Against the stream');
     await end();await page.waitForFunction(()=>heard.at(-1).text.startsWith('Every fall'));
-    assert.equal(await say(),await page.locator('.spread p').textContent());
+    assert.equal(await say(),await page.locator('.spread section > p').textContent());
     await page.evaluate(()=>heard.at(-1).onboundary({charIndex:heard.at(-1).text.indexOf('It sails')}));
     assert.match(await page.evaluate(()=>[...CSS.highlights.get('valleyGlow')].map(r=>r.toString()).join('')),/It sails up the stream/);
     if(process.env.PREVIEW)await page.screenshot({path:process.env.PREVIEW+(local?'pad':'lap')+'Blue.jpg'});

@@ -11,7 +11,7 @@ function rewards(){
  }
  const games=new Set((p.stamps||[]).map(k=>k.replace(/^(\d)-2$/,'$1-1')));
  return {reading,lessons,proof,practice:games.size*5,missions:new Set(gems()).size*10,
-  discoveries:5*(p.secrets||[]).length,Rowan:10*(p.trials||[]).length,places:5*(p.places||[]).length}
+  discoveries:5*(p.secrets||[]).length+10*(p.gemWins||[]).length,Rowan:10*(p.trials||[]).length,places:5*(p.places||[]).length}
 }
 function grant(group,key){
  const a=p[group]??=[];
@@ -29,7 +29,7 @@ function prizeRoom(){
   return '<p><b>'+b.title+'</b> · '+(r.lab?'Lesson complete':r.reads?'Marked read':'Still ahead')+(r.evidence?' · Evidence found':r.solved?' · Question solved':'')+'</p>'
  }).join('')+'<h3>How to earn stars</h3><p>Finish a story for 10. Reread it for 5 more. Retell it for 5. Answer the story question for 5, then show the line that proves it for 20.</p>'+
  (localEdition?'<p>In Reading Lab, earn 5 each for a warm-up, a word hunt and a practice check. Complete the full lesson for another 10. Lesson stars show practice in that session.</p>':'')+
- '<p>Earn 10 for a mission or Rowan challenge. Earn 5 for a practice game, a local puzzle or a new story gem.</p><p>Each award counts once per activity. Take your time. Hints, listening and retries are always free.</p>'+button('map','Back to the valley','gold'))
+ '<p>Earn 10 for a mission or Rowan challenge. Earn 5 for a practice game, a local puzzle or a new story gem. Solve its puzzle for 10 more.</p><p>Each award counts once per activity. Take your time. Hints, listening and retries are always free.</p>'+button('map','Back to the valley','gold'))
 }
 function evidenceLines(i){
  const b=book[i],text=b.local||b.demo;
@@ -51,7 +51,7 @@ const relics=[
 ];
 function gemMap(){
  return '<div class="mapWrap"><section class="map night relicMap" aria-label="The hidden valley">'+relics.map(([id,name,,,x,y,u,v],i)=>
- '<button class="questPin" data-a="relic'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%;--spot:'+cropCoda(i)+'"><i></i><span>'+name+(p.secrets?.includes(id)?' ✓':'')+'</span></button>').join('')+rowan()+
+ '<button class="questPin" data-a="relic'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%;--spot:'+cropCoda(i)+'"><i></i><span>'+name+(p.gemWins?.includes(id)?' ★':p.secrets?.includes(id)?' ✓':'')+'</span></button>').join('')+rowan()+
  '</section></div><div class="bar bottom"><b>Story gems · '+(p.secrets||[]).length+' of '+relics.length+'</b><div class="row">'+button('collection','Rowan’s story')+button('journal','Journal')+button('map','Story map','gold')+'</div></div>'
 }
 const cropCoda=i=>(i%2)*100+'% '+(Math.floor(i/2)%2)*100+'%';
@@ -88,7 +88,7 @@ function coda(action,index,tools){
  const pages=pagesOfRowan.concat(seaPages);
  function spread(n,listen=false){
   const b=pages[n];
-  screen('<article class="spread">'+illustration(n,b.title)+'<section><small>'+(n<4?'The four pieces':'Beyond the bell')+' · '+(n+1)+' / 8</small><h2>'+b.title+'</h2><div class="chapterLines">'+b.lines.map(line=>'<p>'+line.split('|').map(t=>'<span>'+t+'</span>').join(' ')+'</p>').join('')+'</div></section></article><div class="folioFoot">'+btn('prevLeaf','‹ Back')+btn('storyVoice','Read to me')+btn('nextLeaf',n===7?'Follow the prints':'Next ›','gold')+'</div>',true);
+  screen('<article class="spread">'+(n===4?'<div class="tideArt" role="img" aria-label="A wave rises from Rowan’s map"></div>':illustration(n,b.title))+'<section><small>'+(n<4?'The four pieces':'Beyond the bell')+' · '+(n+1)+' / 8</small><h2>'+b.title+'</h2><div class="chapterLines">'+b.lines.map(line=>'<p>'+line.split('|').map(t=>'<span>'+t+'</span>').join(' ')+'</p>').join('')+'</div></section></article><div class="folioFoot">'+btn('prevLeaf','‹ Back')+btn('storyVoice','Read to me')+btn('nextLeaf',n===7?'Follow the prints':'Next ›','gold')+'</div>',true);
   get('[data-g=prevLeaf]').onclick=()=>n?spread(n-1):cover();
   get('[data-g=nextLeaf]').onclick=()=>n===7?shore():spread(n+1);
   const voice=get('[data-g=storyVoice]');
@@ -125,6 +125,7 @@ function coda(action,index,tools){
   const names=['Low','Middle','High'];
   screen('<div class="folioMenu"><small>Rowan’s challenge</small><h2>'+trials[j]+'</h2><p class="cue" role="status"></p><div class="puzzle"></div><div class="folioFoot">'+btn('other','Other games')+'</div></div>',true);
   get('[data-g=other]').onclick=menu;
+  gameGuide(get('.folioMenu'),'trial',j);
   const board=get('.puzzle');
   function win(){
    const first=grant('trials',j);
@@ -181,7 +182,8 @@ function coda(action,index,tools){
  if(action==='relic'){
   const [id,name,title,text]=relics[index];
   const first=grant('secrets',id);
-  screen('<div class="spread">'+illustration(index,name,true)+'<section><small>'+name+(first?' · +5 stars':'')+'</small><h2>'+title+'</h2><p>'+text+'</p></section></div><div class="folioFoot">'+btn('returnGems','Back to the gems','gold')+btn('trials','Play with Rowan')+'</div>',true);
+  screen('<div class="spread"><div class="gemStage">'+illustration(index,name,true)+'</div><section><small>'+name+(first?' · +5 stars':'')+'</small><h2>'+title+'</h2><p>'+text+'</p><div class="gemPlay"></div></section></div><div class="folioFoot">'+btn('returnGems','Back to the gems','gold')+btn('trials','Play with Rowan')+'</div>',true);
+  gemChallenge(index,tools);
   get('[data-g=returnGems]').onclick=()=>leave('gems');
   get('[data-g=trials]').onclick=menu
  }else cover()
@@ -269,4 +271,83 @@ function landmarkPlay(i){
    if(!--left)replay('The sun shines through the stones.');else tell('One more rhyme for “'+pairs[0]+'”.')
   })
  })
+}
+
+// A discovery is recorded on arrival. Its separate puzzle pays only on completion.
+function gemChallenge(i,tools){
+ const {get,btn,delay,token,cancel}=tools;
+ const art=get('.spread .folioArt'),panel=get('.gemPlay'),id=relics[i][0];
+ const names=['Follow the prints','Wake the fourth bell','Sail upstream','Light the stars'];
+ const secrets=['A tiny print fits inside Rowan’s. It has the same bent toe.','The fourth chime comes from inside a shell.','Under the fold is a map of a shore Rowan has never seen.','The last star shines on a path across the sea.'];
+ const icons=[
+  '<path d="M11 31Q20 11 29 31Q31 38 20 35Q9 38 11 31"/><ellipse cx="8" cy="19" rx="3" ry="5"/><ellipse cx="16" cy="12" rx="3" ry="5"/><ellipse cx="24" cy="12" rx="3" ry="5"/><ellipse cx="32" cy="19" rx="3" ry="5"/>',
+  '<path d="M5 30Q10 26 10 20Q10 8 18 8V4H22V8Q30 8 30 20Q30 26 35 30Z"/><circle cx="20" cy="33" r="4"/>',
+  '<path d="M1 20L10 32H30L39 20L20 25ZM9 21L20 6V24ZM22 9V24L31 21Z"/>',
+  '<path d="M20 1L25 15L39 20L25 25L20 39L15 25L1 20L15 15Z"/>'
+ ];
+ const points=[[[13,76],[36,48],[64,63],[86,24]],[[19,67],[49,24],[80,67]],[[16,78],[41,62],[62,39],[85,21]],[[12,62],[34,26],[54,74],[70,31],[88,60]]][i];
+ const message=s=>get('.gemHint').textContent=s;
+ const icon='<svg viewBox="0 0 40 40" aria-hidden="true">'+icons[i]+'</svg>';
+ const solved=()=>p.gemWins?.includes(id);
+ panel.innerHTML=btn('startGem',names[i]+(solved()?' · Replay':' · +10 stars'),'gold')+'<p class="gemHint" role="status"></p>';
+ if(solved())message(secrets[i]);
+ get('[data-g=startGem]').onclick=start;
+ function start(){
+  cancel();art.parentElement.querySelector('.tracePath')?.remove();
+  art.classList.remove('awakened');
+  panel.innerHTML='<p class="gemHint" role="status"></p><div class="gemTrack"></div>';
+  const track=get('.gemTrack'),layer=document.createElement('div');
+  layer.className='tracePath';art.after(layer);
+  const chain=shuffled([['map','mat','sat','sit'],['cat','hat','hot','dot'],['hop','top','tap','map']])[0];
+  const phrase=shuffled([['The','boat','sails','upstream.'],['A','fox','folds','paper.'],['The','river','runs','backward.']])[0];
+  const rhyme=shuffled([['night','light','bright','sight','net','sat'],['ball','tall','wall','fall','bell','fill'],['red','bed','led','fed','rod','lid']])[0];
+  const labels=[chain,['Low','Mid','High'],phrase,rhyme.slice(1)][i];
+  const order=i===1?Array.from({length:4},()=>Math.floor(Math.random()*3)):i===3?[0,1,2]:[0,1,2,3];
+  const spots=i===1?points:shuffled(points);
+  const keys=labels.map((word,j)=>{
+   const el=document.createElement('button');el.className='traceKey';el.innerHTML=icon+'<span>'+word+'</span>';
+   el.style.left=spots[j][0]+'%';el.style.top=spots[j][1]+'%';el.onclick=()=>pick(j);
+   layer.append(el);return el
+  });
+  let n=0;
+  function hint(){
+   message([n?'Change one sound. Find “'+chain[n]+'”.':'Start on “'+chain[0]+'”. Follow the prints one sound at a time.','Repeat the four chimes in order.','Tap the boats to build a sentence. Start with the capital letter.','Light three stars that rhyme with “'+rhyme[0]+'”.'][i])
+  }
+  async function model(){
+   cancel();const stamp=token();n=0;track.textContent='';
+   keys.forEach(k=>k.disabled=true);get('[data-g=ringAgain]').disabled=true;
+   message('Watch the bells. Remember the order.');
+   for(const j of order){
+    await delay(260);if(!layer.isConnected||stamp!==token())return;
+    keys[j].classList.add('litGem');bell(j);await delay(500);keys[j].classList.remove('litGem')
+   }
+   if(!layer.isConnected||stamp!==token())return;
+   keys.forEach(k=>k.disabled=false);get('[data-g=ringAgain]').disabled=false;hint()
+  }
+  function pick(j){
+   const key=keys[j];
+   if(i===1)bell(j);
+   if(i===3?j>2:j!==order[n]){
+    if(i===1){model();return}
+    message(i===0?'Look for “'+chain[n]+'”.':i===2?'Try “'+phrase[n]+'” next.':'Listen to the ending of “'+rhyme[0]+'”.');
+    if(!calm())key.animate([{translate:'-50% -50%'},{translate:'-41% -50%'},{translate:'-50% -50%'}],{duration:240});return
+   }
+   if(i!==1){key.disabled=true;key.classList.add('litGem');bell(n%3)}
+   const bit=document.createElement('span');bit.textContent=labels[j];track.append(bit);
+   if(++n<order.length){hint();return}
+   keys.forEach(k=>k.disabled=true);
+   art.classList.add('awakened');layer.classList.add('traced');
+   get('[data-g=ringAgain]')?.remove();
+   const first=grant('gemWins',id);
+   message((first?'+10 stars · ':'')+secrets[i]);
+   panel.insertAdjacentHTML('beforeend','<div class="row">'+btn('againGem','Play again')+(p.gemWins.length===4?btn('openTide','The eighth shadow','gold'):'')+'</div>');
+   get('[data-g=againGem]').onclick=()=>{layer.remove();start()};
+   const tide=get('[data-g=openTide]');if(tide)tide.onclick=()=>{tools.dialog.close();paint('ending')}
+  }
+  hint();
+  if(i===1){
+   panel.insertAdjacentHTML('beforeend',btn('ringAgain','Show again'));
+   get('[data-g=ringAgain]').onclick=model;model()
+  }
+ }
 }

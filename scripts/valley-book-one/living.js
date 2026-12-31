@@ -37,11 +37,16 @@ function pocket(){
 let reviewing='',echoIndex=0;
 function wordPractice(){
  const r=p.words[reviewing];
- return page('<small>My words · '+r.tries+' turns</small><h1 class="echoText">'+reviewing+'</h1><p>Read it aloud. How did that feel?</p>'+button('hearWord','Listen')+'<div class="row">'+button('againWord','Keep practicing','light')+button('easyWord','Feels easier','gold')+'</div>'+button('pocket','All words'))
+ const scene=seasons.findIndex(row=>row[3]===reviewing);
+ const i=book.findIndex((b,j)=>deckFor(j).slice(0,3).flat().some(w=>w.toLowerCase()===reviewing));
+ const art=scene>=0?fieldArt(scene):'<div class="wordScene" role="img" aria-label="Story location" style="--crop:'+cropCoda(Math.max(0,i))+'"></div>';
+ const groups=labReader.colors(reviewing);
+ const tiles=groups.map(([part,color])=>'<span class="soundBit '+color+'">'+part+'</span>').join('');
+ return page('<div class="fieldSplit reviewWord">'+art+'<section class="stack"><small>My words · '+r.tries+' turns</small><h1 class="echoText">'+(tiles||reviewing)+'</h1><p id="wordTip" role="status">Read the word aloud. Hear Rowan say it, then try it again.</p>'+button('hearWord','Hear “'+reviewing+'”','gold')+'<h3>How did it feel?</h3><div class="row">'+button('againWord','Practice later','light')+button('easyWord','Feels easier')+'</div>'+button('pocket','All words','light')+'</section></div>')
 }
 function echoPage(){
  const lines=deckFor(current)[3],line=lines[echoIndex];
- return page('<small>'+book[current].title+' · Echo reading · '+(echoIndex+1)+' / '+lines.length+'</small><h1>Read with Rowan</h1><div class="echoText">'+line.map(t=>'<span>'+t.trim()+'</span>').join(' ')+'</div><p id="turnHint" role="status">Listen first. Then it’s your turn.</p><div class="row">'+button('modelEcho','Listen','gold')+button('nextEcho',echoIndex===lines.length-1?'Finish':'Next line')+'</div><div class="row">'+button('start'+current,localEdition?'Main mission':'Read sample')+button('map','Map','light')+'</div>')
+ return page('<small>'+book[current].title+' · Echo reading · '+(echoIndex+1)+' / '+lines.length+'</small><h1>Read with Rowan</h1><div class="echoText">'+line.map(t=>'<span>'+t.trim()+'</span>').join(' ')+'</div><p id="turnHint" role="status">Listen first. Then it’s your turn.</p><div class="row">'+button('modelEcho','Hear Rowan first','gold')+button('nextEcho',echoIndex===lines.length-1?'Finish':'Next line')+'</div><div class="row">'+button('start'+current,localEdition?'Main mission':'Read sample')+button('map','Map','light')+'</div>')
 }
 function modelEcho(){
  const go=$('[data-a=modelEcho]'),hint=$('#turnHint'),spans=[...document.querySelectorAll('.echoText span')];
@@ -71,7 +76,13 @@ function livingAction(a,n){
   reviewing=Object.keys(p.words).filter(w=>/^[a-z]{2,20}$/.test(w))[Number(a.slice(6))];paint('wordPractice');return true
  }
  if(a==='hearWord'){
-  labReader.play([[{text:reviewing}]],{owner:game,word:true,unavailable:()=>flash('Choose an English voice on this device.')});return true
+  const btn=$('[data-a=hearWord]'),tip=$('#wordTip'),word=$('.reviewWord h1');
+  if(btn.dataset.active){labReader.stop();return true}
+  labReader.play([[{text:reviewing}]],{owner:game,word:true,show(){
+   tip.textContent='Listen to Rowan.';btn.dataset.active='1';btn.textContent='Stop';word.classList.add('echoNow')
+  },clear(){
+   word.classList.remove('echoNow');delete btn.dataset.active;btn.textContent='Hear it again';tip.textContent='Your turn. Say “'+reviewing+'” aloud.'
+  },unavailable:()=>{tip.textContent='Choose an English voice on this device or read with a partner.'}});return true
  }
  if(a==='easyWord'||a==='againWord'){
   const r=p.words[reviewing];r.tries++;r.easy=a==='easyWord';save();paint('pocket');return true

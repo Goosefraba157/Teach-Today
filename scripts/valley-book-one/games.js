@@ -166,6 +166,7 @@ function playValley(action,index){
   }
   const name=challenge?(duel?'Fox vs. Owl':'Sound streak'):(story?storyNames:wildNames)[mode];
   layout(name,'<progress max="'+items.length+'" value="'+(round+1)+'"></progress><b>'+(round+1)+' / '+items.length+'</b><div class="board"></div><div class="arcRow"></div>');
+  gameGuide(get('.arcBody'),challenge?'race':story?'story':'wild',challenge?0:mode);
   const board=get('.board'),bar=get('.arcRow');
   if(!story)return wild(board,bar);
   if(challenge)return race(board,bar);
@@ -195,8 +196,9 @@ function playValley(action,index){
   }
   await say(word,id,pace===2?1:.85);
   if(id!==token||!pace)return;
+  const help=get('.howTo');if(help?.open)return;
   await delay(pace===2?400:1150);
-  if(id===token){round++;show()}
+  if(id===token&&!help?.open){round++;show()}
  }
  function scoops(board,bar){
   const parts=items[round];let pos=0,queue=Promise.resolve();
@@ -267,8 +269,13 @@ function playValley(action,index){
      cancel();const id=token;
      all('.take span').forEach(el=>el.classList.remove('speaking'));
      const nodes=all('.take')[j].querySelectorAll('span');
+     const control=get('[data-g=listen'+j+']');
+     if(control.dataset.active){delete control.dataset.active;control.textContent='Hear '+(j?'B':'A');tell('Paused. Tap to hear it again.');return}
+     const other=get('[data-g=listen'+(1-j)+']');delete other.dataset.active;other.textContent='Hear '+(j?'A':'B');
+     control.dataset.active='1';control.textContent='Stop';
      const completed=await narrate([line.map((text,k)=>({text,el:nodes[k]}))],id,'speaking');
      if(id!==token)return;
+     delete control.dataset.active;control.textContent='Hear '+(j?'B':'A');
      if(!completed){
       tell('Read both versions with a partner. Which sounds smoother?');
       all('[data-g^=vote]').forEach(el=>el.disabled=false);return
@@ -474,4 +481,48 @@ function playValley(action,index){
  }else if(action==='finale'||action.startsWith('chapter'))tellRowan(action==='finale'?null:index,tools);
  else if(action.startsWith('wild'))begin(index-4);else menu();
  dialog.showModal()
+}
+
+// One optional, task-specific example. Leave the round and score untouched.
+const examples={
+ story:[
+ ['Say the word before Rowan. Replay it, or choose My pace to turn each card yourself.','m · a · t','mat'],
+ ['Look at the whole word. Say it, check it, then tap the card for another.','the','Read it in “the sun”'],
+ ['Listen for the whole word. Tap one sound card at a time from left to right.','sun','s · u · n'],
+ ['Read each curved group in one breath. Then read the whole line smoothly.','The red fox','ran up the hill.'],
+ ['Hear the word. Try each sound in the gap, then tap the one that fits.','s _ t','sat'],
+ ['Mark a pause between groups of two or more words. Hear both versions and vote for the one you like.','The fox ran','up the hill.']
+ ],
+ wild:[
+ ['Watch the lights. Tap the same colors in the same order. A light can repeat.','Gold · Red','Gold · Red'],
+ ['Turn over two cards. Read both names and remember where their partners hide.','Pear','Pear'],
+ ['Start at the smallest number. Count up by one each time you step.','11 · 12','13 · 14'],
+ ['Look for a group that repeats. Fill the gap with the symbol that belongs there.','Sun · Moon · Sun','Moon']
+ ],
+ quest:[
+ ['Swap only the glowing sound. Say the new word and check the rest stayed the same.','map','tap'],
+ ['Read the word around the blank. Hear it once more and find the missing tile.','_ an','fan'],
+ ['Listen to each crystal. Tap the sounds back in order. Try Echo again for another listen.','m · a','m · a'],
+ ['Find the beginning. Tap each phrase to lay a plank, then read the sentence across.','A little fox','ran home.'],
+ ['Read the order. Check the end of each jar label before you pick.','Order a plum','Find plum'],
+ ['Blend the pitch into one word. Choose its spelling to run the bases.','b · a · t','bat'],
+ ['Choose a lantern. Listen to its word and light it by matching the spelling.','Hear sun','Find sun'],
+ ['Answer the question. Look for a second clue that proves your idea.','Where is the key?','It fell in the grass.'],
+ ['Find what happened first, then next, then last. Tap pictures in story order.','Fold the paper','Launch the boat']
+ ],
+ race:[['Listen to the sounds. Choose the word before the next turn. In a duel, pass the device when the crest changes.','r · u · n','run']],
+ trial:[
+ ['Start with the first page. Tap the pictures in the order Rowan found the clues.','First','Next'],
+ ['Watch all four flashes. Tap the four buttons in that order. You can use Show again.','Low · High','Low · High'],
+ ['Change the bright letter. Read the new word before the next change.','sit','sat']
+ ]
+};
+function gameGuide(root,kind,i){
+ const [how,a,b]=examples[kind][i];
+ const guide=document.createElement('details');
+ guide.className='howTo';
+ guide.innerHTML='<summary>How to play</summary><section><p>'+how+'</p><div class="miniExample"><b>'+a+'</b><i>→</i><b>'+b+'</b></div></section>';
+ root.prepend(guide);
+ addCardReader(guide.querySelector('section'),guide,'p');
+ guide.ontoggle=()=>{if(!guide.open)labReader.stop('tap')}
 }

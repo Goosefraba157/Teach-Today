@@ -61,7 +61,7 @@ function arrival(){
  return '<section class="intro"><div class="row"><div class="logo">'+seal+' Morrocoy School of Literacy Arts</div>'+button('pick','Skip intro')+'</div><div class="enter"><small>Reading Lab &nbsp; · &nbsp; Book I</small><h1>Blossom<br>Valley</h1><p>'+lines[intro]+'</p>'+button(intro===2?'pick':'continue',intro===0?'Begin the adventure':intro===1?'Meet Rowan':'Choose your name','gold')+'</div></section>'
 }
 function picker(){
- return '<section class="pick"><article class="stack enter"><div>'+seal+'<small>Blossom Valley &nbsp; / &nbsp; Book I</small></div><h1>Who’s exploring?</h1><p>'+(directMission>=0?'Main mission · '+book[directMission].title:'Choose a practice profile. Each has its own journal and garden.')+'</p><div class="profiles">'+names.map((name,n)=>button('user'+n,'<span class="portrait"></span><b>'+name+'</b><span class="sub">'+Object.values(load(n).records).filter(r=>r.reads).length+' of 4 read</span>')).join('')+'</div><p class="sub">Fictional profiles · Saved in this browser only · '+(localEdition?'Local Reader edition':'Sample stories')+'</p><nav style="justify-content:center">'+button('intro','Replay intro')+button('teacher','Guide for teachers')+'</nav></article></section>'
+ return '<section class="pick"><article class="stack enter"><div>'+seal+'<small>Blossom Valley &nbsp; / &nbsp; Book I</small></div><h1>Who’s exploring?</h1><p>'+(directMission>=0?'Main mission · '+book[directMission].title:'Choose a practice profile. Each has its own journal and garden.')+'</p><div class="profiles">'+names.map((name,n)=>button('user'+n,'<span class="portrait"></span><b>'+name+'</b><span class="sub">'+Object.values(load(n).records).filter(r=>r.reads).length+' of 4 read</span>')).join('')+'</div><p class="sub">Fictional profiles · Saved in this browser only · '+(localEdition?(location.protocol==='file:'?'Local Reader edition':'Private Reading Lab'):'Sample stories')+'</p><nav style="justify-content:center">'+button('intro','Replay intro')+button('teacher','Guide for teachers')+'</nav></article></section>'
 }
 function teacher(){
  return '<section class="page"><div class="box stack"><small>Preview · No student accounts</small><h1>Reading table</h1><p>Choose a starting story, then hand the device to your reader. The name picker is open to everyone on this device. Use only these fictional profiles.</p>'+names.map((name,n)=>{
@@ -328,7 +328,7 @@ function paint(name){
  case 'practice':html=practice();break;
  case 'retell':html=page('<small>Mind movie · Retell</small><h1>Picture the scene</h1><p class="story" style="--size:'+p.size+'px">'+book[current].retell+'</p><p>Tell it in your own words. What happened first, next and last?</p>'+button('told','I told the story','gold')+button('practice'+current,'Check the story','light'));break;
  case 'earned':html=page('<small>'+names[user]+' · '+points()+' points</small>'+treasure(current)+'<h1>'+message+'</h1><p>'+book[current].prize+' · '+record().reads+' reads · '+count()+' of 4 stories finished</p><p>'+((p.flowers.length<count())?'A seed is waiting in your garden.':'Your garden is up to date.')+'</p><div class="row">'+chapterNotice(current)+button('revisit'+current,'Explore story places')+button('games'+current,'Story games')+button('practice'+current,'Practice','gold')+button('retell','Retell')+button('home','My garden','light')+button('map','Map','light')+'</div>'+(record().solved&&record().reads?button('evidence',record().evidence?'Review the clue':'Prove it · +20 stars','gold'):'')+completeButton()+(count()===4?button('visit6','Investigate the falls'):'') );break;
- case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold')+completeButton());break;
+ case 'ending':html=page('<small>Book I · The eighth shadow</small><h1>The page that smells of salt</h1><button class="tideArt" aria-label="Enlarge Rowan’s map and the wave" aria-expanded="false"></button><p class="story" style="--size:'+p.size+'px">Rowan held the map to the lantern. A wave spread across the paper. On its crest sat a little boat.<br><br>“I know that boat,” Rowan whispered. “I folded it this morning.”<br><br>Under the wave was a line in Master Morrocoy’s careful hand.<br><br><em>Thank you for lending it to me all those years ago.</em></p><hr><small>Beyond the valley · Treasure Cove</small>'+button('journal','My discoveries','gold')+completeButton());break;
  default:html=options()
  }
  game.innerHTML=['intro','pick','teacher','lesson'].includes(name)?html:'<div class="shell">'+headerBar()+html+'</div>';
@@ -346,6 +346,10 @@ function paint(name){
    tag.before(bar);bar.append(tag);
    addCardReader(bar,card,':scope > h1,:scope > h2,:scope > h3,:scope > p,:scope > .hint,.list button,.unlock h3,.cols .paper')
   }
+ }
+ if(name==='ending'){
+  const art=$('.tideArt');art.closest('.sheet').classList.add('lastWave');
+  art.onclick=()=>{const on=art.classList.toggle('wide');art.setAttribute('aria-expanded',String(on));art.setAttribute('aria-label',on?'Return to the story':'Enlarge Rowan’s map and the wave')}
  }
  if(name==='nature')addCardReader($('.fieldSplit section'),$('.fieldSplit section'),'h1,p');
  atmosphere();

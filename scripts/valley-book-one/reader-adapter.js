@@ -16,23 +16,48 @@ const labReader=(()=>{
   clearTimeout(timer);turn++;playing=null;narrating=false;
   const old=job;job=null;
   if(!old)return;
+  clearInterval(old.watch);old.utterance=null;
   old.clear?.();old.resolve(success);
   if(old.speaking)window.speechSynthesis.cancel()
  }
  function stop(){if(job?.started)finish(false);else turn++}
  function setNarrating(on){narrating=on;if(!on)finish(true)}
+ // Only the imported player's inter-phrase timer uses this local alias.
+ // Keep the lesson rate, voice, phrase boundaries and relative punctuation.
+ const setTimeout=(fn,ms)=>window.setTimeout(fn,Math.round(ms*.32));
  const speechSynthesis={speak(u){
-  const current=job;
-  current.started=true;current.speaking=true;
+  const current=job,native=window.speechSynthesis;
+  current.started=true;current.speaking=true;current.utterance=u;
   const end=u.onend,error=u.onerror;
   const part=playing?current.lines[playing.i][playing.j]:current.lines[0][0];
-  // Some device voices omit start events. Apply the cue when queued.
+  const active=()=>job===current&&current.utterance===u;
+  let started=false,idle=0,last=performance.now();
+  function done(failed=false){
+   if(!active())return;
+   clearInterval(current.watch);current.utterance=null;current.speaking=false;
+   if(failed){error?.();if(job===current)finish(false)}else end()
+  }
   current.show?.(part,u);
-  u.onstart=()=>{};
-  u.onboundary=e=>{if(job===current)current.boundary?.(part,e)};
-  u.onend=()=>{if(job===current){current.speaking=false;end()}};
-  u.onerror=()=>{if(job===current){current.speaking=false;error()}};
-  window.speechSynthesis.speak(u)
+  if(!active())return;
+  u.onstart=()=>{started=true;last=performance.now()};
+  u.onboundary=e=>{if(active()){started=true;last=performance.now();current.boundary?.(part,e)}};
+  u.onend=()=>done();
+  u.onerror=()=>done(true);
+  // Keep a strong reference through playback. On devices that drop the end
+  // event, wait for a stable idle engine. Late callbacks cannot advance twice.
+  const limit=Math.max(4600,1800+u.text.length*130/u.rate);
+  current.watch=setInterval(()=>{
+   if(!active())return;
+   const elapsed=performance.now()-last;
+   if(native.speaking===true){started=true;idle=0}
+   else if(native.speaking===false&&!native.pending&&started&&++idle>=3){done();return}
+   if(elapsed>limit){
+    const wasPlaying=started;
+    current.speaking=false;done(!wasPlaying);
+    native.cancel()
+   }
+  },100);
+  try{if(native.paused)native.resume();native.speak(u)}catch{done(true)}
  }};
  /*lesson playback*/
  function play(lines,opts={}){
