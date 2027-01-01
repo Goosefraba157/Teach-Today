@@ -18,6 +18,8 @@ test("separate versions survive a backup round trip without changing manual draf
   await append(state,key,{...copy,text:"Edited"},persist);
   for(const source of ["fig","logos"])await append(state,scope(state,g,"a",source),copy,persist);
   assert.equal(saves,4);
+  assert.equal(new Set(state.stagePlannerVersions.map(v=>v.draftId)).size,4);
+  assert.ok(state.stagePlannerVersions.every(v=>v.draftId.startsWith("draft-")));
   const read=JSON.parse(JSON.stringify(state));
   assert.deepEqual(list(read,key).map(x=>x.text),["Example","Edited"]);
   assert.equal(list(read,key)[0].lessonId,undefined);

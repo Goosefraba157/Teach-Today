@@ -1,11 +1,15 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {version,fields,render}=require("../scripts/fig-drafts.cjs");
+const {version,fields,render,draftFileName}=require("../scripts/fig-drafts.cjs");
 const {PDFDocument}=require("../vendor/pdf-lib.min.js");
 const entry={focus:"Check the ending.",sections:Array(9).fill("Repeat."),
   customize:{type:"AB",page:3,half:"top",sentence:6,picks:{section2Review:["blue"]},
     slots:["cat","dog","fox","bat","box"].map(word=>({word}))}};
 test("a notes-only or word revision changes the private revision",()=>{
+  const name=e=>draftFileName(17,"Example","1.3",e);
+  assert.match(name(entry),/^17i-D-[a-f0-9]{12} - Example - 1\.3 p3\.pdf$/);
+  assert.notEqual(name(entry),name({...entry,focus:"Another suggestion"}));
+  assert.notEqual(name({...entry,evidence:"one"}),name({...entry,evidence:"two"}));
   assert.notEqual(version(entry),version({...entry,focus:"Check the start."}));
   assert.notEqual(version(entry),version({...entry,customize:{...entry.customize,page:4}}));
 });

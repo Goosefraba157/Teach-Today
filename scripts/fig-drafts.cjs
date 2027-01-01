@@ -6,6 +6,10 @@ const api=require("../recommended-next"), evidence=require("../planner-evidence"
 const {nextNumber}=require("../planner-sources");
 const {PDFDocument,StandardFonts}=require("../vendor/pdf-lib.min.js");
 const version=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0,12);
+function draftFileName(number,label,step,entry) {
+  const safe=label.replace(/[^a-zA-Z '-]/g,"");
+  return number+"i-D-"+version(entry)+" - "+safe+" - "+step+" p"+entry.customize.page+".pdf";
+}
 function short(name){
   const [first,...rest]=name.trim().split(/\s+/);
   return first+(rest.length?" "+rest.at(-1)[0]+".":"");
@@ -99,10 +103,11 @@ async function batch(snapshot,inbox,folder,start) {
       const target=entry.customize.substep || r.step;
       assert(target===r.step || target===r.targetStep,"Recheck the draft placement");
       const data=fields(entry,info,label,target,number,info.dates.next,rev);
-      plans.push({data,d:entry.customize,file:number+"i - "+label.replace(/[^a-zA-Z '-]/g,"")+" - "+target+" p"+entry.customize.page+" - "+String(plans.length+1).padStart(2,"0")+".pdf"});
+      plans.push({data,d:entry.customize,file:draftFileName(number,label,target,entry)});
     }
   }
   assert.equal(plans.length,pack.lessons.length);
+  assert.equal(new Set(plans.map(p=>p.file)).size,plans.length,"Draft identity collision. Check the source files.");
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
   const dir=path.join(folder,"Mr Fig "+stamp+" "+version(pack));
   fs.mkdirSync(dir,{mode:0o700});
@@ -111,5 +116,5 @@ async function batch(snapshot,inbox,folder,start) {
   for(const plan of plans)write(plan.file,await render(template,plan.data,plan.d));
   console.log(JSON.stringify({dir,count:plans.length}));
 }
-module.exports={fields,version,render};
+module.exports={fields,version,render,draftFileName};
 if(require.main===module)batch(...process.argv.slice(2)).catch(error=>{console.error(error.message.slice(0,90));process.exitCode=1;});

@@ -2,12 +2,8 @@
 (() => {
   "use strict";
   function nextNumber(group) {
-    let max = Number(group.lessonSerial || 0);
-    for (const p of group.history || []) {
-      if (p.excludedFromLessonSequence || p.status === "Test") continue;
-      max = Math.max(max, Number(p.lessonNumber || 0), Number(p.lessons?.[0]?.lessonSequence || 0));
-    }
-    return Number.isSafeInteger(max) && max >= 0 ? max + 1 : null;
+    const safety=typeof document==="undefined" ? require("./sync-safety") : window.TeachTodaySyncSafety;
+    return safety.nextLessonNumber(group);
   }
   function previewSource(mode, ready) {
     if (mode !== "manual") return mode;
@@ -297,7 +293,7 @@
     const skill = scopeMap.find(s => s.id === ttPlannerDraft.substep);
     const heading = document.createElement("strong");
     const half = Number(ttPlannerDraft.wordlist) === active.page ? " · "+active.half+" half" : "";
-    heading.textContent = (active.number || "Next")+"i – "+short(name)+" · "+ttPlannerDraft.substep+" "+(skill?.title || "")+
+    heading.textContent = (active.number ? active.number+"i*" : "Draft")+" – "+short(name)+" · "+ttPlannerDraft.substep+" "+(skill?.title || "")+
       " · p. "+ttPlannerDraft.wordlist+half+" · "+ttLessonDate(ttDateFromKey(ttPlannerDraft.scheduledDate));
     const date = document.createElement("input");
     date.type = "date";
@@ -366,8 +362,8 @@
     const hint = document.createElement("small");
     hint.textContent = (open ? "Lesson "+ttPlanLessonNumber(open,open.lessons[0],group)+" is still open. Finish it before starting this draft. " : "")+
       (window.TTStageDraftVersions && ttStageLocalOnlyMode()
-        ? "Proposed group number. Only starting a lesson uses this number."
-        : "Proposed group number. Edits stay in this session until reload.");
+        ? "* Draft · Stage assigns the next group number at Start."
+        : "* Draft · Edits stay in this session until reload.");
     const warnings = ttLessonStartDateWarnings(group,ttPlannerDraft.scheduledDate);
     if (warnings.length) hint.append(" "+warnings.join(" "));
     info.append(hint);

@@ -14,7 +14,7 @@
   }
   function entry(lesson,item,preview){
     const half=Number(lesson.wordlistPageNumber)===item.page?item.half:"bottom";
-    const title=[lesson.substep,lesson.readerLevel,"p. "+lesson.wordlistPageNumber,half].filter(Boolean).join(" · ");
+    const title=[item.number?item.number+"i*":"Draft",lesson.substep,lesson.readerLevel,"p. "+lesson.wordlistPageNumber,half].filter(Boolean).join(" · ");
     const sections=Array.from(preview.querySelectorAll(".planner-preview-paper section"),s=>
       Array.from(s.querySelectorAll("h3,p"),e=>e.textContent.trim()).join("\n"));
     if(!sections.length)throw Error("Incomplete preview");
@@ -29,7 +29,9 @@
     if(prior!==undefined&&!Array.isArray(prior))throw Error("Unknown archive");
     const last=list(state,key).at(-1);
     if(last?.title===copy.title&&last.text===copy.text)return false;
-    const versions=[...(prior||[]),{key,title:copy.title,text:copy.text,at:new Date().toISOString()}];
+    const safety=typeof document==="undefined"?require("./sync-safety"):root.TeachTodaySyncSafety;
+    const draftId=safety.uniqueId("draft");
+    const versions=[...(prior||[]),{key,draftId,title:copy.title,text:copy.text,at:new Date().toISOString()}];
     state.stagePlannerVersions=versions;
     try{await persist();}
     catch(error){
@@ -56,7 +58,8 @@
     drawer.replaceChildren(summary);
     for(const [i,row] of versions.entries()){
       const details=document.createElement("details"),label=document.createElement("summary");
-      label.textContent="v"+(i+1)+" · "+row.title+" · "+new Date(row.at).toLocaleString();
+      const source={app:"Teach Today",fig:"Mr. Fig",logos:"Logos"}[JSON.parse(visible)[3]];
+      label.textContent=source+" v"+(i+1)+" · "+row.title+" · "+new Date(row.at).toLocaleString();
       details.append(label);
       details.ontoggle=()=>{
         if(!details.open||details.children.length>1)return;

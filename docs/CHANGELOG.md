@@ -2,6 +2,10 @@
 
 ## 2027-01-01
 
+- Stop with an explanation when the lesson number changes during confirmation. Verified rapid starts, separate IDs, combined-group links and unchanged completion identity with synthetic records.
+
+- Mark individual proposals with an asterisk, assign independent draft IDs and version private Fig filenames. Check group history and the counter consistently on preview and start, and prevent duplicate history edits.
+
 - Save view-only references for individual previews opened on Stage. Keep separate versions after edits or completion, include them in normal device backups and exclude them from Firebase sharing.
 
 - Combine identical missed-word examples, label passing transfer checks and retain the current-step count on a next-book preview. Verified the individual flow with fictional data.

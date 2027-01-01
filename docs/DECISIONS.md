@@ -2,13 +2,15 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Stage is the sole allocator on the active teaching device. Use the highest eligible group history number or counter plus one, rechecked at confirmation. A new official plan has its own ID. Resuming and completing keep that identity. The earlier rule for neutral filenames now allows 17i-D-<version> on private draft files only. Keep official PDFs neutral. An asterisk in the preview means provisional. Separate devices offline cannot reserve against each other.
+
 - Stage preserves opened individual previews as plain text in stagePlannerVersions. Filter by school year, group, student and source. Keep them outside the official sequence, lesson history, manual draft, shared sync payload and assessment evidence. A confirmed start uses the next group number. Completion updates that lesson in place. Preserve existing backup settings and report local storage and Drive verification separately.
 
 - Original owns Mr. Fig, and Logos independently owns Logos. Keep their private journals, recommendations, edits and delivery separate. Share verified classroom evidence. Label Teach Today pacing as app guidance on other tabs. A local preview is not an AI-authored lesson. Attribute results only to the lesson actually taught and note teacher changes.
 
 - Keep current evidence separate from proposed placement. Teach Today may suggest the next indexed substep on passing the existing accuracy, coverage and transfer criteria. Preserve the teacher's start decision and the group placement. For new Mr. Fig files moving ahead, include customize.substep matching the eligible target and verify its chart, words, sentence and passage there. Files without it stay on the evidence substep.
 
-- Keep lesson forms and filenames free of planner branding and draft labels. Identify the source in teacher controls and private planning folders.
+- Keep lesson forms and official filenames free of planner branding and draft labels. Identify the source in teacher controls and private planning folders.
 
 - A Logos review file is private and teacher-selected. Match its notes against current evidence and identical local draft selections. Never apply picker values from the file, persist private notes in shared code or reuse the Mr. Fig inbox.
 
