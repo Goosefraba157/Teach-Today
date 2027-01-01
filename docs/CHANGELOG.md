@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Keep proposal-to-start comparisons in the Mr. Fig journal specific to Mr. Fig. Preserve observed outcomes for all teaching sources.
+
 - Added the weekly teacher view, linked reading and spelling coverage, optional error tags, individual pacing decisions and comparison of suggested and selected material.
 
 - Added history-first lesson planning and private versioned Markdown journals.

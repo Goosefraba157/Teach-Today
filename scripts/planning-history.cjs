@@ -150,7 +150,7 @@ function profile(s,state,plans){
     const decision=p.wrapUp?.note?.match(/^\[Substep (Pass with accuracy|Pass by teacher decision|Continue practice)\]/)?.[1];
     if(decision)observations.push(label+" · "+decision);
     const review=l.planningReview;
-    if(!review?.suggested?.picks||!review.selected)continue;
+    if(review?.source!=="fig"||!review.suggested?.picks||!review.selected)continue;
     const before=review.suggested,after=review.selected;
     const compare=(field,a,b)=>{
       if(a!==b)observations.push(label+" · "+clean(review.source)+" · "+field+" · "+clean(a)+" → "+clean(b));
