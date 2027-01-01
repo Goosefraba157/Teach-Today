@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #58 original/phone-stage-view from 978d640. Browser welcome and Home now link directly to the existing read-only iPad viewer. TeachToday.html, phone-stage.css and service-worker.js. Initial isolated Chrome check reproduced narrow planner clipping and overlapping Home controls. Next fix phone layout and test with fictional records, including viewer isolation. No deployment, migration, backup or live data changes. Reconcile HTML, cache and notes with other branches before integration.
+
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 
 2027-01-01

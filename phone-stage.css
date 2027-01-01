@@ -1,0 +1,35 @@
+/* Browser records and the Stage file viewer remain separate. */
+html[data-teach-today-native="ipad"] .browser-stage-copy { display: none; }
+.browser-stage-copy { color: #475569; font-size: 13px; line-height: 1.45; }
+.browser-stage-copy p { margin: 0; }
+.browser-stage-copy a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #e4f8f3;
+  color: #0c635e;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 750;
+}
+.browser-stage-copy a:is(:hover, :focus-visible) { outline: 2px solid #0f766e; }
+.home-stage-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.home-stage-copy p { flex: 1 1 180px; }
+.home-stage-copy strong { display: block; color: #0f172a; }
+.login-stage-copy { margin-top: 18px; padding-top: 18px; border-top: 1px solid #dce4ee; }
+.login-stage-copy a { width: 100%; margin-bottom: 8px; }
+@media (max-width: 600px), (max-height: 660px) {
+  .tt-login-card { padding: 24px 20px; width: min(420px, calc(100vw - 28px)); }
+  .tt-login-app-name { font-size: 29px; }
+  .tt-login-divider { margin: 18px 0; }
+  .tt-login-sync-note { color: #475569; }
+}
