@@ -1,0 +1,264 @@
+// Optional Home controls. Use V1's own pickers and preview. Keep all comparisons in memory.
+(() => {
+  "use strict";
+  function nextNumber(group) {
+    let max = Number(group.lessonSerial || 0);
+    for (const p of group.history || []) {
+      if (p.excludedFromLessonSequence || p.status === "Test") continue;
+      max = Math.max(max, Number(p.lessonNumber || 0), Number(p.lessons?.[0]?.lessonSequence || 0));
+    }
+    return Number.isSafeInteger(max) && max >= 0 ? max + 1 : null;
+  }
+  if (typeof document === "undefined") { module.exports = {nextNumber}; return; }
+  const api = window.TTRecommendations;
+  const host = document.getElementById("ttSources");
+  if (!api || !host) return;
+  const stores = new WeakMap();
+  let group, mode = "manual", name = "", manual, active, message = "", version = 0;
+  const store = () => stores.get(group);
+  const capture = () => ({
+    draft:ttPlannerDraft, picks:ttPickerSelections, pools:ttPickerSubstepCache,
+    filters:ttReviewWordFilters, review:ttSectionReviewSubsteps, order:ttSentencePickOrder,
+    slots:ttSection8RealSlots, manualSounds:ttSection8SoundElementsManual,
+    chart:ttPlannerChartPreview, notice:ttAssistantNotice
+  });
+  function restore(s) {
+    ttPlannerDraft = s.draft;
+    ttPickerSelections = s.picks;
+    ttPickerSubstepCache = s.pools;
+    ttReviewWordFilters = s.filters;
+    ttSectionReviewSubsteps = s.review;
+    ttSentencePickOrder = s.order;
+    ttSection8RealSlots = s.slots;
+    ttSection8SoundElementsManual = s.manualSounds;
+    ttPlannerChartPreview = s.chart;
+    ttAssistantNotice = s.notice;
+  }
+  const selected = () => active && active.draft === ttPlannerDraft && group === ttPlannerGroup() ? active : null;
+  const short = n => {
+    const [first,last] = n.trim().split(/\s+/);
+    return first + (last ? " "+last[0]+"." : "");
+  };
+  const evidence = () => {
+    const result = api.recommend(appState,group,name,window);
+    const last = (group.history || []).filter(plan => plan.status !== "Test" && !plan.excludedFromLessonSequence &&
+      plan.lessons?.[0]?.individualStudentId === group.studentIds?.[name]).at(-1);
+    if (last && result && !appState.masterRecords.some(r => r.planId === last.id &&
+        r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct))) return null;
+    return result;
+  };
+  function valid(item) {
+    if (!item || group !== ttPlannerGroup() || group.schoolYearId !== appState.activeSchoolYearId ||
+        group.studentIds?.[name] !== item.studentId || item.number !== nextNumber(group)) return false;
+    const result = evidence();
+    return result && item.evidence === api.evidenceKey(appState,group,name,result);
+  }
+  function remember() {
+    if (selected()) Object.assign(store().get(active.key),capture());
+  }
+  function seed(result, source, key) {
+    const d = source.selection;
+    const skill = scopeMap.find(s => s.id === result.step);
+    if (!skill || !d || !pageList(skill,"wordlist",d.type).map(Number).includes(d.page)) throw Error("page");
+    const sentences = pageList(skill,"sentences",d.type);
+    const sentence = sentences.find(p => Number(p) === d.sentence) || sentences[0] || "";
+    if (mode === "fig" && Number(sentence) !== d.sentence) throw Error("page");
+    const passage = d.passage ? ttPassagesForSubstep(skill.id).find(p => p.substep === skill.id &&
+      Number(p.readerPageStart) === d.passage) : ttDefaultPassageFor(group,skill);
+    if (d.passage && !passage) throw Error("page");
+    if (d.slots.some(slot => !scopeMap.some(s => s.id === slot.substep))) throw Error("page");
+    const draft = { groupId:group.id, substep:skill.id, level:d.type,wordlist:d.page,sentence,
+      passageId:passage?.id || "",passageApproach:group.section9Story?.approach || "comprehension-sos",
+      lessonType:manual.draft.lessonType || ttPreferredLessonType(group),
+      flashSections:[...(manual.draft.flashSections || ["1","2","3","5"])],
+      reviewSubsteps:[priorSubstep(skill.id)], scheduledDate:ttSuggestedLessonStartDate(group),
+      sentenceSelectionMode:"teacher-selected", individualSource:mode };
+    const review = ttDefaultSectionReviewSubsteps(skill,d.type);
+    for (const section of ["section2","section2B","section3","section7"]) review[section]=[priorSubstep(skill.id)];
+    const picks = ttClone(d.picks);
+    for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
+    const state = {draft,picks,review,pools:{},filters:{},order:[],chart:{key:"",page:0},notice:"",
+      slots:d.slots.length === 5 ? ttClone(d.slots) : [],
+      manualSounds:Boolean(picks.dictationSounds && picks.dictationElements)};
+    store().set(key,state);
+    return state;
+  }
+  function change(next, student, reset = false) {
+    if (ttPlannerActionPending || ttPlannerEditingPlanId || group !== ttPlannerGroup()) return;
+    version++;
+    remember();
+    if (next === "fig" && mode !== "fig") queueMicrotask(() => api.refresh());
+    if (mode === "manual") manual = capture();
+    restore(manual);
+    mode = next;
+    name = student;
+    active = null;
+    message = "";
+    const previousId = appState.selectedGroupId;
+    try {
+      if (mode !== "manual" && name) {
+        const result = evidence();
+        if (!result) message = "No linked 15-word chart for this student yet.";
+        else {
+          const context = api.evidenceKey(appState,group,name,result);
+          const source = mode === "fig" ? api.get(appState,context) : result;
+          if (!source) message = "No matching lesson yet. Open a Mr. Fig file or check Drive.";
+          else if (!source.selection) message = "This file has notes only. Open a Customize lesson file.";
+          else {
+            const number = nextNumber(group);
+            const key = JSON.stringify([mode,number,context]);
+            const state = (!reset && store().get(key)) || seed(result,source,key);
+            state.source ||= {original:JSON.stringify(source.selection),reason:source.reason,notes:source.values,
+              half:source.selection.half,page:source.selection.page};
+            active = {draft:state.draft,key,number,evidence:context,studentId:group.studentIds[name],...state.source};
+            restore(state);
+          }
+        }
+      }
+      ttRenderHomeModePicker(true);
+      ttRenderPlannerPanel();
+    } catch {
+      active = null;
+      restore(manual);
+      message = "This recommendation could not load. My Lesson is unchanged.";
+      ttRenderPlannerPanel();
+    } finally { appState.selectedGroupId = previousId; }
+  }
+  host.innerHTML = `<div class="src-layout"><div role="group" aria-label="Lesson source" class="src-buttons">
+    <button type="button" data-source="manual">My Lesson</button>
+    <button type="button" data-source="app">Teach Today</button>
+    <button type="button" data-source="fig">Mr. Fig</button></div>
+    <label class="src-student">Student <select aria-label="Recommendation student"></select></label>
+    <div class="src-import"><button type="button" id="ttSourceSync" aria-label="Refresh Drive lessons" title="Refresh Drive lessons">↻</button><button id="ttSourceNew" type="button" hidden>Load Drive version</button>
+    <label class="src-load">Open lesson file<input type="file" accept=".json,application/json"></label></div></div>
+    <small id="ttSourceStatus" role="status" hidden></small><div class="src-info" role="status"></div><details><summary>Teaching notes</summary><ol></ol></details>`;
+  const $ = selector => host.querySelector(selector);
+  const select = $("select");
+  const input = $('input[type="file"]');
+  const info = $(".src-info");
+  for (const button of host.querySelectorAll("[data-source]")) button.onclick = () => change(button.dataset.source,name);
+  select.onchange = () => change(mode,group.students[select.selectedIndex-1] || "");
+  input.onchange = async () => {
+    const file = input.files[0], token = version;
+    input.value = "";
+    if (!file || !name || ttPlannerActionPending) return;
+    try {
+      const result = evidence();
+      if (!result || !await api.open(file,appState,group,name,result) || token !== version) return;
+      change("fig",name,true);
+    } catch {
+      if (token === version) info.textContent = "Cannot apply this file. Check the student, chart history and file format. Current choices are unchanged.";
+    }
+  };
+  const sync = $("#ttSourceSync");
+  const newer = $("#ttSourceNew");
+  const driveStatus = $("#ttSourceStatus");
+  function updateSync() {
+    driveStatus.hidden = mode !== "fig" || !api.native();
+    if (driveStatus.hidden) return;
+    driveStatus.textContent = api.status();
+    newer.hidden = true;
+    if (!active || !valid(active)) return;
+    const incoming = api.incoming(appState,active.evidence);
+    if (incoming?.selection && JSON.stringify(incoming.selection) !== active.original) {
+      newer.hidden = false;
+      driveStatus.textContent += " A different lesson is available. Your edits are still here.";
+    }
+  }
+  sync.onclick = async () => {
+    sync.disabled = true;
+    driveStatus.textContent = "Checking Drive…";
+    try { await api.refresh(true); }
+    finally { sync.disabled = false; updateSync(); }
+  };
+  newer.onclick = () => {
+    if (mode !== "fig" || !valid(active) || ttPlannerActionPending ||
+        !confirm("Replace only this student’s Mr. Fig draft with the Drive lesson?")) return;
+    if (api.useIncoming(appState,active.evidence)) change("fig",name,true);
+  };
+  document.getElementById("ttRecommendedNext")?.addEventListener("fig-status",() => {
+    if (mode !== "fig" || host.hidden || ttPlannerActionPending) return;
+    if (!active && name) change(mode,name);
+    updateSync();
+  });
+  function draw(open) {
+    const individual = mode !== "manual";
+    host.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed",String(mode===b.dataset.source)));
+    $(".src-student").hidden = !individual;
+    $(".src-import").hidden = mode !== "fig";
+    sync.hidden = !api.native();
+    newer.hidden = true;
+    updateSync();
+    input.disabled = !name;
+    select.replaceChildren(new Option("Choose student",""));
+    group.students.forEach((n,i)=>select.add(new Option(short(n),String(i))));
+    select.selectedIndex = group.students.indexOf(name)+1;
+    info.replaceChildren();
+    info.hidden = !individual;
+    $("details").hidden = !active?.notes;
+    $("ol").replaceChildren();
+    if (!individual) return;
+    if (!active) {
+      info.textContent = message || "Choose a student to see a recommendation.";
+
+      return;
+    }
+    if (!valid(active)) {
+      info.textContent = "The student’s charting or group lesson number changed. Select the source again to update this preview.";
+      return;
+    }
+    const skill = scopeMap.find(s => s.id === ttPlannerDraft.substep);
+    const heading = document.createElement("strong");
+    const half = Number(ttPlannerDraft.wordlist) === active.page ? " · "+active.half+" half" : "";
+    heading.textContent = (active.number || "Next")+"i – "+short(name)+" · "+(skill?.title || ttPlannerDraft.substep)+
+      " · p. "+ttPlannerDraft.wordlist+half+" · "+ttLessonDate(ttDateFromKey(ttPlannerDraft.scheduledDate));
+    const date = document.createElement("input");
+    date.type = "date";
+    date.setAttribute("aria-label","Individual lesson start date");
+    date.value = ttPlannerDraft.scheduledDate;
+    date.onchange = () => {
+      if (!selected() || ttPlannerActionPending) return;
+      ttPlannerDraft.scheduledDate = date.value || ttSuggestedLessonStartDate(group);
+      draw(open);
+    };
+    const line = document.createElement("div");
+    line.className = "src-date";
+    line.append(heading,date);
+    info.append(line,document.createTextNode(active.reason));
+    const hint = document.createElement("small");
+    hint.textContent = (open ? "Lesson "+ttPlanLessonNumber(open,open.lessons[0],group)+" is still open. Finish it before starting this draft. " : "")+
+      "Proposed group number. Edits stay in this session until reload.";
+    const warnings = ttLessonStartDateWarnings(group,ttPlannerDraft.scheduledDate);
+    if (warnings.length) hint.append(" "+warnings.join(" "));
+    info.append(hint);
+    for (const note of active.notes || []) {
+      const li = document.createElement("li");
+      li.textContent = note;
+      $("ol").append(li);
+    }
+  }
+  function render(current,open,editing) {
+    host.hidden = true;
+    if (current !== group || editing || (active && active.draft !== ttPlannerDraft) ||
+        (manual && !active && manual.draft !== ttPlannerDraft)) {
+      version++;
+      group = current;
+      active = manual = null;
+      mode = "manual";
+      name = "";
+    }
+    if (!group || editing || group.schoolYearId !== appState.activeSchoolYearId ||
+        group.status !== "active" || !group.students?.length) return "";
+    if (!stores.has(group)) stores.set(group,new Map());
+    host.hidden = false;
+    draw(open);
+    return mode === "manual" ? "" : active ? "individual" : "waiting";
+  }
+  window.TTPlannerSources = {render,selected,valid,reset:()=>change(mode,name,true),remember,
+    leave() {
+      remember();
+      if (manual && mode !== "manual") restore(manual);
+      version++;
+      mode="manual"; active=manual=null; name="";
+    }};
+})();

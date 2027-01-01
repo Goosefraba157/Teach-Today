@@ -9,6 +9,11 @@
 
 2027-01-01
 
+- Original #38 original/customize-sources from ff503af. TeachToday.html, teach-today.js, recommended-next.js, planner-sources.js/.css and service-worker.js integrate three sources above the existing Customize pickers. tests/planner-sources.test.js adds numbering and import guards. No Firebase, migration or native changes. 269 checks passed. Fictional Chrome checks passed for source switching, open lesson protection, edits, refresh, session choice, cancellation, numbering and reopening. Publishing approved after tests. Next verify live responses and physical Stage inbox. The previous Pages release ff503af was verified in run 53097811562.
+- For delivery use a tt-fig-1 file with a validated customize object (page, type, half, sentence, optional passage page, picks and five slots). The file supplies no identity or official number. Use the teacher-selected file fallback until the Stage-created inbox exists. Previous notes-only files still open in the separate recommendation window.
+
+2027-01-01
+
 - Original #36 original/stage-fig-drive from 0ff34aa, integrating #34–35 on main 47d18c9. TeachToday.html, recommended-next.js v3 and service-worker.js add an isolated editor and foreground Stage inbox. tests/decoding-pilot.test.js plus existing suite passed 267 checks. Fictional Chrome bridge passed renewal, offline, student isolation and draft preservation. No Firebase, backup format or native changes. Publication authorized, verify Pages against merged files, then confirm physical Stage creates the private inbox. No automatic lesson generation. No student records in Git.
 - Delivery procedure: Stage must first open online with the backup account connected. Look for the single private Teach Today Backups/Mr. Fig Stage Inbox.json created by Stage. On teacher request, preserve existing entries and update that same file ID in place with matching tt-fig-1 objects inside {"format":"tt-fig-inbox-1","lessons":[]}. Verify file identity, contents and no concurrent change before writing. Never replace recovery files. A separately uploaded file may require the manual Files picker. Physical iPad and actual grant verification pending.
 

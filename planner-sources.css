@@ -1,0 +1,27 @@
+#ttSources {margin:14px 0;background:#fff;padding:12px;border:1px solid #d6e3eb;border-radius:16px;color:#25405a}
+#ttSources [hidden],#ttSources[hidden]{display:none!important}
+#ttSources .src-layout,#ttSources .src-buttons,#ttSources .src-import,#ttSources .src-student{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#ttSources .src-buttons{background:#e9f1f5;gap:4px;padding:4px;border-radius:13px;flex:1 1 340px}
+#ttSources button,#ttSources .src-load,#ttSources select{font:inherit;font-weight:650;font-size:14px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid #cedfe8;color:#25405a;background:white;cursor:pointer}
+#ttSources .src-buttons button{flex:1;white-space:nowrap;border:none;background:transparent;padding:8px 5px}
+#ttSources button[aria-pressed=true]{background:#10675f;color:#fff}
+#ttSources .src-load{position:relative;display:flex;align-items:center;overflow:hidden;box-sizing:border-box}
+#ttSources .src-load input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+#ttSources .src-load:focus-within{outline:2px solid #10675f}
+#ttSources .src-info{display:grid;gap:5px;padding:12px 14px;background:#e7f7f4;border-radius:12px;margin-top:10px;line-height:1.4;font-size:14px}
+#ttSources strong{color:#105e56;font-size:16px}
+#ttSources small{font-size:13px}
+#ttSources details{padding:10px 12px 0;line-height:1.5}
+#ttSources summary{cursor:pointer;font-weight:650}
+#ttQuickPlanner[data-individual] .assistant-command-row,#ttQuickPlanner[data-individual] .assistant-evidence,#ttQuickPlanner[data-individual] #ttAssistantSummary{display:none!important}
+#ttSources #ttSourceSync{width:44px;height:44px;padding:0;font-size:24px;line-height:1;color:#10675f;background:#eff9f7}
+#ttSources #ttSourceStatus{display:block;margin-top:8px;color:#486079}
+
+#ttSources .src-date{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#ttSources input[type=date]{font:inherit;color:#195953;background:white;border:1px solid #abcfc8;border-radius:8px;padding:6px}
+@media(min-width:950px){#ttSources .src-buttons{flex-basis:298px}#ttSources .src-load{padding-inline:8px}}
+#ttQuickPlanner[data-individual] .planner-pickers-wrap{grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr))}
+#ttQuickPlanner[data-individual] .planner-picker header{flex-wrap:wrap}
+#ttQuickPlanner[data-individual] .planner-picker header strong{min-width:94px}
+#ttQuickPlanner[data-individual] .s8-real-slots{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+#ttQuickPlanner[data-individual] .planner-concept-btn{white-space:normal;overflow-wrap:anywhere}
