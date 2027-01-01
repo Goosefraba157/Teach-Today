@@ -9,6 +9,10 @@
 
 2026-12-31
 
+- Original #35, original/fig-lesson from 5c7746c (pilot #34). TeachToday.html loads recommended-next.js v2. Home → Recommended Next Lesson → Mr. Fig Recommended Lesson opens a teacher-selected JSON file after selecting the student. Separate session-only edits. No deployment, migration, automatic Drive connection or official saves. tests/decoding-pilot.test.js and full Node suite passed (265). Chrome fictional file selection, incorrect student rejection, isolated edits and unchanged app state passed. Next, test the Files picker with a fictional file in the physical iPad pilot before integration. No private files in Git.
+
+2026-12-31
+
 - Original #34, original/decoding-pilot from 47d18c9. Supersedes the inline preview in 0fc7392. Restored teach-today.js to main. TeachToday.html adds only a deferred recommended-next.js module. Home → Recommended Next Lesson opens a separate, session-only editor for individual students in current groups. No official saves, migrations, AI, Drive writes or deployment. tests/decoding-pilot.test.js covers linked evidence, partial lessons, attempts and N checks. All 264 Node checks passed. Isolated Chrome with fictional records verified nine edits, switching students, reopening, unchanged app state, narrow width, 11 Home controls against main and History with module blocked. Physical iPad, offline caching and full live teaching flow unverified. Next, review the isolated preview with the teacher before any integration or publication.
 2026-12-28
 

@@ -101,7 +101,34 @@
     return {fields, reason, page, type, count, average, encoded, step, score:last.correct, date:last.date,
       previous:plan.lessonNumber || lesson.lessonSequence, key:JSON.stringify([group.schoolYearId,group.id,id,last.planId,last.date,last.correct,encoded])};
   }
-  if (typeof document === "undefined") { module.exports = recommend; return; }
+  // Match a teacher-selected lesson to its evidence without including roster identifiers in the file.
+  function evidenceKey(state, group, name, result) {
+    const id = group.studentIds[name];
+    const evidence = state.masterRecords.filter(r => r.studentId === id && r.schoolYearId === group.schoolYearId
+      && !r.historicalBaseline && r.total === 15 && Number.isInteger(r.correct))
+      .map(r => JSON.stringify([r.date,r.planId,r.lessonId,r.substep,r.level,r.wordlistPage,r.chartHalf,r.correct,r.wrongWords])).sort();
+    return JSON.stringify([result.key,evidence]);
+  }
+
+  async function evidenceTag(state, group, name, result) {
+    const bytes = new TextEncoder().encode(evidenceKey(state,group,name,result));
+    const hash = await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(hash),byte => byte.toString(16).padStart(2,"0")).join("");
+  }
+
+  function readFig(text, tag) {
+    const file = JSON.parse(text);
+    const valid = value => typeof value === "string" && value.trim() && value.length <= 3000;
+    if (file?.format !== "tt-fig-1" || !valid(file.focus) || !Array.isArray(file.sections)
+        || file.sections.length !== 9 || !file.sections.every(valid)) throw Error("format");
+    if (!tag || file.evidence !== tag) throw Error("mismatch");
+    return { reason:file.focus, values:file.sections };
+  }
+
+  if (typeof document === "undefined") {
+    module.exports = Object.assign(recommend,{evidenceTag,readFig});
+    return;
+  }
   const library = document.getElementById("ttHomeLessonLibrary");
   if (!library || !window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal
       || document.getElementById("ttRecommendedNext")) return;
@@ -124,13 +151,20 @@
         label{display:block;font-weight:650}select,textarea,button{font:inherit;color:inherit;border:1px solid #bdcfd8;background:white;border-radius:10px;padding:10px;box-sizing:border-box}
         select,textarea{width:100%;margin-top:5px;font-weight:400;font-size:16px}
         button{cursor:pointer;font-weight:650}footer button{background:#126663;color:white;border:none;padding-inline:22px}
+        .tabs{display:flex;gap:5px;background:#e3ebef;padding:4px;border-radius:13px;margin-bottom:14px}
+        .tabs button{flex:1;border:0;background:transparent;font-size:14px}
+        .tabs button[aria-pressed=true]{background:#126663;color:white}
+        #file{max-width:100%;margin:10px 0}#feedback{color:#9b382a;margin:0}
         #note{background:#e1f3ef;color:#12514d;border-radius:12px;padding:14px;white-space:pre-line}
         #fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         #fields label:last-child{grid-column:1/-1}textarea{resize:vertical;display:block}
         @media(max-width:560px){#fields{grid-template-columns:1fr}header,footer,main{padding:12px}footer small{max-width:65%}}
       </style>
       <dialog aria-labelledby="title"><header><div><small>Individual pilot</small><h2 id="title">Recommended Next Lesson</h2></div><button id="close">Close</button></header>
-      <main><div class="row"><label>Group<select id="group"></select></label><label>Student<select id="student"></select></label></div>
+      <main><div class="tabs" role="group" aria-label="Recommendation source"><button id="auto" aria-pressed="true">Teach Today</button><button id="fig" aria-pressed="false">Mr. Fig Recommended Lesson</button></div>
+      <div class="row"><label>Group<select id="group"></select></label><label>Student<select id="student"></select></label></div>
+      <div id="importer" hidden><label>Open lesson from Files or Google Drive<input id="file" type="file" accept=".json,application/json"></label>
+      <small>Choose a Mr. Fig lesson file. Full backups are not supported.</small><p role="alert" id="feedback"></p></div>
       <p id="note" role="status"></p><div id="fields"></div></main>
       <footer><small>Edits stay here until reload. No official lesson is saved.</small><button id="done">Done</button></footer></dialog>`;
     const $ = id => root.getElementById(id);
@@ -152,19 +186,64 @@
       const selected = () => groups[$("group").selectedIndex];
       const cache = drafts.get(state) || new Map();
       drafts.set(state,cache);
+      let fig = false, generation = 0;
+      function clearPicker() {
+        generation++;
+        $("file").value = "";
+        $("file").disabled = true;
+        $("feedback").textContent = "";
+      }
       const show = () => {
+        clearPicker();
+        $("importer").hidden = !fig;
         fail();
         try {
           const group = selected();
           const name = group?.students[$("student").selectedIndex - 1];
-          if (!name || state !== appState) return;
+          if (!name || state !== appState) {
+            $("note").textContent = "Choose a student to see a lesson.";
+            return;
+          }
           const result = recommend(state,group,name,window);
           if (!result) return;
+          const key = fig ? "fig/"+evidenceKey(state,group,name,result) : result.key;
+          let reason = result.reason;
+          if (fig) {
+            $("file").disabled = false;
+            const token = generation;
+            $("file").onchange = async () => {
+              const file = $("file").files[0];
+              if (!file) return;
+              $("file").disabled = true;
+              try {
+                if (file.size > 65536) throw Error("format");
+                const text = await file.text();
+                const tag = await evidenceTag(state,group,name,result);
+                const lesson = readFig(text,tag);
+                if (token !== generation || !dialog.open || appState !== state) return;
+                if (cache.has(key) && !window.confirm("Replace this session’s Mr. Fig draft with the selected file?")) return;
+                cache.set(key,lesson);
+                show();
+              } catch (error) {
+                if (token === generation) $("feedback").textContent = error.message === "mismatch"
+                  ? "Student or chart history does not match. Check the student or request a fresh lesson."
+                  : "Could not open this lesson. Use a valid Mr. Fig JSON file in a secure browser.";
+              } finally {
+                if (token === generation) { $("file").disabled = false; $("file").value = ""; }
+              }
+            };
+            const saved = cache.get(key);
+            if (!saved) {
+              $("note").textContent = "Ready for a lesson file. Latest chart: "+new Date(result.date).toLocaleDateString()+".";
+              return;
+            }
+            reason = saved.reason;
+          }
           const avg = result.average == null ? "" : " · Average "+result.average.toFixed(1)+"/15";
           $("note").textContent = result.step+" · "+result.count+" charted lessons"+(result.previous ? " · Last lesson "+result.previous : "")
             +"\nSection 4 "+result.score+"/15"+avg+" · Section 8 "+(result.encoded?"recorded":"pending")
-            +" · "+new Date(result.date).toLocaleDateString()+"\n"+result.reason;
-          const values = cache.get(result.key) || result.fields.map(([,value]) => value);
+            +" · "+new Date(result.date).toLocaleDateString()+"\n"+reason;
+          const values = fig ? cache.get(key).values : cache.get(key) || result.fields.map(([,value]) => value);
           result.fields.forEach(([title],i) => {
             const label = document.createElement("label");
             label.textContent = (i+1)+" · "+title;
@@ -172,13 +251,22 @@
             box.rows = i === 3 || i === 4 ? 4 : 2;
             box.placeholder = "Add a selection";
             box.value = values[i];
-            box.oninput = () => { values[i] = box.value; cache.set(result.key,values); };
+            box.oninput = () => { values[i] = box.value; if (!fig) cache.set(key,values); };
             label.append(box);
             $("fields").append(label);
           });
         } catch { fail(); }
       };
+      function switchSource(value) {
+        fig = value;
+        $("auto").setAttribute("aria-pressed",String(!fig));
+        $("fig").setAttribute("aria-pressed",String(fig));
+        show();
+      }
+      $("auto").onclick = () => switchSource(false);
+      $("fig").onclick = () => switchSource(true);
       function pick() {
+        clearPicker();
         $("student").replaceChildren(new Option("Choose student",""));
         selected()?.students.forEach((name,i) => {
           const [first,last] = name.trim().split(/\s+/);

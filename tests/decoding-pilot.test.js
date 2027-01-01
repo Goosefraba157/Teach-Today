@@ -35,3 +35,20 @@ test("follow completed real pages with an N check, then review advancement", () 
   assert.match(run(row,next,n).reason,/Review for advancement/);
   assert.doesNotMatch(run(row,next,{...n,correct:11}).reason,/Review for advancement/);
 });
+
+test("Mr. Fig lessons require a matching student, current evidence and nine text sections", async () => {
+  const state = {masterRecords:[row,{...row,studentId:"o"}]};
+  const tag = name => recommend.evidenceTag(state,group,name,recommend(state,group,name,indexes));
+  const evidence = await tag("Example");
+  const file = {format:"tt-fig-1",focus:"Check the ending",sections:Array(9).fill("practice"),evidence};
+  const read = key => recommend.readFig(JSON.stringify(file),key);
+  assert.equal(read(evidence).values.length,9);
+  const other = await tag("Other");
+  assert.throws(()=>read(other),/mismatch/);
+  state.masterRecords.push({...row,date:"2026-11-02",correct:13});
+  const later = await tag("Example");
+  assert.throws(()=>read(later),/mismatch/);
+  file.sections.pop();
+  assert.throws(()=>read(evidence),/format/);
+  assert.throws(()=>recommend.readFig('{"appState":{}}',evidence),/format/);
+});
