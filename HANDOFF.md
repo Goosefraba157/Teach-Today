@@ -6,6 +6,19 @@
 ---
 
 ## Last Updated
+
+2027-01-01
+
+- Original #36 original/stage-fig-drive from 0ff34aa, integrating #34–35 on main 47d18c9. TeachToday.html, recommended-next.js v3 and service-worker.js add an isolated editor and foreground Stage inbox. tests/decoding-pilot.test.js plus existing suite passed 267 checks. Fictional Chrome bridge passed renewal, offline, student isolation and draft preservation. No Firebase, backup format or native changes. Publication authorized, verify Pages against merged files, then confirm physical Stage creates the private inbox. No automatic lesson generation. No student records in Git.
+- Delivery procedure: Stage must first open online with the backup account connected. Look for the single private Teach Today Backups/Mr. Fig Stage Inbox.json created by Stage. On teacher request, preserve existing entries and update that same file ID in place with matching tt-fig-1 objects inside {"format":"tt-fig-inbox-1","lessons":[]}. Verify file identity, contents and no concurrent change before writing. Never replace recovery files. A separately uploaded file may require the manual Files picker. Physical iPad and actual grant verification pending.
+
+2026-12-31
+
+- Original #35, original/fig-lesson from 5c7746c (pilot #34). TeachToday.html loads recommended-next.js v2. Home → Recommended Next Lesson → Mr. Fig Recommended Lesson opens a teacher-selected JSON file after selecting the student. Separate session-only edits. No deployment, migration, automatic Drive connection or official saves. tests/decoding-pilot.test.js and full Node suite passed (265). Chrome fictional file selection, incorrect student rejection, isolated edits and unchanged app state passed. Next, test the Files picker with a fictional file in the physical iPad pilot before integration. No private files in Git.
+
+2026-12-31
+
+- Original #34, original/decoding-pilot from 47d18c9. Supersedes the inline preview in 0fc7392. Restored teach-today.js to main. TeachToday.html adds only a deferred recommended-next.js module. Home → Recommended Next Lesson opens a separate, session-only editor for individual students in current groups. No official saves, migrations, AI, Drive writes or deployment. tests/decoding-pilot.test.js covers linked evidence, partial lessons, attempts and N checks. All 264 Node checks passed. Isolated Chrome with fictional records verified nine edits, switching students, reopening, unchanged app state, narrow width, 11 Home controls against main and History with module blocked. Physical iPad, offline caching and full live teaching flow unverified. Next, review the isolated preview with the teacher before any integration or publication.
 2026-12-28
 
 - Logos added task ownership and interrupted-session instructions on `logos/task-handoffs-20261228` from bf78690 (issue #2). Documentation only. Deployment and migration status unchanged. PR #3 incorporates the recovery guidance from PR #1 with separate checkouts. Original verified f8d73c3 and returned ownership to Logos on issue #2. After integration, fetch main in each independent checkout before starting a new task. Preserve dirty checkouts. Next, review Stage local saves and backup safeguards read-only. For active assignments, check each task issue and its verified branch checkpoint.

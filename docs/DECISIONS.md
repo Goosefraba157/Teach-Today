@@ -110,6 +110,12 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Lesson identity and continuity
 
+- **Stage recommendation delivery:** Keep the native drive.file grant and refresh silently. Poll only while visible. Stage creates an empty Mr. Fig Stage Inbox.json under one private owned Teach Today Backups folder. Files created by other clients are not assumed visible. Update the Stage-created file in place for teacher-requested deliveries. Only match validated recommendations locally, never overwrite open edits or assign lesson numbers, and keep manual selection available. No continuous iOS background service.
+
+- **Teacher-selected recommendations:** A tt-fig-1 JSON file contains a context digest, a focus and nine plain-text sections. The digest checks student and chart history consistency, not authorship. Only open trusted files. Keep private recommendations out of Git, separate from backups and app recommendations. No Drive permission changes. Edits last until reload.
+
+- **Individual planning:** A saved Section 4 decoding assessment can inform the next suggestion before dictation. Missing Section 8 remains pending. Suggesting a page neither completes a lesson nor reserves a number. The separate Home pilot uses 12/15 as the accuracy benchmark and counts the latest attempt per linked plan. Typically allow three lessons, with teacher discretion for two in strong individual instruction. Prefer an available N check following the real-word sequence. Only the teacher decides progression. Keep edits in memory outside the official planner and its numbering.
+
 - **Decision:** A group may have one explicitly active lesson at a time. The app must identify it by lesson number, group, session day, and a teacher-selected date.
 - **45+45 sessions:** Day 1 and Day 2 belong to the same lesson number but store separate dates. Day 2 defaults to the next Monday-Thursday instructional date and remains editable. The teacher may complete the lesson as-is at any point; unfinished sections are valid.
 - **Switching groups:** Leaving a group preserves its lesson, active day, completed/skipped sections, saved versions, and scroll position. Returning offers a clear choice to continue, complete, or preserve it as incomplete and plan a new lesson.
