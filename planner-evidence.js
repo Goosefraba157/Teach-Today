@@ -102,7 +102,7 @@
     const extra=canMove?0:Math.max(remaining+(pass&&last.correct>=12?0:1),need+Math.max(0,n.length-nDone.length-1));
     const range=(lo,hi)=>lo===hi?String(lo):lo+"–"+hi;
     const action=canMove?"Ready for next substep · accuracy met":needsReview?"Teacher review · check misses before moving":
-      covered&&pass&&!transfer?"Next · N transfer check":!pass?"Recheck accuracy":covered?"Confirm on a fresh half":"Continue to next page";
+      covered&&pass&&!transfer?"Next · N transfer check":!pass||last.correct<12?"Recheck accuracy":covered?"Confirm on a fresh half":"Continue to next page";
     const estimate=canMove?"":("About "+range(remaining,extra)+" more lesson"+(extra===1?"":"s"));
     const earlier=unique(all.map(r=>r.substep)).filter(s=>bank[s]&&order(s)<order(step));
     const actual=mean(earlier.map(s=>all.filter(r=>r.substep===s).length));
@@ -112,7 +112,7 @@
     const dates=calendar(state,group,start,cal);
     const origin=all[0].substep,[book,part]=origin.split(".").map(Number);
     const keys=Object.keys(bank).sort((a,b)=>order(a)-order(b));
-    const goal=keys.find(s=>order(s)>=(book+2)*100+part);
+    const goal=keys.find(s=>order(s)===(book+2)*100+part) || keys.filter(s=>Math.floor(order(s)/100)===book+2).at(-1);
     const future=keys.filter(s=>goal&&order(s)>order(step)&&order(s)<order(goal));
     const reached=goal&&order(step)>=order(goal);
     const target=reached?0:remaining+future.reduce((x,s)=>x+load(s).min,0);
@@ -120,10 +120,14 @@
     const span=calendar(state,group,all[0].date.slice(0,10),cal);
     const weeks=span&&dates?span.weeks-dates.weeks:0;
     const rate=weeks>0?full/weeks:null;
+    const chartRate=weeks>0?all.length/weeks:null;
+    const horizon=chartRate&&dates?Math.ceil(remaining/chartRate):null;
+    const timing=remaining&&horizon&&all.length>=3?"~"+horizon+" week"+(horizon===1?"":"s")+" at "+fmt(chartRate)+" charted/week":"";
+    const previousEstimate=actual&&future.length&&goal&&!reached?Math.ceil(remaining+future.length*actual):null;
     const projection=goal&&dates&&real.length&&future.every(s=>load(s).real.length)?
       reached?"Two-book goal reached":goal+" goal · ~"+target+" lessons needed · "+(target>dates.capacity?(target-dates.capacity)+" short at goal pace":target>dates.weeks?"aim for two per week":"one per week may fit"):"Year estimate unavailable";
     const pace=dates?dates.weeks+" weeks · "+range(dates.weeks,dates.capacity)+" lessons at 1–2/week":"Calendar unavailable";
-    return {rows,average,action,estimate,counts,stats,dates,projection,pace,remaining,extra,canMove,done:done.length,total:real.length,
+    return {rows,average,action,estimate,timing,previousEstimate,counts,stats,dates,projection,pace,remaining,extra,canMove,done:done.length,total:real.length,
       nDone:nDone.length,n:n.length,proof:proof(rows),origin,goal,full,rate,history:all.length,
       baseline:origin+" → "+(goal||"end of indexed books")+" · "+full+" full lessons / "+all.length+" charted"+
         (rate==null?"":" · ~"+fmt(rate)+" full/week at recorded pace (~"+Math.round(rate*dates.weeks)+" more)")};

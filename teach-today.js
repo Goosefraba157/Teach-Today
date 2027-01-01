@@ -15655,6 +15655,10 @@ function ttLessonPlanArchiveFileName(group, lesson, plan, stage) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80) || "Group";
+  if (lesson?.individualStudentId) {
+    const student=(ttWilsonStudents(group,lesson,plan)[0] || "Individual").split(/\s+/)[0].replace(/[^a-zA-Z'-]/g,"");
+    return `${date} - ${lessonNumber}i - ${student} - ${lesson.substep} - ${archiveIdentity} - ${stage.toLowerCase()}.pdf`;
+  }
   return `${date} - ${safeGroup} - Lesson ${lessonNumber} - ${archiveIdentity} - ${stage.toLowerCase()}.pdf`;
 }
 
@@ -15951,13 +15955,32 @@ function ttArchiveCurrentLessonPlanPdf(stage = "Planned") {
   return ttArchiveLessonPlanPdf(stage);
 }
 
+function ttWilsonStudents(group,lesson,plan) {
+  if (!lesson.individualStudentId) return ttTeachingStudents(group,lesson.scheduledDate);
+  const id=lesson.individualStudentId;
+  const name=plan?.rosterSnapshot?.find(r=>r.studentId===id)?.name ||
+    group.students?.find(n=>group.studentIds?.[n]===id);
+  return name ? [name] : [];
+}
+
+function ttWilsonEvidence(group,lesson,plan) {
+  if (!lesson.individualStudentId) return ttTodaysLessonData(group,lesson);
+  const planId=plan?.id || lesson.savedPlanId;
+  const match=r=>r.studentId===lesson.individualStudentId && (planId || lesson.id) &&
+    (r.planId || r.lessonId) && (!r.planId || r.planId===planId) && (!r.lessonId || r.lessonId===lesson.id) &&
+    (!r.groupId || r.groupId===group.id);
+  return {chart:(appState.masterRecords || []).filter(match),dictation:(group.dictationMisses || []).filter(match),
+    encoding:(group.encodingObservations || []).filter(match)};
+}
+
 function ttWilsonCompletedLessonSummary(group, lesson, plan) {
   if (plan?.status !== "Complete") return "";
   const wrapUp = plan.wrapUp || {};
-  const attendance = Object.entries(wrapUp.attendance || {});
+  const attendance = Object.entries(wrapUp.attendance || {}).filter(([name]) =>
+    !lesson.individualStudentId || ttWilsonStudents(group,lesson,plan).includes(name));
   const present = attendance.filter(([, value]) => value === true).map(([name]) => name);
   const absent = attendance.filter(([, value]) => value === false).map(([name]) => name);
-  const evidence = ttTodaysLessonData(group, lesson);
+  const evidence = ttWilsonEvidence(group, lesson, plan);
   const observedItems = uniqueWords(evidence.dictation.concat(evidence.encoding)
     .map((record) => record.item || record.note || record.category)
     .filter(Boolean))
@@ -15965,7 +15988,7 @@ function ttWilsonCompletedLessonSummary(group, lesson, plan) {
   return [
     wrapUp.note ? `Teacher notes: ${wrapUp.note}` : "",
     attendance.length ? `Attendance: ${present.length}/${attendance.length} present${absent.length ? `; absent: ${absent.join(", ")}` : ""}` : "",
-    `Saved evidence: ${wrapUp.chartRecordCount ?? evidence.chart.length} chart record(s); ${(wrapUp.dictationMissCount ?? evidence.dictation.length) + (wrapUp.encodingMarkCount ?? evidence.encoding.length)} Section 6-8 mark(s).`,
+    `Saved evidence: ${lesson.individualStudentId ? evidence.chart.length : wrapUp.chartRecordCount ?? evidence.chart.length} chart record(s); ${lesson.individualStudentId ? evidence.dictation.length + evidence.encoding.length : (wrapUp.dictationMissCount ?? evidence.dictation.length) + (wrapUp.encodingMarkCount ?? evidence.encoding.length)} Section 6-8 mark(s).`,
     observedItems.length ? `Observed/missed items: ${observedItems.join(", ")}` : "",
     wrapUp.recommendation ? `Next step: ${wrapUp.recommendation}` : ""
   ].filter(Boolean).join("\n");
@@ -15973,9 +15996,9 @@ function ttWilsonCompletedLessonSummary(group, lesson, plan) {
 
 function ttWilsonCompletedLessonNotes(group, lesson, plan) {
   if (plan?.status !== "Complete") return "";
-  const evidence = ttTodaysLessonData(group, lesson);
+  const evidence = ttWilsonEvidence(group, lesson, plan);
   const studentName = (record) => record?.student || "Group";
-  const students = uniqueWords(ttTeachingStudents(group, lesson?.scheduledDate).concat(
+  const students = uniqueWords(ttWilsonStudents(group, lesson, plan).concat(
     evidence.chart.concat(evidence.dictation, evidence.encoding).map(studentName)
   ));
   const chartLines = students.flatMap((student) => evidence.chart
@@ -16067,16 +16090,16 @@ function ttWilsonLessonPlanData(group, skill, lesson, plan, savedDate) {
   const section3VocabularyWord = (section3Current || section3Review || []).find(Boolean) || "";
   const text = {
     "DATE": date,
-    "Lesson Number": lessonNumber ? String(lessonNumber) : "",
-    "Student Name/Group": ttTeachingStudents(group, lesson?.scheduledDate).join(", "),
+    "Lesson Number": lessonNumber ? String(lessonNumber)+(lesson.individualStudentId?"i":"") : "",
+    "Student Name/Group": ttWilsonStudents(group, lesson, plan).join(", "),
     "Substep": skill.id,
     "CONCEPTS TO WEAVE": concept,
-    "TROUBLE SPOTS": ttWilsonTroubleSpots(group, lesson),
+    "TROUBLE SPOTS": lesson.individualStudentId ? (lesson.sectionTwoLastMissedWords || []).join(", ") : ttWilsonTroubleSpots(group, lesson),
     "1 SQD Vowels": sounds.vowels,
     "1 SQD CONSONANTS": sounds.consonants,
     "1 SQD WELDED": sounds.welded,
     "1 SQD ADD TO NOTEBOOK": ttJoinLines(notebookItems),
-    "1 SQD DRILL LEADER IF GROUP": ttTeachingStudents(group, lesson?.scheduledDate).join(", "),
+    "1 SQD DRILL LEADER IF GROUP": ttWilsonStudents(group, lesson, plan).join(", "),
     "2 REVIEW CONCEPTS": `Review ${lesson.planningSelections?.section2?.reviewSubstep || priorSubstep(skill.id)} and trouble patterns.`,
     "2 REVIEW WORDS": ttJoinLines((lesson.sectionTwoReviewWords || []).concat(lesson.sectionTwoLastMissedWords || [])),
     "2 CURRENT CONCEPTS": concept,
@@ -16088,7 +16111,7 @@ function ttWilsonLessonPlanData(group, skill, lesson, plan, savedDate) {
     "3 WC HIGH FREQUENCY WORDS": ttJoinWords(hfwWordsForSubstep(skill.id, lesson)),
     "4 WR Practice Page": lesson.wordlistPageNumber || "",
     "4 WR Charting Page": lesson.wordlistPageNumber || "",
-    "4 WR Errors": ttWilsonChartingMisses(group, lesson),
+    "4 WR Errors": ttWilsonChartingMisses(group, lesson, plan),
     "4 WR Activity": `Chart ${level} ${lesson.chartHalf || "bottom"} half. Goal: 12/15 accurate; 14/15 fluency; 12/15 in 35 sec for automaticity.`,
     "5 SR Student Reader Page": lesson.sentencePageNumber || "",
     "5 SR Errors": "Mark missed words and notes during sentence reading.",
@@ -16256,9 +16279,9 @@ function ttWilsonTroubleSpots(group, lesson) {
   return [...new Set(trouble)].filter(Boolean).join(", ") || lesson.teacherMove || "";
 }
 
-function ttWilsonChartingMisses(group, lesson) {
+function ttWilsonChartingMisses(group, lesson, plan) {
   const today = new Date().toISOString().slice(0, 10);
-  const records = (appState.masterRecords || [])
+  const records = lesson.individualStudentId ? ttWilsonEvidence(group,lesson,plan).chart : (appState.masterRecords || [])
     .filter((record) => record.groupId === group.id)
     .filter((record) => record.substep === lesson.substep)
     .filter((record) => String(record.wordlistPage) === String(lesson.wordlistPageNumber || ""))

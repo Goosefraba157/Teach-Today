@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added versioned private draft preflight, per-student PDF scoping and detection of notes-only revisions.
+
 - Added compact decoding evidence and calendar-aware guidance to individual previews.
 
 - Compact student buttons replace both recommendation student dropdowns. Home previews a matching Mr. Fig lesson or the app draft with one tap. A small dot marks available Mr. Fig previews.

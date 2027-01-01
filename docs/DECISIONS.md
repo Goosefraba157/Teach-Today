@@ -6,6 +6,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Active version
 
+- For each requested Mr. Fig update, first retain the previous private bundle. Use node scripts/fig-drafts.cjs with a fresh private Stage export, candidate inbox, existing private output folder and ISO date. Verify the new timestamped JSON and version-named fillable PDFs in a new unshared Drive folder under Mr. Fig Recommendations before delivering a revised inbox. Preserve unrelated current recommendations and historical files. This is an assistant delivery step. Stage only reads the inbox and saves official Planned and Completed PDFs when taught.
+
 - Base planning on linked Section 4 scores, one latest per lesson. Track Section 8 separately. Use AB pages plus one available N transfer check with extra N pages as retries and a usual three-lesson floor. Estimate two books from the first charted substep in the active year. Dates use the traditional district calendar and recorded group closures. No automatic promotion.
 
 - **Decision:** Continue V1 as the active product and preserve its visual design.

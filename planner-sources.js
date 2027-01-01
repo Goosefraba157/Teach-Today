@@ -116,7 +116,7 @@
             const number = nextNumber(group);
             const key = JSON.stringify([mode,number,context]);
             const state = (!reset && store().get(key)) || seed(result,source,key);
-            state.source ||= {original:JSON.stringify(source.selection),reason:source.reason,notes:source.values,
+            state.source ||= {original:JSON.stringify([source.selection,source.reason,source.values]),reason:source.reason,notes:source.values,
               half:source.selection.half,page:source.selection.page};
             active = {draft:state.draft,key,number,evidence:context,studentId:group.studentIds[name],...state.source};
             restore(state);
@@ -197,7 +197,7 @@
     newer.hidden = true;
     if (!active || !valid(active)) return;
     const incoming = api.incoming(appState,active.evidence);
-    if (incoming?.selection && JSON.stringify(incoming.selection) !== active.original) {
+    if (incoming?.selection && JSON.stringify([incoming.selection,incoming.reason,incoming.values]) !== active.original) {
       newer.hidden = false;
       driveStatus.textContent += " A different lesson is available. Your edits are still here.";
     }
@@ -299,13 +299,16 @@
     }
     add(trend,"span","AB avg "+(m.average==null?"—":+m.average.toFixed(1)+"/15"));
     add(trend,"span","AB "+m.done+"/"+m.total+" · N "+m.nDone+"/"+m.n,"src-coverage");
-    add(panel,"div",[m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
+    const improvement=m.rows.length>1&&m.rows.at(-1).correct===15&&m.proof.examples.length?"Latest 15/15 · earlier ":"";
+    add(panel,"div",[improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
     const details=add(panel,"details");
-    add(details,"summary",[m.action,m.estimate].filter(Boolean).join(" · "));
+    add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
     add(panel,"div",m.projection+" · "+m.pace,"src-goal");
     add(details,"div",m.counts+" · "+m.rows.length+" charted in this substep");
     add(details,"div",m.stats);
     add(details,"div",m.baseline);
+    if(m.previousEstimate) add(details,"div","At the earlier average, roughly "+m.previousEstimate+" lessons to the goal. This comparison may omit uncharted work or leave pages uncovered.");
+    add(details,"div","Keep time pressure separate from accuracy. If the next check is below 12, review the misses before a teacher decision.");
     add(details,"div","One latest score per linked lesson. Full = chart + assessed real-word spelling. Use 12/15 AB average, finish AB and pass one available N check. Allow three lessons unless you decide otherwise. Extra N pages are for retries.");
     add(details,"div","Two books from the first chart this year. The estimate uses one lesson per AB page plus one available N check, minimum three per substep. Earlier averages reflect charted lessons only.");
     if(m.dates) add(details,"div","Dallas ISD traditional · Mon–Thu through May 26 · "+m.dates.blocked+" days held out for breaks, weather reserves or recorded closures. Campus testing must be marked in Attendance.");

@@ -182,7 +182,7 @@ const APP_SHELL = [
   "./planner-evidence.js?v=1",
   "./planner-sources.js?v=3",
   "./planner-sources.css?v=3",
-  "./teach-today.js?v=20270101-sources-1",
+  "./teach-today.js?v=20270101-evidence-1",
   "./card-motion.js",
   "./card-motion.css",
   "./card-motion.js?v=20261031-card-motion-1",
