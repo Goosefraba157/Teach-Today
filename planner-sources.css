@@ -25,3 +25,7 @@
 #ttQuickPlanner[data-individual] .planner-picker header strong{min-width:94px}
 #ttQuickPlanner[data-individual] .s8-real-slots{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
 #ttQuickPlanner[data-individual] .planner-concept-btn{white-space:normal;overflow-wrap:anywhere}
+#ttSources .src-student{margin-top:8px;gap:6px}
+#ttSources .src-student button{min-height:36px;padding:6px 12px;border-radius:20px;line-height:1.2}
+#ttSources .src-student button[data-ready]::before{content:"";display:inline-block;width:7px;height:7px;background:#149078;border-radius:50%;margin-right:6px;vertical-align:middle}
+#ttSources .src-student button[aria-pressed=true]::before{background:white}
