@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Published the compact planner and evidence view in 9831425. Verified Stage, browser, script, CSS and offline cache responses.
+
 - Added versioned private draft preflight, per-student PDF scoping and detection of notes-only revisions.
 
 - Added compact decoding evidence and calendar-aware guidance to individual previews.

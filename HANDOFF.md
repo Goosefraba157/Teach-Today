@@ -9,6 +9,8 @@
 
 2027-01-01
 
+- Original #42 and #40 released through #41 a753a0a and #43 9831425. Pages run 53109050549 succeeded and all eight live resources, including native entry, matched the tested build. 275 automated tests passed and student-scoped evidence verified in isolated Chrome. No Firebase or native migration. Next verify on the physical Stage device during normal teaching and use the documented private preflight for future revisions.
+
 - Original #42 original/planner-evidence from b062b52. scripts/fig-drafts.cjs and tests/fig-drafts.test.js support pre-delivery private fillable PDFs and a new snapshot per revision. teach-today.js limits individual planned/completed exports to the selected learner. Updated planner timing, revision detection, HTML and cache. Current requested batch uploaded and verified privately. 275 checks, isolated previews, switching, refresh, cancellation, reopening, PDF scoping and sample visual review passed. PR #41 merged a753a0a. No Firebase or native migration. Next merge the tested evidence change, verify Pages bytes and check Stage on device.
 
 - Original #42 original/planner-evidence from b062b52 (#41). planner-evidence.js, planner-sources.js/.css, TeachToday.html, service-worker.js and tests/planner-evidence.test.js add linked evidence and DISD estimates. 273 checks passed. The earlier inbox delivery was verified and Stage shows matches, superseding pending delivery below. Publication of both changes approved after testing. No deployment or migration here. Next verify private versioned PDFs, preview UI in isolation and release sequentially.
