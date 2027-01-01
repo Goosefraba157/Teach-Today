@@ -49,6 +49,34 @@
     }
     return [...latest.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
   }
+  // A group plan alone cannot establish that this student participated.
+  function progress(state,group,id,step,records=linked(state,group,id)) {
+    const rows=records.filter(r=>r.substep===step);
+    const key=(g,p,l)=>JSON.stringify([g,p,l]);
+    const charted=new Set(rows.map(r=>key(r.groupId,r.planId,r.lessonId)));
+    const taught=new Set();
+    for(const g of state.groups||[]){
+      if(g.schoolYearId!==group.schoolYearId)continue;
+      const spelling=new Set((g.dictationAssessments||[]).filter(d=>
+        d.studentId===id && d.schoolYearId===group.schoolYearId &&
+        (!d.groupIdAtTime||d.groupIdAtTime===g.id) && d.assessmentStatus==="assessed" &&
+        d.assessedCategories?.length && (!d.substep||d.substep===step)
+      ).map(d=>key(g.id,d.planId,d.lessonId)));
+      for(const plan of g.history||[]){
+        if(!plan.id||plan.excludedFromLessonSequence||!["Taught","Complete"].includes(plan.status))continue;
+        for(const l of plan.lessons||[]){
+          if(!l.id||(l.individualStudentId&&l.individualStudentId!==id))continue;
+          const k=key(g.id,plan.id,l.id);
+          if(charted.has(k)||(l.substep===step&&(spelling.has(k)||l.individualStudentId===id)))taught.add(k);
+        }
+      }
+    }
+    const pages=rows.map(r=>{
+      const half=["top","bottom"].includes(r.chartHalf)?" "+r.chartHalf:"";
+      return r.level+" "+(Number(r.wordlistPage)>0?"p. "+r.wordlistPage:"page unknown")+half;
+    });
+    return {lessons:taught.size,charts:rows.length,pages};
+  }
   function proof(rows) {
     const buckets=new Map(),misses=[];
     for(const r of rows){
@@ -132,7 +160,7 @@
       baseline:origin+" → "+(goal||"end of indexed books")+" · "+full+" full lessons / "+all.length+" charted"+
         (rate==null?"":" · ~"+fmt(rate)+" full/week at recorded pace (~"+Math.round(rate*dates.weeks)+" more)")};
   }
-  const api={analyze,calendar,proof,linked};
+  const api={analyze,calendar,proof,linked,progress};
   if(typeof module!=="undefined")module.exports=api;
   else root.TTPlannerEvidence=api;
 })(globalThis);

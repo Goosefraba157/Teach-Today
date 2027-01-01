@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
+
 - Added history-first lesson planning and private versioned Markdown journals.
 
 - Removed planner and draft labels from offline lesson PDF fields and filenames. Tested clean fields and retained teaching notes.

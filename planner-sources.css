@@ -40,3 +40,6 @@
 #ttSources .src-evidence details div{margin:5px 0;color:#42576a}
 #ttSources .src-evidence summary{color:#08695f;cursor:pointer;padding:4px 0;font-weight:700}
 #ttSources .src-goal{border-top:1px solid #e1edea;padding-top:5px;color:#314d66;font-size:12px}
+#ttSources .src-progress{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;padding:8px 11px;background:#fff;border-left:4px solid #087568;border-radius:8px;color:#163c49;font-variant-numeric:tabular-nums}
+#ttSources .src-progress span{font-weight:750;background:#dff5ef;color:#06584e;border-radius:6px;padding:2px 8px}
+#ttSources .src-progress div{flex-basis:100%;font-size:14px;font-weight:600;overflow-wrap:anywhere}

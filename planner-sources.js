@@ -306,7 +306,27 @@
     const line = document.createElement("div");
     line.className = "src-date";
     line.append(heading,date);
-    info.append(line,document.createTextNode(active.reason));
+    info.append(line);
+    const evidenceApi=window.TTPlannerEvidence;
+    if(evidenceApi?.progress){
+      const step=ttPlannerDraft.substep;
+      const totals=evidenceApi.progress(appState,group,active.studentId,step);
+      const brief=document.createElement("div");
+      brief.className="src-progress";
+      const label=document.createElement("strong");
+      label.textContent="Substep "+step;
+      brief.append(label);
+      for(const [n,unit] of [[totals.lessons,"lesson"],[totals.charts,"charting"]]){
+        const count=document.createElement("span");
+        count.textContent=n+" "+unit+(n===1?"":"s");
+        brief.append(count);
+      }
+      const pages=document.createElement("div");
+      pages.textContent=totals.pages.length?"Charted   ·   "+totals.pages.join("   ·   "):"No recorded chartings yet";
+      brief.append(pages);
+      info.append(brief);
+    }
+    info.append(document.createTextNode(active.reason));
     if(mode==="logos"){
       const note=document.createElement("div"),batch=batches.get(appState),item=active;
       note.textContent="Local Logos draft · Open the private JSON from Drive for journal notes.";
@@ -372,6 +392,7 @@
     add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
     add(panel,"div",m.projection+" · "+m.pace,"src-goal");
     add(details,"div",m.counts+" · "+m.rows.length+" charted in this substep");
+    add(details,"div","Lessons count taught or completed individual lessons and group lessons with a student chart or assessed spelling. Chartings show the latest score per lesson, oldest first, including charts in open lessons.");
     add(details,"div",m.stats);
     add(details,"div",m.baseline);
     if(m.previousEstimate) add(details,"div","At the earlier average, roughly "+m.previousEstimate+" lessons to the goal. This comparison may omit uncharted work or leave pages uncovered.");

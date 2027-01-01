@@ -46,3 +46,29 @@ test("proof only uses recorded responses for the correct half",()=>{
  assert.doesNotMatch(p.examples[1],/→/);
  assert.match(p.pattern,/2 missed/);
 });
+test("brief separates taught lessons, open chartings, revisions and repeat pages",()=>{
+ const {group,state,record}=setup();
+ const {progress}=require("../planner-evidence");
+ const read=()=>progress(state,group,"x","1.6");
+ record(1,"AB",11);record(2,"AB",12);record(3,"N",14);
+ const [first,repeat,last]=state.masterRecords;
+ Object.assign(first,{chartHalf:"top"});
+ Object.assign(repeat,{wordlistPage:1,chartHalf:"bottom"});
+ state.masterRecords.push({...first,correct:14},{...last,studentId:"y"});
+ group.history[0].status="Taught";group.history[1].status="Complete";
+ group.history[2].status="In progress";
+ assert.deepEqual(read(),{lessons:2,charts:3,pages:["AB p. 1 top","AB p. 1 bottom","N p. 3"]});
+ group.history[1].excludedFromLessonSequence=true;
+ group.history[2].status="Test";
+ assert.deepEqual(read(),{lessons:1,charts:1,pages:["AB p. 1 top"]});
+ assert.deepEqual(progress(state,group,"x","2.1"),{lessons:0,charts:0,pages:[]});
+});
+test("brief requires student evidence for group work and ignores proposed individual lessons",()=>{
+ const {group,state}=setup();
+ const {progress}=require("../planner-evidence");
+ for(const [id,student,status] of [["a","x","Complete"],["b","y","Complete"],["c","x","Saved"],["d",null,"Taught"],["e",null,"Complete"]])
+   group.history.push({id,status,lessons:[{id,substep:"1.6",individualStudentId:student}]});
+ const spelling={studentId:"x",schoolYearId:group.schoolYearId,planId:"d",lessonId:"d",assessmentStatus:"assessed",assessedCategories:["5 real words"]};
+ group.dictationAssessments=[spelling,spelling,{...spelling,lessonId:"e",planId:"e",assessmentStatus:"unassessed"}];
+ assert.deepEqual(progress(state,group,"x","1.6"),{lessons:2,charts:0,pages:[]});
+});
