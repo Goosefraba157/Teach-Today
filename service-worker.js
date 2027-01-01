@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2027-01-01-substep-1";
+const CACHE_NAME = "teach-today-offline-v2027-01-01-extra-drafts-1";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -178,6 +178,9 @@ const APP_SHELL = [
   "./DeveloperDashboard.html",
   "./DeveloperDataDiagnostic.html",
   "./TeachToday.html",
+  "./extra-draft-inbox.js?v=1",
+  "./extra-drafts.js?v=1",
+  "./extra-drafts.css?v=1",
   "./recommended-next.js?v=5",
   "./planner-evidence.js?v=2",
   "./logos-planner.js?v=3",

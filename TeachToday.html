@@ -447,12 +447,18 @@
       </aside>
       <header class="home-head">
         <div><h2>Plan Today</h2><span>Choose a group to continue.</span></div>
+        <button id="extra-open" type="button" aria-haspopup="dialog" hidden>Extra drafts</button>
       <div class="home-school-year-bar" aria-label="School year view">
         <label for="ttHomeSchoolYear">School year</label>
         <select id="ttHomeSchoolYear"></select>
         <span id="ttHomeSchoolYearStatus"></span>
       </div>
       </header>
+      <div id="extra-alert" hidden>
+        <strong role="status"></strong>
+        <button type="button" id="extra-view">View</button>
+        <button type="button" id="extra-later">Later</button>
+      </div>
       <div id="ttHomeDataPanels" class="shared-data-panels home-data-panels"></div>
       <div id="ttHomeGroups" class="home-groups"></div>
       <section id="ttHomeContinuity" class="home-continuity" aria-live="polite" hidden></section>
@@ -1205,6 +1211,25 @@
 
     <button id="ttAttendanceReminder" class="attendance-reminder" type="button" hidden></button>
 
+    <dialog id="extra-panel" aria-labelledby="extra-title">
+      <header>
+        <div><h2 id="extra-title">Extra drafts</h2>
+          <p>Read only · Your current lesson and recommendations stay as they are.</p>
+        </div>
+        <button type="button" id="extra-close" autofocus>Close</button>
+      </header>
+      <div class="extra-tools">
+        <button type="button" id="extra-check" hidden>Check Drive</button>
+        <label id="extra-import" hidden>Open from Drive or Files<input type="file" accept=".json,application/json"></label>
+        <p role="status" id="extra-status"></p>
+      </div>
+      <div role="tablist" aria-label="Suggestions by planner">
+        <button type="button" role="tab" id="extra-Original" aria-controls="extra-items">Original</button>
+        <button type="button" role="tab" id="extra-Logos" aria-controls="extra-items">Logos</button>
+      </div>
+      <div id="extra-items" role="tabpanel" tabindex="0"></div>
+    </dialog>
+
     <!-- ===== LOGIN SCREEN ===== -->
     <div id="ttLoginScreen" class="tt-login-screen">
       <div class="tt-login-bg-rings" aria-hidden="true"></div>
@@ -1333,6 +1358,9 @@
     <script src="intro-42.js?v=20261027-intro42-3"></script>
     <script src="dictation-word-errors.js?v=20261222-precision-touch-1"></script>
     <script src="section4-response-pilot.js?v=20261222-precision-touch-1"></script>
+    <link rel="stylesheet" href="extra-drafts.css?v=1">
+    <script src="extra-draft-inbox.js?v=1"></script>
+    <script src="extra-drafts.js?v=1"></script>
     <link rel="stylesheet" href="planner-sources.css?v=4">
     <script src="recommended-next.js?v=5"></script>
     <script src="planner-evidence.js?v=2"></script>
