@@ -1,0 +1,48 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {calendar,analyze,proof}=require("../planner-evidence");
+const cal=require("../attendance-calendar");
+function setup(){
+  const group={id:"group",schoolYearId:"2026-2027",history:[]};
+  const state={groups:[group],masterRecords:[]};
+  const p={t:Array(15),b:Array(15)};
+  const bank={"1.6":{AB:{1:p,2:p,3:p},N:{4:p,5:p}},"2.1":{AB:{1:p}},"3.6":{AB:{1:p}}};
+  function record(i,level,correct){
+    group.history.push({id:"p"+i,lessons:[{id:"l"+i}]});
+    state.masterRecords.push({studentId:"x",groupId:group.id,schoolYearId:group.schoolYearId,planId:"p"+i,lessonId:"l"+i,
+      date:"2026-12-0"+i,substep:"1.6",level,wordlistPage:i,total:15,correct});
+  }
+  return {group,state,record,model:()=>analyze(state,group,"x","1.6",bank,"2027-01-01",cal)};
+}
+test("traditional dates, conditional days, campus and individual group closures",()=>{
+ const {group,state}=setup();
+ assert.deepEqual(calendar(state,group,"2027-01-01",cal),{weeks:20,next:"2027-01-06",capacity:40,blocked:10});
+ group.attendanceDayReasons={"2027-01-06":{reason:"testing"}};
+ state.attendanceSessions={group:{"2027-01-07":{status:"no-session"}}};
+ assert.equal(calendar(state,group,"2027-01-01",cal).capacity,38);
+ assert.equal(calendar(state,group,"2027-03-29",cal).next,"2027-03-30");
+ assert.equal(calendar(state,group,"2027-05-27",cal).weeks,0);
+});
+test("a rechart counts once, another student and unlinked plans cannot enter the mean",()=>{
+ const {record,state,model}=setup();
+ record(1,"AB",7);
+ const r=state.masterRecords[0];
+ state.masterRecords.push({...r,correct:13},{...r,studentId:"y"},{...r,planId:"other"});
+ record(2,"AB",15);
+ const x=model();
+ assert.deepEqual([x.rows.length,x.average,x.remaining,x.extra,x.canMove,x.full],[2,14,2,3,false,0]);
+ record(3,"AB",14);record(4,"N",10);
+ assert.equal(model().canMove,false);
+ record(5,"N",12);
+ assert.equal(model().canMove,true);
+ assert.equal(model().goal,"3.6");
+});
+test("proof only uses recorded responses for the correct half",()=>{
+ const p=proof([{chartHalf:"top",substep:"1.6",wordlistPage:3,wordRecords:[
+   {word:"cats",said:"cat",correct:false,section:"top"},{word:"foxes",correct:false,section:"top"},
+   {word:"dog",said:"dig",correct:false,section:"bottom"}]}]);
+ assert.equal(p.examples.length,2);
+ assert.match(p.examples[0],/cats → cat/);
+ assert.doesNotMatch(p.examples[1],/→/);
+ assert.match(p.pattern,/2 missed/);
+});

@@ -6,6 +6,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Active version
 
+- Base planning on linked Section 4 scores, one latest per lesson. Track Section 8 separately. Use AB pages plus one available N transfer check with extra N pages as retries and a usual three-lesson floor. Estimate two books from the first charted substep in the active year. Dates use the traditional district calendar and recorded group closures. No automatic promotion.
+
 - **Decision:** Continue V1 as the active product and preserve its visual design.
 - **Reason:** V1 already has the strongest working teacher-to-lesson-to-presenter experience and has been tested with students.
 - **Boundary:** `/v2/` remains intact but paused. Its ideas may be reviewed later; it is not the active route.
