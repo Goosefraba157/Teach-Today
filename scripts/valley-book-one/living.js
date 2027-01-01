@@ -32,7 +32,7 @@ function pocket(){
  const entries=Object.entries(p.words||{}).filter(([w])=>/^[a-z]{2,20}$/.test(w));
  const ready=entries.filter(([,r])=>r.easy).length;
  const list=entries.map(([w,r],i)=>({w,r,i})).sort((a,b)=>Number(a.r.easy)-Number(b.r.easy)||a.r.tries-b.r.tries);
- return page('<small>Field journal · My words</small><h1>My word collection</h1><p>'+(list.length?ready+' of '+list.length+' feel easier. Try one aloud before you listen.':'Collect a word from a clue or try a story word below.')+'</p><div class="wordShelf">'+list.map(({w,r,i})=>button('review'+i,w+'<small>'+(r.easy?'Feels easier':r.tries?'Try again':'New')+'</small>','light')).join('')+'</div><h3>Story words</h3><div class="row">'+book.map((b,i)=>button('saveWord'+i,b.word)).join('')+'</div>'+button('map','Back to map'))
+ return page('<small>Field journal · My words</small><h1>My word collection</h1><p>'+(list.length?ready+' of '+list.length+' feel easier. Try one aloud before you listen.':'Collect a word from a clue or try a story word below.')+'</p><div class="wordShelf">'+list.map(({w,r,i})=>button('review'+i,w+'<small>'+r.tries+' turns · '+(r.easy?'Feels easier':r.tries?'Try again':'New')+'</small>','light')).join('')+'</div><h3>Story words</h3><div class="row">'+book.map((b,i)=>button('saveWord'+i,b.word)).join('')+'</div>'+button('map','Back to map'))
 }
 let reviewing='',echoIndex=0;
 function wordPractice(){
@@ -42,7 +42,7 @@ function wordPractice(){
  const art=scene>=0?fieldArt(scene):'<div class="wordScene" role="img" aria-label="Story location" style="--crop:'+cropCoda(Math.max(0,i))+'"></div>';
  const groups=labReader.colors(reviewing);
  const tiles=groups.map(([part,color])=>'<span class="soundBit '+color+'">'+part+'</span>').join('');
- return page('<div class="fieldSplit reviewWord">'+art+'<section class="stack"><small>My words · '+r.tries+' turns</small><h1 class="echoText">'+(tiles||reviewing)+'</h1><p id="wordTip" role="status">Read the word aloud. Hear Rowan say it, then try it again.</p>'+button('hearWord','Hear “'+reviewing+'”','gold')+'<h3>How did it feel?</h3><div class="row">'+button('againWord','Practice later','light')+button('easyWord','Feels easier')+'</div>'+button('pocket','All words','light')+'</section></div>')
+ return page('<div class="fieldSplit reviewWord">'+art+'<section class="stack"><small>My words · '+r.tries+' turns'+(r.source!=null?' · 1.'+(r.source+3)+' '+skills[r.source]:'')+'</small><h1 class="echoText">'+(tiles||reviewing)+'</h1><p id="wordTip" role="status">Read the word aloud. Hear Rowan say it, then try it again.</p>'+button('hearWord','Hear “'+reviewing+'”','gold')+'<h3>How did it feel?</h3><div class="row">'+button('againWord','Practice later','light')+button('easyWord','Feels easier')+'</div>'+button('pocket','All words','light')+'</section></div>')
 }
 function echoPage(){
  const lines=deckFor(current)[3],line=lines[echoIndex];

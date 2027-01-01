@@ -10,7 +10,7 @@ function rewards(){
   lessons+=(r.lab?10:0)+5*new Set(r.steps||[]).size
  }
  const games=new Set((p.stamps||[]).map(k=>k.replace(/^(\d)-2$/,'$1-1')));
- return {reading,lessons,proof,practice:games.size*5,missions:new Set(gems()).size*10,
+ return {reading,lessons,proof,practice:games.size*5+5*(p.coached||[]).length,missions:new Set(gems()).size*10,
   discoveries:5*(p.secrets||[]).length+10*(p.gemWins||[]).length,Rowan:10*(p.trials||[]).length,places:5*(p.places||[]).length}
 }
 function grant(group,key){
@@ -113,7 +113,7 @@ function coda(action,index,tools){
    bell(1);
    get('.moonSea').innerHTML='<small>One last message</small><h2>“Rowan, when you find me, please don’t tell me who I grow up to be.”</h2><p>Behind me, a small voice says my name.</p><div>'+extras()+'</div>';
    const ready=homeReady();
-   get('.moonSea div').insertAdjacentHTML('afterbegin',btn('buildHome',ready?'Finish Rowan’s home':'House checklist','gold'));
+   get('.moonSea div').insertAdjacentHTML('afterbegin',btn('buildHome',ready?'Visit Rowan’s home':'House checklist','gold'));
    get('[data-g=buildHome]').onclick=()=>leave(ready?'housewarming':'checklist');
    links()
   }

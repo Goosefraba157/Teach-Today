@@ -4,7 +4,7 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2027-01-01
 
-- Logos #47 separated independent logs and native completion, added resume checkpoints and distinct teacher counts.
+- Logos #47 added native progress, exact activity resume, separate self-reports, teacher counts, Today, Teach Rowan and the four-lesson cottage with optional Golden Shell.
 
 ## 2026-12-29
 

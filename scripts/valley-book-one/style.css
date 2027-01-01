@@ -746,3 +746,38 @@ details.howTo{margin:0 auto 12px;padding:0;max-width:580px;background:transparen
 .cottageEdition.sceneBook1{--picture:url(hd2.jpg)}
 .cottageEdition.sceneBook2{--picture:url(hd0.jpg)}
 .cottageEdition.sceneBook3{--picture:url(hd3.jpg)}
+.dayCard{width:min(990px,100%);background:var(--paper);border-radius:28px;border:3px solid #eab75c;box-shadow:0 16px 55px #10232888;overflow:hidden;display:grid;grid-template-columns:45% 55%;color:var(--sea)}
+.dayCard .stack{padding:clamp(22px,4vw,60px);align-content:center}
+.dayCard h1{font:600 clamp(36px,4vw,60px)/1.04 Georgia;margin:6px 0}
+.dayCard p{font:22px/1.45 Georgia;margin:5px 0 15px}
+.dayCard small{color:#794319}
+.dayArt{min-height:420px;position:relative;background-size:cover;background-position:center}
+.dayArt i{position:absolute;bottom:1%;right:4%;width:55%;aspect-ratio:1;background:url(foxwalk.png) left bottom/300% 200%;filter:drop-shadow(0 6px 7px #32190888)}
+:root:not([data-calm]) .dayArt i{animation:foxHello 8s steps(1,end) infinite}
+@keyframes foxHello{0%,87%{background-position:0 100%}64%{background-position:50% 100%}68%{background-position:100% 100%}}
+@media(max-width:760px){.dayCard{display:block}.dayArt{min-height:220px}.dayArt i{width:175px}}
+:root:not([data-calm]) .labFrame iframe{animation:openLeaf .55s ease-out;transform-origin:left}
+@keyframes openLeaf{from{transform:perspective(1300px) rotateY(-9deg);opacity:.45}}
+.map .siteWork{width:7%;background:radial-gradient(ellipse at 50% 80%,#ffdf77aa,transparent 55%)}
+.map .siteWork:before{content:"";position:absolute;inset:0;background:url(mini31.png) center/contain no-repeat;clip-path:inset(74% 0 0)}
+.map .build2:before{clip-path:inset(55% 0 0)}
+.map .build3:before{clip-path:inset(30% 0 0)}
+.den .spark.sealed{background:#33291bbd;box-shadow:none}
+.den .spark.sealed:before{animation:none;opacity:.55;transform:scale(.55)}
+.mantel,.spines{display:flex;align-items:center;justify-content:center;gap:12px}
+.mantel{margin-bottom:8px;flex-wrap:wrap}
+.mantel>div+div{color:#756045;letter-spacing:3px}
+.mantel .lit{color:#ffdc75;text-shadow:0 0 9px orange}
+.spines{align-items:end;gap:3px;border-bottom:5px ridge #c38449}
+.spines i,.spines .spine{height:49px;width:26px;background:#f7d78d20;border:1px solid #fad28266;border-radius:5px;padding:0}
+.spines .spine{background:linear-gradient(90deg,#54221d,#a14023,#70311a);border:1px solid gold;box-shadow:inset 0 4px #bd792e,inset 0 -4px #bd792e}
+.spine span{font-size:0}
+.spine span:before{content:"✦";font-size:18px;color:#ffe898}
+.spines .spine:nth-child(even){background:#176151;height:56px}
+.shellPrize{text-align:center;filter:drop-shadow(0 7px 9px #b97a2544)}
+.dayStage{display:grid;place-items:center;background:linear-gradient(#112f30aa,#17191688),var(--land) center/cover}
+.dayStage .dayCard{margin:auto}
+.lessonTiles button.light{font:bold clamp(23px,3.3vw,44px) Georgia;padding:9px 13px;border-radius:12px}
+.lessonTiles button.hit{opacity:1;background:#bcf2cc;outline:3px solid #156756}
+.dayArt.delighted i{animation:none!important;background-position:100% 100%}
+.dayStage button[hidden]{display:none}

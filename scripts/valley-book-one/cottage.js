@@ -19,15 +19,32 @@ function hearthSteps(){
   [p.finalRead,'collection','Rowan and the Silent Bell','Whole book · Lift the note']
  ]
 }
-const homeReady=()=>hearthSteps().every(([done])=>done);
+const homeReady=()=>book.every((_,i)=>missionDone(record(i)));
+const shellEarned=()=>hearthSteps().every(([done])=>done);
+function keepsakeKey(i){
+ if(user===previewSlot||p.keepsakes?.includes(i))return '';
+ return ['',book.some((_,j)=>record(j).side)?'':'Read a side tale',gems().length?'':'Play a Valley mission',
+  p.finalRead?'':'Read Rowan’s whole book',book.every((_,j)=>record(j).side)?'':'Read all four side tales',
+  p.gemWins?.length?'':'Solve a story gem',p.gemWins?.length===4?'':'Solve four story gems'][i]
+}
+function mantel(){
+ const books=book.map((b,i)=>record(i).side?button('sideQuest'+i,'<span>'+pinNames[i]+'</span>','spine'):'<i></i>').join('');
+ const stars=quests.map((_,i)=>'<span class="'+(gems().includes(i)?'lit':'')+'">✦</span>').join('');
+ return '<div class="mantel"><div class="spines">'+books+'</div><div aria-label="'+gems().length+' stars">'+stars+'</div>'+
+ (shellEarned()?button('shellPrize','Golden Shell','gold'):button('checklist','Discoveries'))+'</div>'
+}
+function trophy(){
+ return page('<small>Blossom Valley · 22 discoveries</small><div class="shellPrize"><svg viewBox="0 0 220 182" width="205" aria-label="Golden Shell trophy" role="img"><defs><linearGradient id="g"><stop stop-color="#ae5519"/><stop offset=".42" stop-color="#fff7a9"/><stop offset="1" stop-color="#e48b17"/></linearGradient></defs><g fill="url(#g)" stroke="#8c4718" stroke-width="2">'+Array.from({length:9},(_,j)=>'<path transform="rotate('+((j-4)*15)+' 110 126)" d="M109 131 Q75 32 96 22 Q110 8 124 22 Q145 32 111 131Z"/>').join('')+'<circle cx="110" cy="127" r="16"/><path d="M85 138H135L160 161H60Z"/></g></svg></div><h1>The Golden Shell</h1><p>Rowan held the shell to her ear. Nine bells rang out, one for each star. Then a tenth bell answered from across the sea.</p>'+button('den','Return to the star room','gold'))
+}
 function checklist(){
  const steps=hearthSteps(),left=steps.filter(([done])=>!done);
- return page('<small>Building Rowan’s home · '+(steps.length-left.length)+' / '+steps.length+'</small><h1>'+(left.length?'One plank at a time':'The last step is in place')+'</h1>'+
- (left.length?'<p>Finish the stories, missions and gem puzzles. Read Rowan’s whole book and lift the note in the sand.</p>':button('housewarming','Visit Rowan’s home','gold'))+
+ return page('<small>Golden Shell · '+(steps.length-left.length)+' / '+steps.length+'</small><h1>'+(homeReady()?'The star room':'One plank at a time')+'</h1>'+
+ (homeReady()?button('housewarming','Visit Rowan’s home','gold'):'<p>Finish four main lessons to open the cottage. You’ve finished '+count()+' of 4.</p>')+
+ (left.length?'<p>Optional treasures · Side tales fill the shelf. Missions light stars. Gem puzzles open keepsakes. Read Rowan’s whole book for the last note.</p>':button('shellPrize','Claim the Golden Shell','gold'))+
  '<div class="list">'+left.map(([,a,title,kind])=>count()<4&&(/^(relic|collection)/.test(a))?'<span>'+title+' · Find all four pages first</span>':button(a,kind+' · '+title,'light')).join('')+'</div>'+button('map','Map'))
 }
 function cabinPin(){
- return homeReady()?button('cabin','<span>Rowan’s home</span>','cabinPin'):''
+ return homeReady()?button('cabin','<span>Rowan’s home</span>','cabinPin'):count()?button('checklist','<span>'+['','Clearing','Timber','Roof beams'][count()]+' · '+count()+'/4</span>','cabinPin siteWork build'+count()):''
 }
 function housewarming(){
  return '<section class="hearth"><header>'+button('map','‹ Map')+(user===previewSlot?button('pick','Exit God Mode'):'')+'</header>'+
@@ -61,16 +78,16 @@ function follow(){
 }
 function inspectSpot(i,open=false){
  labReader.stop();focusSpot=i;
- const found=p.keepsakes||[],total=treasures.length;
+ const found=p.keepsakes||[],total=treasures.length,locked=i>=0?keepsakeKey(i):'';
  const [,,label,verb,title,text]=treasures[i]||[];
  const hint=found.length===total?'A slip of paper falls from the ceiling. “Pack two cups. The tide turns at dawn.”':'Tap a glint to follow Rowan. Look inside each treasure.';
  const panel=$('.den article');
- panel.innerHTML='<small>Rowan’s keepsakes · '+found.length+' / '+total+'</small><h1>'+(i<0?'The star room':open?title:label)+'</h1>'+
- (i<0||open?'<p>'+(i<0?hint:text)+'</p>':'')+'<div class="row">'+(i>=0&&!open?button('unfold'+i,verb,'gold'):'')+
+ panel.innerHTML=(i<0?mantel():'')+'<small>Rowan’s keepsakes · '+found.length+' / '+total+'</small><h1>'+(i<0?'The star room':open?title:label)+'</h1>'+
+ (i<0||open?'<p>'+(i<0?hint:text)+'</p>':'')+'<div class="row">'+(locked?button('checklist',locked,'gold'):i>=0&&!open?button('unfold'+i,verb,'gold'):'')+
  (i>=0?button('den','Whole room'):'')+button('spot'+((i+1)%total),i<0?'Follow Rowan':'Next keepsake →',open?'gold':'')+'</div>';
  game.querySelectorAll('.spark').forEach((el,j)=>{
-  el.classList.toggle('known',found.includes(j));el.hidden=open||(i>=0&&i!==j);
-  el.dataset.a=i===j?'unfold'+j:'spot'+j
+  el.classList.toggle('sealed',!!keepsakeKey(j));el.classList.toggle('known',found.includes(j));el.hidden=open||(i>=0&&i!==j);
+  el.dataset.a=i===j?(locked?'checklist':'unfold'+j):'spot'+j
  });
  addCardReader(panel.querySelector('.row'),panel,'h1,p');follow();
  panel.querySelector('h1').tabIndex=-1;panel.querySelector('h1').focus({preventScroll:true})
@@ -82,10 +99,12 @@ function cottageAction(a,n){
  }
  if(a==='checklist'){paint(a);return true}
  if(!homeReady())return false;
+ if(a==='shellPrize'&&shellEarned()){paint('trophy');return true}
  if(a==='cabin'){approach([.355,.735,.695,.846],()=>paint('housewarming'));return true}
  if(a==='housewarming'||a==='den'){paint(a);return true}
  if(view==='den'&&a.startsWith('spot')){inspectSpot(n);return true}
  if(view==='den'&&a.startsWith('unfold')){
+  if(keepsakeKey(n))return true;
   grant('keepsakes',n);
   inspectSpot(n,true);return true
  }

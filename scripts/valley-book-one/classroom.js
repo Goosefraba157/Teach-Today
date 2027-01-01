@@ -68,7 +68,7 @@ function checkpointBridge(port,launch){
   const state={phase:phase(),stage,page,line:lineIndex,task,furthest,tries,solved:[...solved],
    found:[...foundWords],rings:[...circled],bonus:[...bonusFound],bonusOn,modelUses,
    seen:[...seen],hidden:[...hiddenScenes],movie,colors,guided,score,earned:[...earned],
-   used:selected(),ready,layout:get('viewSize').value,mode:readChoice};
+   suffix:!!document.querySelector("#activity .suffixTap.ring"),used:selected(),ready,layout:get('viewSize').value,mode:readChoice};
   const signature=JSON.stringify([state,metrics]);
   if(signature===last)return;
   last=signature;port.postMessage({event:'progress',version:1,id,attempt,contentVersion,state,metrics})
@@ -89,6 +89,7 @@ function checkpointBridge(port,launch){
    enterReader();
    if(s.phase==='practice'){
     openCheck();
+    if(s.suffix)document.querySelector('#activity .suffixTap')?.click();
     // Partial sequences keep their native private index. Restore that index
     // with audio suppressed before attaching observation or award hooks.
     if(s.used&&(task<huntStep||task>=scoopStart&&task<questionStart)){
@@ -138,4 +139,66 @@ function checkpointBridge(port,launch){
  new MutationObserver(update).observe(next,{attributes:true,attributeFilter:['hidden','disabled']});
  new MutationObserver(update).observe(get('narrate'),{attributes:true,attributeFilter:['aria-pressed']});
  publish();document.documentElement.dataset.resumed='yes'
+}
+
+function daily(){
+ const i=next()<0?p.last:next(),r=record(i);
+ const practice=view==='studio';
+ const wordButtons=Object.entries(p.words||{}).filter(([w])=>/^[a-z]{2,20}$/.test(w))
+  .map(([w,v],n)=>({w,v,n})).filter(({v})=>!v.easy).sort((a,b)=>a.v.tries-b.v.tries).slice(0,3);
+ return '<section class="page dayStage"><article class="dayCard enter"><div class="dayArt art'+[1,2,0,3][i]+'"><i></i></div><section class="stack"><small>'+
+ (practice?'Practice with Rowan':p.assigned===i?'Teacher pick':'Today’s adventure')+' · 1.'+(i+3)+'</small><h1>'+book[i].title+'</h1><p>'+
+ (r.checkpoint?'Your place is saved. '+waypoint(r)+'. ':r.steps?.length?'We’ve practiced here before. ':'')+guidance[i]+'</p>'+
+ (practice?button('coach'+i,'Teach Rowan','gold')+button('games'+i,'Play story games')+button('missions','Valley missions'):button('start'+i,r.checkpoint?'Continue my adventure':'Begin my adventure','gold'))+
+ (wordButtons.length?'<h3>One quick word?</h3><div class="row">'+wordButtons.map(({w,n})=>button('review'+n,w,'light')).join('')+'</div>':'')+
+ '<div class="row">'+(practice?button('pocket','All my words'):button('studio','Practice'))+button('map','Explore','light')+'</div>'+
+ (practice?'<details><summary>Choose a skill</summary><div class="row">'+skills.map((label,k)=>button('coach'+k,label+(p.coached?.includes(k)?' ✓':''))).join('')+'</div></details>':'')+'</section></article></section>'
+}
+function reportWords(profile){
+ const words=Object.entries(profile.words||{}).filter(([w])=>/^[a-z]{2,20}$/.test(w));
+ return words.length?'<details><summary>My words · '+words.length+'</summary>'+words.map(([w,r])=>'<p><b>'+w+'</b> · '+(r.source!=null?'From 1.'+(r.source+3)+' · ':'')+r.tries+' turns · '+(r.easy?'Feels easier':r.tries?'Practice later':'Saved')+'</p>').join('')+'</details>':''
+}
+
+// Use exactly the same group boundaries as the story games.
+let coaching;
+function coachDeck(i){
+ const focus=[/^[aeiou]$/,/^(ll|ff|all)$/,/^(am|an|all)$/,null][i];
+ return deckFor(i)[0].map(word=>{
+  const {parts,suffix}=splitCard(word,i);
+  const target=i===3?(suffix?parts.length:-1):parts.findIndex(c=>focus.test(c));
+  return {word,target,parts:suffix?[...parts,suffix]:parts}
+ }).filter(card=>card.target>=0&&card.parts.length>1)
+}
+function coachPage(){
+ const {i,cards,turn}=coaching,card=cards[turn];
+ const prompt=['Which card has the short vowel?','Which card has two l’s or two f’s?','Which sounds stay glued together?','Which card is the suffix?'][i];
+ return '<section class="page dayStage"><article class="dayCard enter"><div class="dayArt art'+[1,2,0,3][i]+'"><i></i></div><section class="stack"><small>Teach Rowan · '+skills[i]+'</small>'+
+ (card?'<h1>'+card.word+'</h1><p id="coachPrompt" role="status">'+prompt+'</p><div class="row lessonTiles">'+card.parts.map((part,k)=>button('tile'+k,part,'light')).join('')+'</div><div class="row">'+button('modelCard','Hear the word')+'<button data-a="coachNext" class="gold" hidden>Next →</button></div><small>Word '+(turn+1)+' of '+cards.length+'</small>':'<h1>Thanks, partner!</h1><p>We practiced '+cards.length+' words. Let’s look for them in our story.</p>'+button('start'+i,'Open the story','gold')+button('coach'+i,'Play again'))+button('studio','Back to practice','light')+'</section></article></section>'
+}
+function coachAction(a,n){
+ if(/^coach[0-3]$/.test(a)){
+  const cards=shuffled(coachDeck(n)).slice(0,3);
+  if(!cards.length){playValley('games'+n,n);return true}
+  coaching={cards,turn:0,i:n};paint('teach');return true
+ }
+ if(view!=='teach')return false;
+ const card=coaching.cards[coaching.turn];
+ if(!card)return false;
+ const hear=()=>labReader.play([[{text:card.word}]],{owner:game,word:true});
+ if(a==='modelCard'){hear();return true}
+ if(a.startsWith('tile')){
+  const right=n===card.target;
+  $('#coachPrompt').textContent=right?'That’s it! Now read the whole word.':guidance[coaching.i];
+  if(right){
+   $('.dayArt').classList.add('delighted');
+   game.querySelectorAll('.lessonTiles button').forEach((el,i)=>{el.disabled=true;el.classList.toggle('hit',i===n)});
+   $('[data-a=coachNext]').hidden=false;hear()
+  }
+  return true
+ }
+ if(a==='coachNext'&&!$('[data-a=coachNext]').hidden){
+  if(++coaching.turn===coaching.cards.length)grant('coached',coaching.i);
+  paint('teach');return true
+ }
+ return false
 }

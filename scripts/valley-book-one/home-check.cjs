@@ -39,7 +39,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    book.forEach((_,i)=>Object.assign(record(i),{lab:true,reads:1,side:true}));
    p.gems=quests.map((_,i)=>i);p.gemWins=relics.map(r=>r[0]);p.calm=true;paint('map')
   });
-  assert.equal(await p.locator('.cabinPin').count(),0);
+  assert.equal(await p.locator('.cabinPin').count(),1);
   await act('collection');await go('beginBook');
   for(let i=0;i<8;i++)await go('nextLeaf');
   await go('lift');await go('buildHome');await act('den');await act('spot1');await tap('.den article [data-a=unfold1]');
