@@ -125,8 +125,89 @@
     return { reason:file.focus, values:file.sections };
   }
 
+  // Stage owns the file so its existing drive.file grant can read later in-place updates.
+  // Never use the backup upload path or modify an existing file during polling.
+  const inboxName = "Mr. Fig Stage Inbox.json";
+  async function readInbox(request, create) {
+    async function find(query) {
+      const fields = "nextPageToken,incompleteSearch,files(id,shared,ownedByMe,size,mimeType)";
+      const result = await request("files?spaces=drive&pageSize=2&fields="+encodeURIComponent(fields)
+        +"&q="+encodeURIComponent("trashed=false and 'me' in owners and "+query));
+      const files = result.files;
+      if (!Array.isArray(files) || result.incompleteSearch || result.nextPageToken || files.length > 1
+          || files.some(f => !f.ownedByMe || f.shared !== false || !/^[\w-]+$/.test(f.id))) throw Error("private");
+      return files[0];
+    }
+    const root = await find("mimeType='application/vnd.google-apps.folder' and name='Teach Today Backups'");
+    if (!root) throw Error("folder");
+    const file = await find("'"+root.id+"' in parents and name='"+inboxName+"'");
+    if (!file) {
+      await create(root.id);
+      return [];
+    }
+    if (file.mimeType !== "application/json" || !(Number(file.size) > 0 && Number(file.size) <= 524288)) throw Error("format");
+    const data = await request("files/"+file.id+"?alt=media");
+    if (data?.format !== "tt-fig-inbox-1" || !Array.isArray(data.lessons) || data.lessons.length > 100) throw Error("format");
+    const seen = new Set();
+    for (const item of data.lessons) {
+      if (!/^[a-f0-9]{64}$/.test(item?.evidence) || seen.has(item.evidence)) throw Error("format");
+      readFig(JSON.stringify(item),item.evidence);
+      seen.add(item.evidence);
+    }
+    return data.lessons;
+  }
+
+  async function stageInbox() {
+    // A separate short-lived grant keeps failed reads out of the backup status UI.
+    let token = await ttNativeDriveAccessToken({interactive:false});
+    const send = async (url, options = {}) => {
+      for (let attempt=0; attempt<2; attempt++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(),20000);
+        try {
+          const response = await fetch(url,{...options,cache:"no-store",redirect:"error",
+            signal:controller.signal,headers:{...options.headers,Authorization:"Bearer "+token}});
+          if (response.status === 401 && !attempt) {
+            token = await ttNativeDriveAccessToken({interactive:false});
+            continue;
+          }
+          if (!response.ok) throw Error("drive");
+          return await response.json();
+        } finally { clearTimeout(timeout); }
+      }
+    };
+    return readInbox(path => send("https://www.googleapis.com/drive/v3/"+path),async parent => {
+      const boundary = "fig-"+crypto.randomUUID();
+      const metadata = {name:inboxName,parents:[parent],mimeType:"application/json"};
+      const body = [metadata,{format:"tt-fig-inbox-1",lessons:[]}].map(value =>
+        "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(value)+"\r\n").join("")+"--"+boundary+"--\r\n";
+      const created = await send("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{
+        method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body
+      });
+      if (!created?.id) throw Error("drive");
+    });
+  }
+
+  async function matchInbox(state, lessons, indexes) {
+    const matches = new Map();
+    if (!lessons.length) return matches;
+    const byTag = new Map(lessons.map(item => [item.evidence,item]));
+    for (const group of state.groups || []) {
+      if (group.status !== "active" || group.schoolYearId !== state.activeSchoolYearId) continue;
+      for (const name of group.students || []) {
+        const result = recommend(state,group,name,indexes);
+        if (!result) continue;
+        const key = evidenceKey(state,group,name,result);
+        const tag = await evidenceTag(state,group,name,result);
+        const lesson = byTag.get(tag);
+        if (lesson) matches.set("fig/"+key,{reason:lesson.focus,values:lesson.sections.slice()});
+      }
+    }
+    return matches;
+  }
+
   if (typeof document === "undefined") {
-    module.exports = Object.assign(recommend,{evidenceTag,readFig});
+    module.exports = Object.assign(recommend,{evidenceTag,readFig,readInbox,matchInbox});
     return;
   }
   const library = document.getElementById("ttHomeLessonLibrary");
@@ -135,6 +216,39 @@
   const template = document.createElement("template");
   template.innerHTML = '<button id="ttRecommendedNext" class="home-data-button" type="button" aria-haspopup="dialog"><img src="assets/home-icons/file-earmark-text.svg" alt="" aria-hidden="true"><span class="home-nav-text">Recommended Next Lesson</span></button>';
   const launch = template.content.firstElementChild;
+  let ready = new Map(), lastState, pending, lastCheck = 0;
+  let status = "Checking the Stage inbox…";
+  const native = () => typeof ttNativeDriveAvailable === "function" && ttNativeDriveAvailable();
+  function announce(message) {
+    status = message;
+    const count = lastState === appState ? ready.size : 0;
+    launch.querySelector("span").textContent = "Recommended Next Lesson"+(count ? " · "+count+" ready" : "");
+    launch.dispatchEvent(new Event("fig-status"));
+  }
+  async function refresh(force = false) {
+    if (!native() || document.hidden || pending || typeof appState === "undefined") return;
+    if (!force && Date.now()-lastCheck < 30000) return;
+    lastCheck = Date.now();
+    if (!navigator.onLine) { announce("Offline. Rechecking when online."); return; }
+    pending = true;
+    try {
+      const lessons = await stageInbox();
+      const state = appState;
+      const matched = await matchInbox(state,lessons,window);
+      if (state !== appState) return;
+      lastState = state;
+      ready = matched;
+      const time = new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+      announce("Drive checked "+time+" · "+(matched.size ? matched.size+" matching lessons ready."
+        : lessons.length ? "No current matches. Check for newer charting." : "Stage inbox empty. You can also open a lesson file below."));
+    } catch (error) {
+      announce(({folder:"No Stage backup folder found. Check the account in Records.",
+        private:"Check for duplicate or shared Stage inboxes or backup folders.",
+        format:"The Stage inbox needs a valid lesson collection."})[error.message]
+        || "Drive unavailable. Retry or reconnect Google Drive in Records.");
+    } finally { pending = false; }
+  }
+
   const drafts = new WeakMap();
   launch.addEventListener("click", () => {
     const host = document.createElement("div");
@@ -163,7 +277,7 @@
       <dialog aria-labelledby="title"><header><div><small>Individual pilot</small><h2 id="title">Recommended Next Lesson</h2></div><button id="close">Close</button></header>
       <main><div class="tabs" role="group" aria-label="Recommendation source"><button id="auto" aria-pressed="true">Teach Today</button><button id="fig" aria-pressed="false">Mr. Fig Recommended Lesson</button></div>
       <div class="row"><label>Group<select id="group"></select></label><label>Student<select id="student"></select></label></div>
-      <div id="importer" hidden><label>Open lesson from Files or Google Drive<input id="file" type="file" accept=".json,application/json"></label>
+      <div id="importer" hidden><div id="drive" hidden><p id="status" role="status"></p><button id="refresh">Check Drive now</button></div><label>Open lesson from Files or Google Drive<input id="file" type="file" accept=".json,application/json"></label>
       <small>Choose a Mr. Fig lesson file. Full backups are not supported.</small><p role="alert" id="feedback"></p></div>
       <p id="note" role="status"></p><div id="fields"></div></main>
       <footer><small>Edits stay here until reload. No official lesson is saved.</small><button id="done">Done</button></footer></dialog>`;
@@ -232,6 +346,10 @@
                 if (token === generation) { $("file").disabled = false; $("file").value = ""; }
               }
             };
+            if (state === lastState && ready.has(key) && !cache.has(key)) {
+              const incoming = ready.get(key);
+              cache.set(key,{reason:incoming.reason,values:incoming.values.slice(),fromDrive:true});
+            }
             const saved = cache.get(key);
             if (!saved) {
               $("note").textContent = "Ready for a lesson file. Latest chart: "+new Date(result.date).toLocaleDateString()+".";
@@ -263,6 +381,34 @@
         $("fig").setAttribute("aria-pressed",String(fig));
         show();
       }
+      if (native()) {
+        $("drive").hidden = false;
+        const update = () => {
+          $("status").textContent = status;
+          const group = selected();
+          if (!group || state !== lastState || appState !== state) return;
+          group.students.forEach((name,i) => {
+            const result = recommend(state,group,name,window);
+            const option = $("student").options[i+1];
+            if (!option) return;
+            const key = result && "fig/"+evidenceKey(state,group,name,result);
+            option.textContent = option.textContent.replace(/ · Ready$/, "")+(ready.has(key) ? " · Ready" : "");
+            if (fig && i+1 === $("student").selectedIndex && key && ready.has(key)) {
+              const current = cache.get(key);
+              if (!current && !$("file").disabled) show();
+              else if (current?.fromDrive && JSON.stringify(current.values) !== JSON.stringify(ready.get(key).values)) {
+                $("status").textContent += " Your open draft is preserved. Reopen after reload to use the Drive version.";
+              }
+            }
+          });
+        };
+        launch.addEventListener("fig-status",update);
+        dialog.addEventListener("close",() => launch.removeEventListener("fig-status",update),{once:true});
+        $("refresh").onclick = () => { if (!pending) { $("status").textContent = "Checking…"; refresh(true); } };
+        $("group").addEventListener("change",() => queueMicrotask(update));
+        queueMicrotask(update);
+        refresh();
+      }
       $("auto").onclick = () => switchSource(false);
       $("fig").onclick = () => switchSource(true);
       function pick() {
@@ -283,4 +429,11 @@
     } catch { fail(); }
   });
   library.after(launch);
+  if (document.documentElement.dataset.teachTodayNativeDrive === "1") {
+    window.addEventListener("online",() => refresh(true));
+    window.addEventListener("pageshow",() => refresh());
+    document.addEventListener("visibilitychange",() => { if (!document.hidden) refresh(true); });
+    setTimeout(() => refresh(),5000);
+    setInterval(() => refresh(),5*60*1000);
+  }
 })();

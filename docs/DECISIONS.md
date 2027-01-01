@@ -110,6 +110,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Lesson identity and continuity
 
+- **Stage recommendation delivery:** Keep the native drive.file grant and refresh silently. Poll only while visible. Stage creates an empty Mr. Fig Stage Inbox.json under one private owned Teach Today Backups folder. Files created by other clients are not assumed visible. Update the Stage-created file in place for teacher-requested deliveries. Only match validated recommendations locally, never overwrite open edits or assign lesson numbers, and keep manual selection available. No continuous iOS background service.
+
 - **Teacher-selected recommendations:** A tt-fig-1 JSON file contains a context digest, a focus and nine plain-text sections. The digest checks student and chart history consistency, not authorship. Only open trusted files. Keep private recommendations out of Git, separate from backups and app recommendations. No Drive permission changes. Edits last until reload.
 
 - **Individual planning:** A saved Section 4 decoding assessment can inform the next suggestion before dictation. Missing Section 8 remains pending. Suggesting a page neither completes a lesson nor reserves a number. The separate Home pilot uses 12/15 as the accuracy benchmark and counts the latest attempt per linked plan. Typically allow three lessons, with teacher discretion for two in strong individual instruction. Prefer an available N check following the real-word sequence. Only the teacher decides progression. Keep edits in memory outside the official planner and its numbering.

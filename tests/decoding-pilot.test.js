@@ -52,3 +52,37 @@ test("Mr. Fig lessons require a matching student, current evidence and nine text
   assert.throws(()=>read(evidence),/format/);
   assert.throws(()=>recommend.readFig('{"appState":{}}',evidence),/format/);
 });
+
+const folder = {id:"root-folder",ownedByMe:true,shared:false};
+const inbox = {...folder,id:"inbox",mimeType:"application/json",size:"1024"};
+const listing = (...files) => ({files});
+test("only creates an empty inbox in a single private owned backup folder", async () => {
+  const created=[];
+  const read = (...responses) => recommend.readInbox(async()=>responses.shift(),async parent=>created.push(parent));
+  for (const responses of [[listing()],[listing(folder,folder)],[listing({...folder,shared:true})],
+    [listing(folder),listing({...inbox,shared:true})],[listing(folder),listing({...inbox,size:"99999999"})],
+    [listing(folder),{files:[],nextPageToken:"more"}],[listing(folder),listing(inbox),{format:"bad"}]]) {
+    await assert.rejects(read(...responses));
+  }
+  assert.deepEqual(created,[]);
+  assert.deepEqual(await read(listing(folder),listing()),[]);
+  assert.deepEqual(created,[folder.id]);
+});
+test("Drive matches only current evidence with no changes to official records", async () => {
+  const g={...group,status:"active"};
+  const state={groups:[g],activeSchoolYearId:"y",masterRecords:[row,{...row,studentId:"o"}]};
+  const before=JSON.stringify(state);
+  const evidence=await recommend.evidenceTag(state,g,"Example",run(row));
+  const lesson={format:"tt-fig-1",evidence,focus:"Review",sections:Array(9).fill("check")};
+  const read = (...lessons)=>{
+    const replies=[listing(folder),listing(inbox),{format:"tt-fig-inbox-1",lessons}];
+    return recommend.readInbox(async()=>replies.shift(),()=>assert.fail("unexpected write"));
+  };
+  await assert.rejects(read(lesson,lesson));
+  const items=await read(lesson);
+  const matches=await recommend.matchInbox(state,items,indexes);
+  assert.equal(matches.size,1);
+  assert.equal(before,JSON.stringify(state));
+  state.masterRecords.push({...row,date:"2026-10-02",correct:12});
+  assert.equal((await recommend.matchInbox(state,items,indexes)).size,0);
+});

@@ -7,6 +7,11 @@
 
 ## Last Updated
 
+2027-01-01
+
+- Original #36 original/stage-fig-drive from 0ff34aa, integrating #34–35 on main 47d18c9. TeachToday.html, recommended-next.js v3 and service-worker.js add an isolated editor and foreground Stage inbox. tests/decoding-pilot.test.js plus existing suite passed 267 checks. Fictional Chrome bridge passed renewal, offline, student isolation and draft preservation. No Firebase, backup format or native changes. Publication authorized, verify Pages against merged files, then confirm physical Stage creates the private inbox. No automatic lesson generation. No student records in Git.
+- Delivery procedure: Stage must first open online with the backup account connected. Look for the single private Teach Today Backups/Mr. Fig Stage Inbox.json created by Stage. On teacher request, preserve existing entries and update that same file ID in place with matching tt-fig-1 objects inside {"format":"tt-fig-inbox-1","lessons":[]}. Verify file identity, contents and no concurrent change before writing. Never replace recovery files. A separately uploaded file may require the manual Files picker. Physical iPad and actual grant verification pending.
+
 2026-12-31
 
 - Original #35, original/fig-lesson from 5c7746c (pilot #34). TeachToday.html loads recommended-next.js v2. Home → Recommended Next Lesson → Mr. Fig Recommended Lesson opens a teacher-selected JSON file after selecting the student. Separate session-only edits. No deployment, migration, automatic Drive connection or official saves. tests/decoding-pilot.test.js and full Node suite passed (265). Chrome fictional file selection, incorrect student rejection, isolated edits and unchanged app state passed. Next, test the Files picker with a fictional file in the physical iPad pilot before integration. No private files in Git.

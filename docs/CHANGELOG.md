@@ -1,5 +1,9 @@
 # Teach Today — Change Log
 
+## 2027-01-01
+
+- Stage checks a private app-created recommendation inbox at launch, foreground return, reconnect and every five visible minutes. Keep the original planner, manual import and session edits available independently.
+
 ## 2026-12-31
 
 - #35 adds a separate editable Mr. Fig lesson tab with student and chart history checks. No automatic imports or changes to official plans.
