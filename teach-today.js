@@ -7201,6 +7201,103 @@ function ttRenderHomeScreen() {
   ttRenderPlannerPanel();
   ttUpdateHomeReferenceLinks();
   ttUpdateAttendanceReminder();
+  try { ttWeeklyView(!viewingArchive); } catch { ttById("ttWeekly")?.remove(); }
+}
+
+function ttWeeklyView(enabled) {
+  const previous=ttById("ttWeekly"),open=previous?.open;
+  previous?.remove();
+  const anchor=ttById("ttHomeGroups"),api=window.TTPlannerEvidence;
+  if (!enabled||!anchor||!api) return;
+  const box=document.createElement("details");
+  box.id="ttWeekly";
+  box.open=Boolean(open);
+  const style=document.createElement("style");
+  style.textContent=`
+    #ttWeekly{margin:10px 0;background:white;border:1px solid #cee1e5;border-radius:13px;padding:6px 12px;color:#203e52;font:14px/1.4 system-ui}
+    #ttWeekly summary{cursor:pointer;padding:8px 0;font-weight:700;color:#10675f}
+    #ttWeekly .week-list{max-height:355px;overflow:auto}
+    #ttWeekly button{background:white;border:0;border-top:1px solid #dae6ee;display:grid;grid-template-columns:1.4fr 1fr 1fr 1.4fr;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;padding:10px 4px;gap:6px;cursor:pointer}
+    #ttWeekly button:hover,#ttWeekly button:focus-visible{background:#e8f6f2}
+    #ttWeekly small{display:block;margin:5px 0;color:#495f72}
+    #ttWeekly .met{color:#096956;font-weight:700}
+    #ttWeekly .due{color:#914719;font-weight:650}
+    .chart-error-tags{padding:6px;background:#f2f8fa;color:#173b50}
+    .chart-error-tags label{display:inline-flex;gap:4px;align-items:center;margin:5px}
+    .chart-error-tags select{min-height:36px;max-width:145px;font-size:14px}
+  `;
+  box.append(style);
+  function add(parent,tag,text,cls=""){
+    const el=document.createElement(tag);
+    el.textContent=text;
+    el.className=cls;
+    parent.append(el);
+    return el;
+  }
+  const today=ttTodayKey(),start=ttDateFromKey(today);
+  start.setDate(start.getDate()-(start.getDay()+6)%7);
+  const monday=ttAttendanceKey(start);
+  const inWeek=d=>{if(!d)return false;const k=ttAttendanceKey(new Date(String(d).length===10?d+"T12:00:00":d));return k>=monday&&k<=today;};
+  const year=appState.activeSchoolYearId,people=new Map();
+  const groups=window.TeachTodayAttendanceCalendar.groups(appState,year).filter(g=>g.status==="active");
+  for (const group of groups) for (const name of group.students){
+    const id=group.studentIds?.[name];
+    if(!id)continue;
+    const log=api.linked(appState,group,id);
+    const last=log.at(-1),own=log.filter(r=>r.groupId===group.id).at(-1);
+    if(people.has(id)&&(!own||own.groupId!==last?.groupId))continue;
+    const reads=log.filter(r=>inWeek(r.date));
+    const spells=new Set();
+    for(const g of groups)for(const e of g.dictationAssessments||[]){
+      if(e.studentId!==id||e.schoolYearId!==year||e.assessmentStatus!=="assessed"||
+        !e.assessedCategories?.includes("5 real words")||!inWeek(e.sessionDate||e.date))continue;
+      const p=g.history?.find(p=>p.id===e.planId);
+      if(p&&!p.excludedFromLessonSequence&&p.status!=="Test"&&p.lessons?.some(l=>l.id===e.lessonId&&(!l.individualStudentId||l.individualStudentId===id)))
+        spells.add(JSON.stringify([g.id,e.planId,e.lessonId]));
+    }
+    const absent=appState.attendanceSessions?.[group.id]?.[today]?.attendance?.[name]===false;
+    const due=Math.max(0,2-reads.length)+Math.max(0,2-spells.size);
+    const label=name.split(/\s+/).map((s,i)=>i?s[0]+".":s).join(" ");
+    people.set(id,{group,name,label,last,reads:reads.length,spells:spells.size,due,absent});
+  }
+  const rows=[...people.values()].sort((a,b)=>Number(a.absent)-Number(b.absent)||b.due-a.due||
+    (a.last?.date||"").localeCompare(b.last?.date||"")||a.label.localeCompare(b.label));
+  if(!rows.length)return;
+  const closed=window.TeachTodayAttendanceCalendar.district(today,year)?.blackout;
+  const next=rows.find(r=>!r.absent&&r.due&&!r.group.attendanceDayReasons?.[today]?.reason&&appState.attendanceSessions?.[r.group.id]?.[today]?.status!=="no-session");
+  const title=add(box,"summary","");
+  const status=add(box,"small","");
+  function sync(){
+    const stamp=v=>v&&Number.isFinite(Date.parse(v))?formatDateTime(new Date(v)):"unverified";
+    title.textContent="This week · "+rows.filter(r=>!r.due).length+"/"+rows.length+" at both goals"+
+      (next&&!closed?" · Consider "+next.label:"")+" · Drive backup "+stamp(localStorage.getItem("teachToday.lastIndependentDriveAt"));
+    status.textContent="Last save "+stamp(appState.lastSavedAt)+" · "+(window.TTRecommendations?.native() ? window.TTRecommendations.status() : "Open Records for backup details");
+  }
+  sync();
+  box.ontoggle=sync;
+  add(box,"small","Week of "+monday+" · Two separate goals. One count per linked lesson in each column. Highest unmet need first, then oldest chart. Tap a student to preview.");
+  const list=add(box,"div","","week-list");
+  for(const r of rows){
+    const btn=add(list,"button","");
+    btn.type="button";
+    add(btn,"b",r.label+" · "+(r.last?.substep||"—"));
+    add(btn,"span","Read "+r.reads+"/2",r.reads>=2?"met":"due");
+    add(btn,"span","Spell "+r.spells+"/2",r.spells>=2?"met":"due");
+    add(btn,"span",r.absent?"Absent":!r.due?"Both met":r.reads>r.spells?"Spelling due":r.reads<r.spells?"Reading due":"Both due");
+    btn.onclick=()=>{
+      if(ttPlannerEditingPlanId||ttPlannerActionPending)return;
+      const card=[...anchor.querySelectorAll("[data-home-group]")].find(b=>b.dataset.homeGroup===r.group.id);
+      if(!card)return;
+      if(ttPlannerGroup()!==r.group)card.click();
+      if(ttPlannerGroup()!==r.group)return;
+      const host=ttById("ttSources");
+      if(!host||host.hidden)return;
+      host.querySelector('[data-source="manual"]')?.click();
+      host.querySelectorAll(".src-student button")[r.group.students.indexOf(r.name)]?.click();
+      host.scrollIntoView({block:"start"});
+    };
+  }
+  anchor.before(box);
 }
 
 function ttRenderHomeContinuity(enabled = true) {
@@ -10358,6 +10455,12 @@ async function ttRunPlannerAction(group, options) {
   if (!plannerIsCurrent()) return false;
   if (item) {
     lesson.individualStudentId = item.studentId;
+    if (item.original) {
+      const [suggested]=JSON.parse(item.original);
+      lesson.planningReview={source:draft.individualSource, suggested,
+        selected:{page:lesson.wordlistPageNumber,half:Number(lesson.wordlistPageNumber)===item.page?item.half:"bottom",
+          sentence:lesson.sentencePageNumber,picks:ttClone(ttPickerSelections),slots:ttClone(ttSection8RealSlots)}};
+    }
     lesson.chartHalf = Number(lesson.wordlistPageNumber) === item.page ? item.half : "bottom";
     appState.selectedGroupId = group.id;
     ttLesson = lesson;
@@ -10818,8 +10921,24 @@ function ttRenderWrapUpPanel(group = ttActiveGroup(), lesson = ttLesson) {
   }
 
   const note = ttById("ttWrapNote");
+  ttById("ttPacingDecision")?.remove();
+  if(note&&lesson?.individualStudentId&&plan?.status!=="Complete"){
+    const control=document.createElement("select");
+    control.id="ttPacingDecision";
+    control.setAttribute("aria-label","Substep decision for the individual lesson");
+    control.add(new Option("Record substep decision…",""));
+    for(const choice of ["Continue practice","Pass with accuracy","Pass by teacher decision"])
+      control.add(new Option(choice,choice));
+    const prefix=/^\[Substep (?:Continue practice|Pass with accuracy|Pass by teacher decision)\]\s*/;
+    control.value=(plan?.wrapUp?.note||"").match(prefix)?.[0].trim().slice(9,-1)||"";
+    control.onchange=()=>{
+      note.value=(control.value?"[Substep "+control.value+"] ":"")+note.value.replace(prefix,"");
+      ttSaveWrapUpNoteDraft();
+    };
+    (note.closest("label")||note).before(control);
+  }
   if (note && document.activeElement !== note) {
-    note.value = plan?.wrapUp?.note || group.note || "";
+    note.value = plan?.wrapUp?.note || (lesson?.individualStudentId?"":group.note) || "";
   }
   const recommendation = ttById("ttWrapRecommendation");
   if (recommendation) {
@@ -10884,7 +11003,7 @@ async function ttCompleteLessonWrapUpSave(options = {}) {
     if (!plan) throw new Error("The lesson could not be linked to its saved plan.");
     const data = ttTodaysLessonData(group, ttLesson);
     const note = ttById("ttWrapNote")?.value.trim() || "";
-    group.note = note;
+    if (!ttLesson?.individualStudentId) group.note = note;
     const attendanceSession = ttAttendanceSession(group);
     plan.wrapUp = {
       completedAt: plan.completedAt || new Date().toISOString(),
@@ -10930,8 +11049,9 @@ async function ttCompleteLessonWrapUpSave(options = {}) {
 function ttSaveWrapUpNoteDraft() {
   const group = ttActiveGroup();
   const note = ttById("ttWrapNote")?.value.trim() || "";
-  group.note = note;
+  if (!ttLesson?.individualStudentId) group.note = note;
   const plan = ttCurrentPlan();
+  if (plan && ttLesson?.individualStudentId) plan.wrapUp ||= {};
   if (plan?.wrapUp) plan.wrapUp.note = note;
   saveState();
 }

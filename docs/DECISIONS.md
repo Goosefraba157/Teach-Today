@@ -12,6 +12,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Active version
 
+- Weekly counts use one linked lesson per student and assessment type, Monday through today. Teacher judgments remain explicit. Selection comparisons capture proposals and the starting selection separately from later evidence.
+
 - Use the latest private journal as context before every individual or group plan. Reconcile with Stage, preserve edits and record outcomes per participant. The owner publishes the private index last after verifying changed pages.
 
 - For each requested Mr. Fig update, first retain the previous private bundle. Use node scripts/fig-drafts.cjs with a fresh private Stage export, candidate inbox, existing private output folder and ISO date. Verify the new timestamped JSON and version-named fillable PDFs in a new unshared Drive folder under Mr. Fig Recommendations before delivering a revised inbox. Preserve unrelated current recommendations and historical files. This is an assistant delivery step. Stage only reads the inbox and saves official Planned and Completed PDFs when taught.

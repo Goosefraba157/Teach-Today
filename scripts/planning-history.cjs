@@ -141,6 +141,25 @@ function profile(s,state,plans){
       return [...k.split(" "),rows.length,rows.filter(r=>r.historicalBaseline).length,(rows.reduce((n,r)=>n+r.correct,0)/rows.length).toFixed(1)];
     })));
   s.charts=charts.length;s.dict=enc.length;
+  const observations=[];
+  for(const {p,l,label,reading} of own){
+    const tags=reading.filter(r=>r.studentId===s.id).flatMap(r=>(r.wordRecords||[])
+      .filter(w=>w.correct===false&&w.errorTag&&w.section===r.chartHalf).map(w=>clean(w.word)+" · "+clean(w.errorTag)));
+    if(tags.length)observations.push(label+" · "+words(tags));
+    if(l.individualStudentId!==s.id)continue;
+    const decision=p.wrapUp?.note?.match(/^\[Substep (Pass with accuracy|Pass by teacher decision|Continue practice)\]/)?.[1];
+    if(decision)observations.push(label+" · "+decision);
+    const review=l.planningReview;
+    if(!review?.suggested?.picks||!review.selected)continue;
+    const before=review.suggested,after=review.selected;
+    const compare=(field,a,b)=>{
+      if(a!==b)observations.push(label+" · "+clean(review.source)+" · "+field+" · "+clean(a)+" → "+clean(b));
+    };
+    compare("Chart",String(before.page),String(after.page));
+    compare("Independent words",words(before.slots?.map(x=>x.word)),words(after.slots?.map(x=>x.word)));
+    for(const [k,v] of Object.entries(before.picks))if(Array.isArray(after.picks?.[k]))compare(clean(k),words(v),words(after.picks[k]));
+  }
+  if(observations.length)parts.push("## Error tags, decisions and suggestion-to-start changes",observations.map(v=>"- "+v).join("\n"));
   return parts.join("\n\n");
 }
 const marker="## Planning journal";

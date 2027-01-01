@@ -369,10 +369,29 @@
     const improvement=m.rows.length>1&&m.rows.at(-1).correct===15&&m.proof.examples.length?"Latest 15/15 · earlier ":"";
     add(panel,"div",[improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
     const details=add(panel,"details");
+    const latestPlan=group.history?.find(p=>p.id===m.rows.at(-1).planId);
+    const review=latestPlan?.lessons?.find(l=>l.id===m.rows.at(-1).lessonId&&l.individualStudentId===active.studentId)?.planningReview;
+    const tags=m.rows.slice(-5).flatMap(r=>(r.wordRecords||[]).filter(w=>w.correct===false&&w.errorTag&&w.section===r.chartHalf).map(w=>w.errorTag));
+    if(tags.length)add(panel,"small","Recent tags · "+[...new Set(tags)].map(t=>t+" ×"+tags.filter(x=>x===t).length).join(" · "));
+    const decision=latestPlan?.lessons?.[0]?.individualStudentId===active.studentId&&latestPlan?.wrapUp?.note?.match(/^\[Substep ([^\]]+)\]/)?.[1];
+    if(decision)add(panel,"small","Last teacher decision · "+decision);
     add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
     add(panel,"div",m.projection+" · "+m.pace,"src-goal");
     add(details,"div",m.counts+" · "+m.rows.length+" charted in this substep");
     add(details,"div",m.stats);
+    if(review?.suggested?.picks&&review.selected){
+      const lines=[];
+      for(const [k,v] of Object.entries(review.suggested.picks)){
+        const chosen=review.selected.picks?.[k];
+        if(Array.isArray(chosen)&&JSON.stringify(v)!==JSON.stringify(chosen))
+          lines.push(k.replace(/([A-Z])/g," $1")+" · "+v.join(", ")+" → "+(chosen.join(", ")||"cleared"));
+      }
+      const slots=s=>s.slots?.map(x=>x.word).join(", ");
+      if(slots(review.suggested)!==slots(review.selected))lines.push("Real words · "+slots(review.suggested)+" → "+slots(review.selected));
+      if(review.suggested.page!==review.selected.page)lines.push("Chart · "+review.suggested.page+" → "+review.selected.page);
+      add(details,"div","Previous "+review.source+" suggestion → start · "+m.rows.at(-1).correct+"/15 recorded");
+      for(const line of lines)add(details,"div",line);
+    }
     add(details,"div",m.baseline);
     if(m.previousEstimate) add(details,"div","At the earlier average, roughly "+m.previousEstimate+" lessons to the goal. This comparison may omit uncharted work or leave pages uncovered.");
     add(details,"div","Keep time pressure separate from accuracy. If the next check is below 12, review the misses before a teacher decision.");

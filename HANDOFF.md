@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #48 original/weekly-teaching on 31ddced. #44 merged, all private history pages and index verified on Drive. Added weekly teacher priorities, assessment counts, chart tags, decisions and suggestion comparisons in app.js, teach-today.js, planner-sources.js and scripts/planning-history.cjs. Versioned HTML/cache. 285 checks and isolated Chrome walkthrough passed. Next verify weekly release and on-device feedback. No migration.
+
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 
 2027-01-01
