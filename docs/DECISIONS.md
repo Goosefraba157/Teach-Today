@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Stage preserves opened individual previews as plain text in stagePlannerVersions. Filter by school year, group, student and source. Keep them outside the official sequence, lesson history, manual draft, shared sync payload and assessment evidence. A confirmed start uses the next group number. Completion updates that lesson in place. Preserve existing backup settings and report local storage and Drive verification separately.
+
 - Original owns Mr. Fig, and Logos independently owns Logos. Keep their private journals, recommendations, edits and delivery separate. Share verified classroom evidence. Label Teach Today pacing as app guidance on other tabs. A local preview is not an AI-authored lesson. Attribute results only to the lesson actually taught and note teacher changes.
 
 - Keep current evidence separate from proposed placement. Teach Today may suggest the next indexed substep on passing the existing accuracy, coverage and transfer criteria. Preserve the teacher's start decision and the group placement. For new Mr. Fig files moving ahead, include customize.substep matching the eligible target and verify its chart, words, sentence and passage there. Files without it stay on the evidence substep.

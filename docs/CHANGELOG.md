@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Save view-only references for individual previews opened on Stage. Keep separate versions after edits or completion, include them in normal device backups and exclude them from Firebase sharing.
+
 - Combine identical missed-word examples, label passing transfer checks and retain the current-step count on a next-book preview. Verified the individual flow with fictional data.
 
 - Show taught lessons against the usual substep length. Apply automatic next-page and substep selections to Teach Today. Preserve the published Logos planner and its chart inputs separately from automatic advancement. Label shared pacing and keep Mr. Fig and Logos journals independent.

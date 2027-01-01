@@ -4,6 +4,7 @@
   if (root) root.TeachTodaySyncSafety = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const DEVICE_STATE_KEYS = [
+    "stagePlannerVersions",
     "selectedGroupId",
     "activeSchoolYearId",
     "openLessonTabs",
