@@ -9,6 +9,8 @@
 
 2027-01-01
 
+- Logos #45 logos/individual-lessons from 9831425, PR #46. Published V1 via #46 at 05b68bce60447f12b95e910401b97dadcd64e08c. Verified live TeachToday.html, planner-sources.js, logos-planner.js and service-worker.js against the tested tree. 278 checks passed. No migration, Firebase, classroom records or native installation changes. Next check the iPad file picker and offline relaunch with fictional records.
+
 - Logos #45 logos/individual-lessons from 9831425, PR #46. Cleaned future offline PDF labels in scripts/fig-drafts.cjs and tests/fig-drafts.test.js. 278 checks passed. No deployment or migration yet. Next verify PR head, publish V1 with teacher approval and verify Pages. Device check pending.
 
 - Logos #45 logos/individual-lessons from 9831425, PR #46. Added session-only private notes matching in logos-planner.js, planner-sources.js, tests, HTML and cache. 278 Node checks passed. Isolated Chrome verified fictional import, switching, offline seed parity, hold, cancel, start and reopen. No migration or deployment yet. Next verify private export and PR tree, then authorized Pages publication and live byte checks. Physical iPad unverified.

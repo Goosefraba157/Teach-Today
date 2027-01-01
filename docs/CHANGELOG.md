@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Published the individual Logos planner on V1 Pages and verified the HTML, planner scripts and service worker.
+
 - Removed planner and draft labels from offline lesson PDF fields and filenames. Tested clean fields and retained teaching notes.
 
 - Logos opens a private review file for matching teacher notes. On-device selections remain authoritative.
