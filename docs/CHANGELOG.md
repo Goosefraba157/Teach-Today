@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #33 kept lesson pages readable when artwork fails and replaced temporary image links in the isolated reader.
+
 - Logos #32 added illustrated book pages, a walking companion with clues and private offline artwork packaging. Owner version 20 verified.
 
 - Logos #31 added an isolated teacher walkthrough, home checklist, map cottage, seven interactive keepsakes and optional companion for rereads. Private owner version 19 verified.

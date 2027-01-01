@@ -56,7 +56,7 @@ if(out){
  });
  if(hosted){
   // Distinguish the first authenticated Reader release from cached sample scripts.
-  write(join(site,'index.html'),read(src('index.html'),'utf8').replace(/(\.(?:js|css))"/g,'$1?edition=reader32"'));
+  write(join(site,'index.html'),read(src('index.html'),'utf8').replace(/(\.(?:js|css))"/g,'$1?edition=reader33"'));
   const entries=Object.fromEntries(lessons);
   for(const id of routes)write(join(site,'mission-'+id+'.json'),JSON.stringify({id,body:entries[id]}));
   const catalog=Object.fromEntries(routes.map((id,i)=>[id,data[i]]));

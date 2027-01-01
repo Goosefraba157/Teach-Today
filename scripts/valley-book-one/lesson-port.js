@@ -27,7 +27,15 @@ async function launchLesson(){
    const url=sheet.getPropertyValue('--'+asset).trim().replace(/^url\(["']?|["']?\)$/g,'');
    fetch(url,{signal:controller.signal,credentials:'same-origin',redirect:'error'})
     .then(res=>{if(!res.ok)throw Error();return res.blob()})
-    .then(blob=>{if(frame.isConnected)port.postMessage({asset,blob})})
+    .then(blob=>{
+     // Blob URLs in an opaque frame may be inaccessible even after transfer.
+     // Use the same self-contained image format as the original lesson.
+     const reader=new FileReader();
+     reader.onload=()=>{
+      if(frame.isConnected&&!controller.signal.aborted)port.postMessage({asset,src:reader.result})
+     };
+     reader.readAsDataURL(new Blob([blob],{type:asset==='picture'?'image/jpeg':'image/png'}))
+    })
     .catch(()=>{if(!controller.signal.aborted)skin.title='Artwork unavailable. Try reopening this story.'})
   }
  }
@@ -95,9 +103,27 @@ function lessonAdapter(id,rate){
   const port=e.ports[0],send=event=>port.postMessage({id,event});
   port.onmessage=({data})=>{
    const root=document.documentElement;
-   if(data.blob instanceof Blob){
-    if(data.asset==='folio')root.dataset.bound='yes';
-    root.style.setProperty('--'+data.asset,'url('+URL.createObjectURL(data.blob)+')');return
+   if(data.asset){
+    const targets={
+     folio:['.firelight main>article:before,.firelight main>article:after','border-image-source'],
+     foxwalk:['.firelight .rowanPaw:before','background-image'],
+     picture:['.firelight .vignette','background-image'],
+     buddy:['.firelight.foxReading #reader .rowanPaw:before','background-image']
+    };
+    if(!Object.hasOwn(targets,data.asset)||!/^data:image\/(png|jpeg);base64,/.test(data.src))return;
+    const img=new Image();
+    img.onload=()=>{
+     // Large images exceed some browsers' custom property length limit.
+     const style=document.createElement('style');
+     document.head.append(style);
+     const [selector,property]=targets[data.asset];
+     const sheet=style.sheet;
+     sheet.insertRule(selector+'{}');
+     sheet.cssRules[0].style.setProperty(property,'url("'+img.src+'")');
+     root.dataset[data.asset]='ready'
+    };
+    img.src=data.src;
+    return
    }
    if(typeof data?.theme!=='boolean')return;
    root.classList.toggle('firelight',data.theme);
@@ -155,12 +181,19 @@ function installFolio(chapter){
  }
  .firelight main>article:before,.firelight main>article:after{
   content:"";position:absolute;inset:0 auto 0 0;z-index:-1;width:calc(2 * var(--spine));
-  border-image:var(--folio) 260 0 fill / 124px 0 stretch;
+  border-image-slice:260 0 fill;border-image-width:124px 0;
   clip-path:inset(0 50% 0 0);pointer-events:none
  }
  .firelight main>article:after{left:auto;right:0;width:calc(200% - 2 * var(--spine));clip-path:inset(0 0 0 50%)}
  .firelight main>article{filter:drop-shadow(0 8px 8px #1e0a07a6)}
- .firelight:not([data-bound]) main :is(#reader,#warm,#practice){background:#fff1cf}
+ /* A readable sheet remains under the binding even if painting fails. */
+ .firelight main :is(#warm,#reader,#practice){background:linear-gradient(100deg,#ffe9bf,#fff6df 46%,#ffebc6) center/94% calc(100% - 56px) no-repeat}
+ .firelight:not([data-folio]) main :is(#warm,#reader,#practice){background:#fff1cf;border-radius:22px;box-shadow:inset 0 0 0 6px #7a4825,inset 0 0 0 9px #edbd68}
+ .firelight:not([data-picture]) .vignette{visibility:hidden}
+ .firelight:not([data-foxwalk]) .roam .rowanPaw{background:#164842;color:#fff4d8;border:2px solid #bc914e;border-radius:32px;height:52px;top:50%}
+ .firelight:not([data-foxwalk]) .roam .rowanPaw:before{content:"Ask Rowan";display:inline;font:bold 16px Georgia}
+ .firelight:not([data-foxwalk]) main .folioScene .roam{height:150px;margin-top:0}
+ .firelight:not([data-picture]) .folioScene .vignette{height:80px}
  .firelight main :is(#warm,#practice)>header{color:#5e361a;gap:5px;padding-right:9%;font:600 17px Georgia}
  .firelight main :is(#warm,#practice) progress{accent-color:#156459;margin:10px auto}
  .firelight main :is(#warm,#practice) :is(h1,h2),.firelight #readerHead h1{font-family:Georgia;color:#542813}
@@ -190,7 +223,7 @@ function installFolio(chapter){
  .firelight .folioScene{position:absolute;top:105px;left:10%;width:36%;text-align:center;color:#653817}
  .firelight .folioScene h2{font:600 clamp(24px,2.8vw,42px) Georgia!important;margin:14px 0 20px!important}
  .firelight .folioScene small{display:inline-block;letter-spacing:.16em;font:bold 12px system-ui;text-transform:uppercase;color:#82471e}
- .firelight .vignette{background:var(--picture) center/cover;border-radius:50% 50% 12% 12% / 40% 40% 10% 10%;height:clamp(240px,31dvh,410px);box-shadow:0 0 0 3px #ecc775,0 0 0 5px #855226,0 10px 20px #5a2d1144;position:relative}
+ .firelight .vignette{background-position:center;background-size:cover;border-radius:50% 50% 12% 12% / 40% 40% 10% 10%;height:clamp(240px,31dvh,410px);box-shadow:0 0 0 3px #ecc775,0 0 0 5px #855226,0 10px 20px #5a2d1144;position:relative}
  .firelight #reader .folioScene{left:64%;width:27%;top:99px}
  .firelight #reader .folioScene h2{margin:6px 0 12px!important;font-size:clamp(22px,2.3vw,34px)!important}
  .firelight #reader .folioScene small{display:none}
@@ -208,13 +241,13 @@ function installFolio(chapter){
  .firelight .roam{position:relative;margin:-65px auto 0;--fox:min(21vw,240px);height:var(--fox);pointer-events:none}
  .firelight #reader .roam{--fox:min(17vw,200px);margin:0 auto}
  .firelight button.rowanPaw{pointer-events:auto;position:absolute;top:0;left:0;width:var(--fox);height:var(--fox);padding:0;border:none;border-radius:45%;background:radial-gradient(ellipse 46% 7% at 50% 93%,#6b300e6b,transparent);box-shadow:none;cursor:pointer;touch-action:manipulation}
- .firelight .rowanPaw:before{content:"";display:block;width:100%;height:100%;background:var(--foxwalk) 0 100%/300% 200% no-repeat;filter:drop-shadow(0 4px 3px #5d281c31)}
+ .firelight .rowanPaw:before{content:"";display:block;width:100%;height:100%;background-position:0 100%;background-size:300% 200%;background-repeat:no-repeat;filter:drop-shadow(0 4px 3px #5d281c31)}
  .firelight .rowanPaw:hover:before{background-position:50% 100%}
  .firelight .rowanPaw.wave:before{background-position:100% 100%}
  .firelight .rowanPaw.across{left:calc(100% - var(--fox));transform:scaleX(-1)}
  .firelight:not(.stillBook) .rowanPaw{transition:left 1.35s ease-in-out}
  .firelight .rowanPaw.trot:before{animation:foxTrot .42s steps(1,end) infinite;transform:scaleX(-1)}
- .firelight.foxReading #reader .rowanPaw:before{background-image:var(--buddy);background-size:200% 200%;background-position:0 100%;animation:none}
+ .firelight.foxReading[data-buddy] #reader .rowanPaw:before{background-size:200% 200%;background-position:0 100%;animation:none}
  .firelight #reader .rowanPaw:focus-visible,.firelight .rowanPaw:focus-visible{outline:3px solid teal}
  @keyframes foxTrot{0%,50%{background-position:0 0}25%{background-position:50% 0}75%{background-position:100% 0}}
  .firelight .foxLine{display:block;font:italic 600 clamp(17px,1.6vw,24px)/1.35 Georgia;color:#6a331d;max-width:350px;margin:5px auto}

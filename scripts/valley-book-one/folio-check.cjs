@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try{
- for(const [width,height] of [[1158,910],[768,1024]]){
+ for(const [width,height] of [[1812,987],[768,1024]]){
   const p=await browser.newPage({viewport:{width,height},hasTouch:true});
   const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,100))});
   p.setDefaultTimeout(13000);
@@ -10,14 +10,28 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const snap=async label=>{if(process.env.PREVIEW){await p.waitForTimeout(650);await p.screenshot({path:process.env.PREVIEW+width+label+'.jpg'})}};
   await p.goto(process.argv[2]||'http://127.0.0.1:8805');
   await act('pick');await act('walkthrough');
+  if(width===1812&&!process.argv[2]){
+   const art=/\/(folio|foxwalk|buddy)\.png|\/hd1\.jpg/;
+   await p.route(art,r=>r.abort());
+   await act('start0');
+   const f=p.frameLocator('iframe');
+   await f.locator('#warm .rowanPaw').waitFor();
+   for(const id of ['warm','reader']){
+    if(id==='reader')await f.locator('#skipWarm').tap();
+    assert.equal(await f.locator('#'+id).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 241, 207)');
+    await snap('Blocked'+id)
+   }
+   await p.unroute(art);await act('map');await act('cabin')
+  }
   for(const i of [1,0,2,3]){
    await act('start'+i);
    const f=p.frameLocator('iframe'),item=s=>f.locator(s);
    await item('#warm .rowanPaw').waitFor();
-   await item('html').evaluate(el=>Promise.all(['--folio','--foxwalk','--picture'].map(prop=>new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(Error(prop)),9000);
-    const poll=()=>el.style.getPropertyValue(prop)?(clearTimeout(timeout),resolve()):setTimeout(poll,100);poll()
-   }))));
+   await item('html[data-folio][data-picture][data-foxwalk][data-buddy]').waitFor({state:'attached'});
+   for(const [selector,pseudo,prop] of [['#warm','::before','borderImageSource'],['#warm .vignette',null,'backgroundImage'],['#warm .rowanPaw','::before','backgroundImage']]){
+    assert(await item(selector).evaluate((el,[pseudo,prop])=>getComputedStyle(el,pseudo)[prop].includes('data:image/'),[pseudo,prop]))
+   }
+   if(!i)await snap('Cat');
    if(i===1)await snap('Warm');
    await item('#warm .rowanPaw').tap();
    await item('#warm .wave').waitFor();
