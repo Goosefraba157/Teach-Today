@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #61 original/extra-drafts from 978d640. Added extra-draft-inbox.js, scripts/extra-draft.cjs, tests/extra-draft-inbox.test.js and delivery instructions. Four fictional envelope and read tests passed. No runtime hookup, deployment, migration or live data access. Next add teacher-only read-only UI and opt-in setup, verify Drive failures and notification behavior in isolation. Coordinate shared notes with #57 and HTML/cache with #60 before integration.
+
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 
 2027-01-01

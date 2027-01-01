@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added separate, versioned Extra drafts files for Original and Logos and a local preparation helper.
+
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
 
 - Added history-first lesson planning and private versioned Markdown journals.

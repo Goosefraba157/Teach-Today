@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Extra drafts are independent teacher-only, read-only suggestions. Original and Logos each maintain a separate private Drive collection. Stage may create missing empty inboxes only on explicit setup. Refresh never writes. Keep the contents in memory, separate from current recommendations, lesson numbering, plans, evidence, recovery files and Firebase. Only anonymous draft receipt keys may persist locally. Browser file viewing grants no access to Stage or its Drive connection.
+
 - Keep lesson forms and filenames free of planner branding and draft labels. Identify the source in teacher controls and private planning folders.
 
 - A Logos review file is private and teacher-selected. Match its notes against current evidence and identical local draft selections. Never apply picker values from the file, persist private notes in shared code or reuse the Mr. Fig inbox.
