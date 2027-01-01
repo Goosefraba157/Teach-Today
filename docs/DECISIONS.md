@@ -110,6 +110,8 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Lesson identity and continuity
 
+- **Three planning sources:** My Lesson retains group planning. Teach Today and Mr. Fig use isolated individual selections in the same pickers. While an official plan is open, comparisons are preview-only. Explicit individual start uses the next checked group number and a private roster link. The teacher tab displays an i suffix, first name, concept and date. Do not let imported content set a student ID, lesson number or saved plan ID. Draft comparison and refresh do not write group preferences or overwrite manual drafts. Individual selections are session-only until started.
+
 - **Stage recommendation delivery:** Keep the native drive.file grant and refresh silently. Poll only while visible. Stage creates an empty Mr. Fig Stage Inbox.json under one private owned Teach Today Backups folder. Files created by other clients are not assumed visible. Update the Stage-created file in place for teacher-requested deliveries. Only match validated recommendations locally, never overwrite open edits or assign lesson numbers, and keep manual selection available. No continuous iOS background service.
 
 - **Teacher-selected recommendations:** A tt-fig-1 JSON file contains a context digest, a focus and nine plain-text sections. The digest checks student and chart history consistency, not authorship. Only open trusted files. Keep private recommendations out of Git, separate from backups and app recommendations. No Drive permission changes. Edits last until reload.

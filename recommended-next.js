@@ -98,7 +98,10 @@
       ["Independent dictation", independent.join(", ")],
       ["Connected text", [story?.title,story?.readerPageStart || lesson.passagePageNumber].filter(Boolean).join(" · p. ")]
     ];
-    return {fields, reason, page, type, count, average, encoded, step, score:last.correct, date:last.date,
+    const slots = independent.map(word => ({word,substep:dict[step]?.r?.includes(word) ? step : prior}));
+    const picks = {section2Review:review, section2Current:build, section3Current:practice.slice(5,12),
+      section7Current:practice.slice(0,5)};
+    return {selection:{page,type,sentence:Number(sentence)||null,half,picks,slots},fields, reason, page, type, count, average, encoded, step, score:last.correct, date:last.date,
       previous:plan.lessonNumber || lesson.lessonSequence, key:JSON.stringify([group.schoolYearId,group.id,id,last.planId,last.date,last.correct,encoded])};
   }
   // Match a teacher-selected lesson to its evidence without including roster identifiers in the file.
@@ -116,13 +119,31 @@
     return Array.from(new Uint8Array(hash),byte => byte.toString(16).padStart(2,"0")).join("");
   }
 
+  // Only accept lesson content. Identity, dates, numbering and saved-plan flags belong to V1.
+  function unpackSelection(data) {
+    if (!data) return null;
+    const allowed = new Set(["section2Review","section2Current","section2ReviewB2","section2CurrentB2",
+      "section3Review","section3Current","section6Vowels","section6Consonants","section6Welded","section6Elements",
+      "section7Review","section7Current","section7Nonsense","section7Hfw","dictationSounds","dictationElements",
+      "dictationNonsense","dictationPhrases","dictationSentences","readerSentences"]);
+    const safe = v => typeof v === "string" && v.trim() && v.length <= 240 && !/[<>\x00-\x1f]/.test(v);
+    const {page,type,half,sentence,picks,slots,passage} = data;
+    if (!Number.isSafeInteger(page) || !Number.isSafeInteger(sentence) || !["A","AB","N"].includes(type)
+        || !["top","bottom"].includes(half) || (passage != null && !Number.isSafeInteger(passage))
+        || !picks || !Object.keys(picks).length || Object.entries(picks).some(([k,v]) =>
+          !allowed.has(k) || !Array.isArray(v) || v.length > 30 || !v.every(safe))
+        || !Array.isArray(slots) || slots.length !== 5 || slots.some(s =>
+          !safe(s?.word) || typeof s.substep !== "string" || !/^\d{1,2}\.\d+$/.test(s.substep))) throw Error("format");
+    return {page,type,half,sentence,passage,picks,slots:slots.map(({word,substep})=>({word,substep}))};
+  }
+
   function readFig(text, tag) {
     const file = JSON.parse(text);
     const valid = value => typeof value === "string" && value.trim() && value.length <= 3000;
     if (file?.format !== "tt-fig-1" || !valid(file.focus) || !Array.isArray(file.sections)
         || file.sections.length !== 9 || !file.sections.every(valid)) throw Error("format");
     if (!tag || file.evidence !== tag) throw Error("mismatch");
-    return { reason:file.focus, values:file.sections };
+    return { reason:file.focus, values:file.sections, selection:unpackSelection(file.customize) };
   }
 
   // Stage owns the file so its existing drive.file grant can read later in-place updates.
@@ -200,7 +221,7 @@
         const key = evidenceKey(state,group,name,result);
         const tag = await evidenceTag(state,group,name,result);
         const lesson = byTag.get(tag);
-        if (lesson) matches.set("fig/"+key,{reason:lesson.focus,values:lesson.sections.slice()});
+        if (lesson) matches.set("fig/"+key,readFig(JSON.stringify(lesson),tag));
       }
     }
     return matches;
@@ -239,7 +260,7 @@
       lastState = state;
       ready = matched;
       const time = new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
-      announce("Drive checked "+time+" · "+(matched.size ? matched.size+" matching lessons ready."
+      announce("Drive checked "+time+" · "+(matched.size ? matched.size+(matched.size===1?" matching lesson ready.":" matching lessons ready.")
         : lessons.length ? "No current matches. Check for newer charting." : "Stage inbox empty. You can also open a lesson file below."));
     } catch (error) {
       announce(({folder:"No Stage backup folder found. Check the account in Records.",
@@ -250,6 +271,28 @@
   }
 
   const drafts = new WeakMap();
+  window.TTRecommendations = {
+    recommend, evidenceKey, native, refresh, status:()=>status,
+    incoming(state,key) { return state === lastState && ready.get("fig/"+key); },
+    useIncoming(state,key) {
+      if (!this.incoming(state,key)?.selection) return false;
+      drafts.get(state)?.delete("fig/"+key);
+      return true;
+    },
+    get(state,key) { return drafts.get(state)?.get("fig/"+key) || (state === lastState && ready.get("fig/"+key)); },
+    async open(file,state,group,name,result) {
+      if (file.size > 65536) throw Error("format");
+      const key = evidenceKey(state,group,name,result);
+      const tag = await evidenceTag(state,group,name,result);
+      const lesson = readFig(await file.text(),tag);
+      if (state !== appState || key !== evidenceKey(state,group,name,result)) throw Error("mismatch");
+      const cache = drafts.get(state) || new Map();
+      if (cache.has("fig/"+key) && !window.confirm("Replace the imported Mr. Fig file for this student?")) return false;
+      cache.set("fig/"+key,lesson);
+      drafts.set(state,cache);
+      return true;
+    }
+  };
   launch.addEventListener("click", () => {
     const host = document.createElement("div");
     const root = host.attachShadow({mode:"open"});
@@ -348,7 +391,7 @@
             };
             if (state === lastState && ready.has(key) && !cache.has(key)) {
               const incoming = ready.get(key);
-              cache.set(key,{reason:incoming.reason,values:incoming.values.slice(),fromDrive:true});
+              cache.set(key,{...incoming,values:incoming.values.slice(),fromDrive:true});
             }
             const saved = cache.get(key);
             if (!saved) {

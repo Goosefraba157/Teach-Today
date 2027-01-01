@@ -4023,6 +4023,18 @@ function ttShowLessonSessionPicker(group, lesson, options = {}) {
     <p data-session-individual-note hidden>Mark reading and dictation when finished. Attendance is recorded separately.</p>
     <div class="lesson-session-actions"><button type="button" data-session-cancel>Cancel</button><button type="submit">${options.switching ? "Switch session" : "Start teaching"}</button></div>
   </form>`;
+  if (lesson.individualStudentId && !options.individual) options = {...options,individual:{studentId:lesson.individualStudentId}};
+  if (options.individual) {
+    const target = roster.findIndex(entry => entry.studentId === options.individual.studentId);
+    if (target < 0) { alert("This student is not available for individual instruction today."); return Promise.resolve(null); }
+    dialog.querySelector('[name="audience"][value="group"]').disabled = true;
+    dialog.querySelectorAll('input[name="student"]').forEach((input,i) => {
+      input.checked = target === i;
+      input.disabled = target !== i;
+    });
+    if (options.individual.number) dialog.querySelector("[data-session-individual-note]").textContent =
+      "Starting uses group Lesson "+options.individual.number+" for this student. Attendance is separate.";
+  }
   const form = dialog.querySelector("form");
   const fields = form.elements;
   const students = dialog.querySelector("[data-session-students]");
@@ -5500,6 +5512,12 @@ function ttLessonFileName(group, lesson, date = new Date()) {
 function ttLessonTabLabel(plan, group = ttActiveGroup()) {
   const lesson = plan?.lessons?.[0] || ttLesson;
   const date = plan?.savedAt ? new Date(plan.savedAt) : new Date();
+  if (lesson?.individualStudentId) {
+    const name = (group.students || []).find(n => group.studentIds?.[n] === lesson.individualStudentId);
+    const number = lesson.lessonSequence || plan?.lessonNumber || group.lessonSerial;
+    const topic = scopeMap.find(s => s.id === lesson.substep)?.title || lesson.substep;
+    return number+"i – "+(name?.split(/\s+/)[0] || "Individual")+" · "+topic+" · p. "+lesson.wordlistPageNumber+" · "+ttCompactDate(ttDateFromKey(lesson.lessonStartDate));
+  }
   const shortGroup = (group.name || "Group").replace(/\s+Group$/i, "");
   return `${shortGroup} ${lesson?.substep || group.substep} ${ttCompactDate(date)}`;
 }
@@ -7158,6 +7176,7 @@ function ttRenderHomeScreen() {
     list.querySelectorAll("[data-home-group]").forEach((button) => {
       button.addEventListener("click", () => {
         ttPlannerEditingPlanId = "";
+        window.TTPlannerSources?.leave();
         ttPlannerGroupId = button.dataset.homeGroup;
         ttPlannerDraft = {};
         ttRenderHomeScreen();
@@ -7556,7 +7575,7 @@ function ttSetPlannerLessonType(value) {
   ttEnsurePlannerDraft(group);
   const lessonType = ttNormalizeLessonType(value);
   ttPlannerDraft.lessonType = lessonType;
-  group.preferredLessonType = lessonType;
+  if (!ttPlannerDraft.individualSource) group.preferredLessonType = lessonType;
   if (lessonType === "flash") ttPlannerDraft.flashSections ||= ["1", "2", "3", "5"];
   const groupCard = [...ttById("ttHomeGroups")?.querySelectorAll("[data-home-group]") || []]
     .find((button) => button.dataset.homeGroup === group.id);
@@ -7564,7 +7583,7 @@ function ttSetPlannerLessonType(value) {
   if (preference) preference.textContent = `Preferred: ${ttPlannerFormatLabel(lessonType)}`;
   ttRenderPlannerPanel();
   ttRenderHomeModePicker(true);
-  saveState();
+  if (!ttPlannerDraft.individualSource) saveState();
 }
 
 function ttRenderHomeModePicker(enabled = true) {
@@ -7591,6 +7610,7 @@ function ttRenderHomeModePicker(enabled = true) {
   container.querySelector(".home-lesson-date input")?.addEventListener("change", (event) => {
     draft.scheduledDate = event.target.value || ttSuggestedLessonStartDate(group);
     ttRenderHomeModePicker(true);
+    if (draft.individualSource) ttRenderPlannerPanel();
   });
   container.querySelectorAll("[data-mode-pick]").forEach((button) => {
     button.addEventListener("click", () => ttSetPlannerLessonType(button.dataset.modePick));
@@ -7801,8 +7821,13 @@ function ttRenderPlannerPanel() {
   const openPlan = group ? ttActiveOpenPlan(group) : null;
   const editingOpenPlan = Boolean(openPlan && ttPlannerEditingPlanId === openPlan.id && ttPlannerDraft.editingPlanId === openPlan.id);
   panel.hidden = !group || Boolean(openPlan);
-  if (editingOpenPlan) panel.hidden = false;
-  if (!editingOpenPlan) {
+  let source = "";
+  try { source = window.TTPlannerSources?.render(group,openPlan,editingOpenPlan) || ""; }
+  catch { if (ttById("ttSources")) ttById("ttSources").hidden = true; }
+  panel.toggleAttribute("data-individual",source === "individual");
+  if (source === "waiting") { panel.hidden = true; return; }
+  if (editingOpenPlan || source === "individual") panel.hidden = false;
+  if (!editingOpenPlan && source !== "individual") {
     if (!group || openPlan) return;
   }
   const draft = ttEnsurePlannerDraft(group);
@@ -8440,6 +8465,7 @@ function ttApplyPlannerFilters() {
 }
 
 function ttSavePlannerTemplate() {
+  if (ttPlannerDraft.individualSource) return;
   const group = ttPlannerGroup();
   if (!group) return;
   const planned = ttPlannerDraftLessonWithSelections(group);
@@ -8474,6 +8500,7 @@ function ttFreshReteachSelection(pool, excluded, count) {
 }
 
 function ttDuplicatePreviousLesson() {
+  if (ttPlannerDraft.individualSource) return;
   const group = ttPlannerGroup();
   if (!group) return;
   const lastPlan = ttPreviousTeachPlan(group);
@@ -10209,6 +10236,7 @@ function ttPlannerSelected(id) {
 }
 
 function ttUsePlannerDefaults() {
+  if (ttPlannerDraft.individualSource) return window.TTPlannerSources?.reset();
   const group = ttPlannerGroup();
   if (!group) return;
   if (ttPlannerEditingPlanId && ttPlannerDraft.editingPlanId === ttPlannerEditingPlanId) {
@@ -10281,14 +10309,24 @@ async function ttRunPlannerAction(group, options) {
     return;
   }
   const draft = ttEnsurePlannerDraft(group);
+  const item = draft.individualSource ? window.TTPlannerSources?.selected() : null;
+  if (draft.individualSource && (!item || !options.startTeaching || editingOpenPlan ||
+      !window.TTPlannerSources.valid(item) || !item.number || item.number !== Number(group.lessonSerial || 0)+1 ||
+      ttCombinationFor(group,draft.scheduledDate) || ttCombinationFor(group,ttAttendanceKey()))) {
+    alert("Check the active student, group number and chart history before starting an individual lesson.");
+    return false;
+  }
   const lessonType = ttNormalizeLessonType(draft.lessonType || ttPreferredLessonType(group));
   const scheduledDate = draft.scheduledDate || ttTodayKey();
   const planned = ttPlannerDraftLessonWithSelections(group);
   const choice = options.startTeaching && !editingOpenPlan
-    ? await ttShowLessonSessionPicker(group, planned.lesson, { date: ["group", "part1", "part2"].includes(lessonType) ? scheduledDate : "" })
+    ? await ttShowLessonSessionPicker(group, planned.lesson, { individual:item, date: ["group", "part1", "part2"].includes(lessonType) ? scheduledDate : "" })
     : null;
   if (options.startTeaching && !editingOpenPlan && !choice) return false;
-  const plannerIsCurrent = () => group === ttPlannerGroup() && draft === ttPlannerDraft && ttActiveOpenPlan(group) === openPlan;
+  const plannerIsCurrent = () => group === ttPlannerGroup() && draft === ttPlannerDraft && ttActiveOpenPlan(group) === openPlan
+    && (!item || (choice?.studentId === item.studentId && window.TTPlannerSources.valid(item)
+      && !ttCombinationFor(group,scheduledDate) && !ttCombinationFor(group,choice.date)
+      && ttPulloutRoster(group,choice.date).some(entry => entry.studentId === item.studentId)));
   if (!plannerIsCurrent()) return false;
   if (choice?.studentId && !ttPulloutRoster(group, choice.date).some(entry => entry.studentId === choice.studentId)) {
     throw new Error("The selected student is no longer available for this session.");
@@ -10307,7 +10345,7 @@ async function ttRunPlannerAction(group, options) {
   lesson.scheduledDate = editingOpenPlan
     ? (originalLesson?.scheduledDate || originalStartDate)
     : lesson.lessonStartDate;
-  if (!editingOpenPlan) {
+  if (!editingOpenPlan && !item) {
     await ttPersistPlannerDraft(group, lesson);
     if (!plannerIsCurrent()) return false;
     if (options.saveDraft) {
@@ -10318,6 +10356,16 @@ async function ttRunPlannerAction(group, options) {
   }
   if ((editingOpenPlan || options.startTeaching) && !(await ttEnsureStageStorageReady())) return false;
   if (!plannerIsCurrent()) return false;
+  if (item) {
+    lesson.individualStudentId = item.studentId;
+    lesson.chartHalf = Number(lesson.wordlistPageNumber) === item.page ? item.half : "bottom";
+    appState.selectedGroupId = group.id;
+    ttLesson = lesson;
+    ttSetLessonAudience(group,lesson,choice);
+    await ttStartCurrentLesson();
+    window.TTPlannerSources.leave();
+    return true;
+  }
   group.preferredLessonType = lessonType;
   appState.selectedGroupId = group.id;
   group.substep = lesson.substep;
@@ -10547,6 +10595,8 @@ function ttPlannerDraftLessonWithSelections(group = ttPlannerGroup()) {
   ttLesson = lesson;
   try {
     ttApplyPlannerSelectionsToLesson(group, skill);
+    const target = ttPlannerDraft.individualSource && window.TTPlannerSources?.selected();
+    if (target) ttLesson.individualStudentId = target.studentId;
     ttEnsureSection2MissIndexes(ttLesson, group, skill);
     const planned = ttClone(ttLesson);
     return { lesson: planned, skill };
@@ -10652,6 +10702,14 @@ function ttRenderPlannerPreview(group = ttPlannerGroup(), skill = null, lesson =
   const previewOpen = preview.querySelector(".preview-open-btn");
   if (previewOpen && ttPlannerEditingPlanId && ttPlannerDraft.editingPlanId === ttPlannerEditingPlanId) {
     previewOpen.textContent = "Save Changes & Continue Lesson";
+  }
+  if (ttPlannerDraft.individualSource) {
+    preview.querySelector(".preview-save-btn")?.remove();
+    const item = window.TTPlannerSources?.selected();
+    if (previewOpen) {
+      previewOpen.disabled = ttPlannerActionPending || !item || Boolean(ttActiveOpenPlan(group));
+      previewOpen.textContent = previewOpen.disabled ? "Preview only" : "Start individual lesson";
+    }
   }
   ttBindPlannerPreviewActions(preview);
   appState.selectedGroupId = originalSelectedGroupId;
@@ -12411,10 +12469,11 @@ function ttLastLessonMissedWords(group = ttActiveGroup(), lesson = ttLesson, ski
   const currentPlanId = lesson?.savedPlanId || "";
   const currentLessonId = lesson?.id || "";
   const records = ttGroupChartRecords(group)
+    .filter(record => !lesson?.individualStudentId || record.studentId === lesson.individualStudentId)
     .filter((record) => !(currentPlanId && record.planId === currentPlanId))
     .filter((record) => !(currentLessonId && record.lessonId === currentLessonId))
     .filter((record) => ttMissWordsFromChartRecord(record).length);
-  if (!records.length) return ttSection2RelevantMisses(group.trouble || [], lesson, skill).slice(0, 6);
+  if (!records.length) return lesson?.individualStudentId ? [] : ttSection2RelevantMisses(group.trouble || [], lesson, skill).slice(0, 6);
   const lastDate = dateKey(records.at(-1).date || records.at(-1).displayDate);
   const words = records
     .filter((record) => dateKey(record.date || record.displayDate) === lastDate)
@@ -12426,6 +12485,7 @@ function ttPriorityMissedWords(group = ttActiveGroup(), lesson = ttLesson, skill
   const counts = new Map();
   const recency = new Map();
   ttGroupChartRecords(group).forEach((record) => {
+    if (lesson?.individualStudentId && record.studentId !== lesson.individualStudentId) return;
     const time = ttRecordTime(record);
     ttMissWordsFromChartRecord(record).forEach((word) => {
       const key = word.toLowerCase();
@@ -12436,7 +12496,7 @@ function ttPriorityMissedWords(group = ttActiveGroup(), lesson = ttLesson, skill
   const ranked = [...counts.values()]
     .sort((a, b) => b.count - a.count || (recency.get(b.word.toLowerCase()) || 0) - (recency.get(a.word.toLowerCase()) || 0))
     .map((item) => item.word);
-  const fallback = (group.trouble || []).concat(ttLastLessonMissedWords(group, lesson, skill));
+  const fallback = (lesson?.individualStudentId ? [] : group.trouble || []).concat(ttLastLessonMissedWords(group, lesson, skill));
   return ttSection2RelevantMisses(ranked.length ? ranked : fallback, lesson, skill).slice(0, 8);
 }
 
@@ -15235,13 +15295,13 @@ function ttSaveGeneratedLesson(lesson, group, skill, options = {}) {
     group.activeLessonPlanId = existing.status === "Complete" ? "" : existing.id;
     ttRecordPlanRevision(existing, lesson, options.reason || "Saved lesson");
     ttAddLessonTab(existing.id);
-    delete appState.lessonDrafts[ttDraftKey(group)];
+    if (!lesson.individualStudentId) delete appState.lessonDrafts[ttDraftKey(group)];
     ttSyncCombinedLessonLinks(existing, group);
     if (options.persist !== false) saveState();
     if (options.persist !== false) ttUpdateSaveStatus(existing);
     return existing;
   }
-  group.lessonSerial = (group.lessonSerial || 0) + 1;
+  group.lessonSerial = Number(group.lessonSerial || 0) + 1;
   lesson.lessonSequence = group.lessonSerial;
   const plan = {
     id: `teach-plan-${Date.now()}`,
@@ -15266,7 +15326,7 @@ function ttSaveGeneratedLesson(lesson, group, skill, options = {}) {
   group.history ||= [];
   group.history.push(plan);
   ttAddLessonTab(plan.id);
-  delete appState.lessonDrafts[ttDraftKey(group)];
+  if (!lesson.individualStudentId) delete appState.lessonDrafts[ttDraftKey(group)];
   ttSyncCombinedLessonLinks(plan, group);
   if (options.persist !== false) saveState();
   if (options.persist !== false) ttUpdateSaveStatus(plan);
@@ -15281,12 +15341,13 @@ function ttSaveCurrentLesson(options = {}) {
   delete ttLesson.draftId;
   delete ttLesson.draftSavedAt;
   if (!ttLesson.savedPlanId) {
-    ttSaveGeneratedLesson(ttLesson, group, skill, { ...options, upsertDaily: !ttLesson.forkedFromPlanId });
+    ttSaveGeneratedLesson(ttLesson, group, skill, { ...options, upsertDaily: !ttLesson.forkedFromPlanId && !ttLesson.individualStudentId });
     if (options.render !== false) ttRender();
     return;
   }
   const plan = ttCurrentPlan();
   if (!plan) {
+    if (ttLesson.individualStudentId) throw new Error("Individual lesson no longer available");
     ttLesson.savedPlanId = "";
     ttSaveGeneratedLesson(ttLesson, group, skill, options);
     if (options.render !== false) ttRender();
@@ -15308,7 +15369,7 @@ function ttSaveCurrentLesson(options = {}) {
   if (plan.status !== "Complete") group.activeLessonPlanId = plan.id;
   ttRecordPlanRevision(plan, ttLesson, options.reason || "Saved changes");
   ttAddLessonTab(plan.id);
-  delete appState.lessonDrafts[ttDraftKey(group)];
+  if (!ttLesson.individualStudentId) delete appState.lessonDrafts[ttDraftKey(group)];
   ttSyncCombinedLessonLinks(plan, group);
   if (options.persist !== false) saveState();
   if (options.persist !== false) ttUpdateSaveStatus(plan);
@@ -19491,6 +19552,16 @@ function ttOpenPlanInApp(planId, preferredGroupId = "", visitedPlanIds = new Set
     // than stranding the teacher or changing any saved evidence.
   }
   if (!found?.plan?.lessons?.[0]) return false;
+  const individual = found.plan.lessons[0].individualStudentId;
+  if (individual) {
+    if (!ttPulloutRoster(found.group,ttAttendanceKey()).some(entry=>entry.studentId === individual)) {
+      alert("This lesson’s student is no longer on this roster.");
+      return false;
+    }
+    if (ttCurrentPullout(found.group,found.plan.lessons[0])?.studentId !== individual) {
+      ttSetLessonAudience(found.group,found.plan.lessons[0],{studentId:individual,day:"full",date:ttAttendanceKey()});
+    }
+  }
   if (ttPullout && !ttCurrentPullout(found.group, found.plan.lessons[0])) {
     ttPullout = null;
     ttGroupDay = null;
@@ -20897,7 +20968,7 @@ function ttSetupChart(lesson) {
     card.dataset.elapsed = "0";
     card.dataset.startedAt = "";
     card.dataset.startElapsed = "0";
-    card.dataset.chartHalf = "bottom";
+    card.dataset.chartHalf = lesson.individualStudentId && lesson.chartHalf === "top" ? "top" : "bottom";
     card.dataset.lastSavedSignature = "";
     card.dataset.activeChartRecordId = "";
     card.dataset.chartAttemptNumber = "1";
@@ -23110,6 +23181,11 @@ function ttLoadPlanFromUrl() {
   const group = ttActiveGroup();
   const plan = (group.history || []).find((item) => item.id === planId);
   if (!plan?.lessons?.[0]) return null;
+  const target = plan.lessons[0].individualStudentId;
+  if (target) {
+    if (!ttPulloutRoster(group,ttAttendanceKey()).some(entry=>entry.studentId === target)) return null;
+    ttSetLessonAudience(group,plan.lessons[0],{studentId:target,day:"full",date:ttAttendanceKey()});
+  }
   ttLesson = ttClone(plan.lessons[0]);
   ttLesson.savedPlanId = plan.id;
   ttUpdateSaveStatus(plan);
