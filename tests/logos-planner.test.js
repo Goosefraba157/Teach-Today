@@ -54,3 +54,71 @@ test("stale school year and insufficient independent words fail closed",()=>{
   state.activeSchoolYearId="next";
   assert.equal(run(),null);
 });
+test("repeated response differences require two distinct words and lessons",()=>{
+  const {state,run}=fixture();
+  for (const r of state.masterRecords) {
+    const w=r.wordRecords[0];
+    w.said=w.word.slice(0,-1);
+  }
+  assert.match(run().reason,/final letter absent across 2 lessons/);
+  state.masterRecords[0].wordRecords[0].said="";
+  assert.doesNotMatch(run().reason,/final letter absent/);
+});
+test("repeated chart halves leave scored words out of practice, including when banks are short",()=>{
+  const {state,base,group}=fixture();
+  const banks=structuredClone(index.readerChartIndex);
+  const page=banks["2.1"].AB[2];
+  page.t=page.b;
+  const result=logos.plan(state,group,"Test",base,{...index,readerChartIndex:banks},
+    {passages:[{id:"a",title:"Sample",level:"AB",substep:"2.1",readerPageStart:4}]});
+  assert.equal(result.selection.passage,4);
+  assert.ok(result.selection.picks.section2Current.length);
+  assert.ok(!Object.values(result.selection.picks).flat().includes("held"));
+  assert.match(result.reason,/empty pickers/);
+});
+test("Customize switches learners, restores edits and rejects changed evidence",()=>{
+  const {group,state,base}=fixture();
+  group.status="active";
+  group.students.push("Second");
+  group.studentIds.Second="s2";
+  state.masterRecords.push(...state.masterRecords.map(r=>({...r,studentId:"s2"})));
+  const controls={};
+  function el(){
+    return {children:[],dataset:{},setAttribute(){},append(...items){this.children.push(...items)},
+      replaceChildren(...items){this.children=items},querySelector:s=>controls[s] ||= el()};
+  }
+  const host=el(), buttons=["manual","app","fig","logos"].map(source=>({...el(),dataset:{source}}));
+  host.querySelectorAll=()=>buttons;
+  const env={
+    document:{getElementById:id=>id==="ttSources"?host:null,createElement:el,createTextNode:String},
+    appState:state,scopeMap:[{id:"2.1"}],ttPlannerDraft:{lessonType:"group"},ttPickerSelections:{manual:true},
+    ttPickerSubstepCache:{},ttReviewWordFilters:{},ttSectionReviewSubsteps:{},ttSentencePickOrder:[],
+    ttSection8RealSlots:[],ttSection8SoundElementsManual:false,ttPlannerChartPreview:{},ttAssistantNotice:"",
+    ttPlannerActionPending:false,ttPlannerEditingPlanId:null,ttPlannerGroup:()=>group,ttClone:structuredClone,
+    ttRenderHomeModePicker(){},ttRenderPlannerPanel:()=>render(),ttSuggestedLessonStartDate:()=>"2026-11-03",
+    ttLessonDate:String,ttDateFromKey:String,ttLessonStartDateWarnings:()=>[],ttDefaultSectionReviewSubsteps:()=>({}),
+    ttDefaultPassageFor:()=>null,pageList:()=>[2],priorSubstep:s=>s,ttDictationBookWordsFor:()=>index.teachTodayDictationWordIndex.substeps["2.1"].r,
+    window:{...index,TTLogos:logos,TTRecommendations:{native:()=>false,recommend:()=>base,get:()=>null,evidenceKey:()=>"key"}}
+  };
+  for (const fn of ["ttDictationBookNonsensePool","readerWordsFromSubstep","ttDictationBookReviewWordPool",
+    "vowelSoundList","consonantSoundList","ttKnownWeldedValues","wordElementList","currentDictationSentencesForLesson",
+    "ttPassagesForSubstep"]) env[fn]=()=>[];
+  require("node:vm").runInNewContext(require("node:fs").readFileSync(require.resolve("../planner-sources"),"utf8"),env);
+  const api=env.window.TTPlannerSources, render=()=>api.render(group,null,false);
+  assert.equal(render(),"");
+  buttons[3].onclick();
+  const choose=i=>controls[".src-student"].children[i].onclick();
+  choose(0);
+  assert.equal(api.selected()?.studentId,"s");
+  assert.equal(env.ttPlannerDraft.individualSource,"logos");
+  env.ttPickerSelections.section2Current=["edit"];
+  choose(1);
+  assert.equal(api.selected().studentId,"s2");
+  assert.ok(!env.ttPickerSelections.section2Current.includes("edit"));
+  choose(0);
+  assert.deepEqual(env.ttPickerSelections.section2Current,["edit"]);
+  group.dictationAssessments[0].missesByCategory["5 real words"]=[];
+  assert.equal(api.valid(api.selected()),false);
+  buttons[0].onclick();
+  assert.equal(env.ttPickerSelections.manual,true);
+});

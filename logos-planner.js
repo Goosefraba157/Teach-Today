@@ -30,15 +30,37 @@
   // Describe spellings seen in errors. A shared string is a probe, never a diagnosis.
   function features(word) {
     const w = clean(word);
-    const onset = w.match(/^(str|scr|spr|spl|shr|thr|[bcfgpt][lr]|s[cklmnp tw]|sh|ch|th|wh|ph)/)?.[0];
+    const onset = w.match(/^(str|scr|spr|spl|shr|thr|[bcfgpt][lr]|s[cklmnptw]|sh|ch|th|wh|ph)/)?.[0];
     const end = w.match(/(tion|tch|dge|ing|ang|ong|ung|[aeiu]nk|ind|ild|old|ost|olt|ed|es|ck|sh|ch|th|st|nd|nt|mp|ft|s)$/)?.[0];
     const vowel = w.match(/ea|ee|ai|oa|oo|ou|ow|ar|or|er|ir|ur|[aeiou]/)?.[0];
     return [onset && onset+"–",end && "–"+end,vowel && "vowel letters "+vowel].filter(Boolean);
   }
+  // Compare recorded strings only. A teacher transcription is not a phoneme score.
+  function contrast(word,said) {
+    if (!/^[a-z]+$/.test(said) || !/^[a-z]+$/.test(word) || word===said) return "";
+    if (word.length===said.length+1) {
+      if (word.slice(0,-1)===said) return "final letter absent";
+      if (word.slice(1)===said) return "initial letter absent";
+      if ([...word].some((_,i)=>word.slice(0,i)+word.slice(i+1)===said)) return "internal letter absent";
+    }
+    const changes=[...word].filter((c,i)=>said[i]!==c);
+    if (word.length===said.length && changes.length===1) {
+      const at=[...word].findIndex((c,j)=>said[j]!==c);
+      if (/[aeiou]/.test(word[at]) && /[aeiou]/.test(said[at])) return "vowel letter changed";
+    }
+    return "";
+  }
   function profile(sessions) {
-    const counts = new Map(), errors = [], recent = new Set();
+    const counts = new Map(), responses = new Map(), errors = [], recent = new Set();
     for (const [i,items] of sessions.slice(-8).entries()) {
       for (const {word,miss,said} of items) {
+        const difference=miss && said && contrast(word,said);
+        if (difference) {
+          const pattern=responses.get(difference)||{difference,lessons:new Set(),words:new Set()};
+          pattern.lessons.add(i);
+          pattern.words.add(word);
+          responses.set(difference,pattern);
+        }
         if (miss) { errors.push({word,said}); recent.add(word); }
         else recent.delete(word);
         for (const label of features(word)) {
@@ -53,7 +75,9 @@
       t.latest>=Math.min(sessions.length,8)-3 && [...t.words].some(w=>recent.has(w)))
       .sort((a,b)=>b.latest-a.latest || b.m/(b.n+2)-a.m/(a.n+2))[0];
     const example = errors.reverse().find(e=>recent.has(e.word) && (!focus || features(e.word).includes(focus.label)));
-    return {focus,example,recent,count:errors.length,total:sessions.slice(-8).flat().length};
+    const response=[...responses.values()].filter(x=>x.lessons.size>=2 && x.words.size>=2)
+      .sort((a,b)=>b.lessons.size-a.lessons.size)[0];
+    return {focus,example,response,recent,count:errors.length,total:sessions.slice(-8).flat().length};
   }
   function observations(rows,dict) {
     const reading = rows.filter(r=>r.level!=="N").map(r=>{
@@ -68,11 +92,12 @@
     return {read:profile(reading),spell:profile(spelling)};
   }
   function describe(label,p) {
-    const f=p.focus, e=p.example;
+    const f=p.focus, e=p.example, r=p.response;
     if (!p.total) return label+": baseline needed. Record the first independent attempt.";
     return label+": "+(p.total-p.count)+"/"+p.total+" correct. "+
       (f ? "Probe "+f.label+" ("+f.m+"/"+f.n+" misses across "+f.days.size+" lessons with errors)."
          : "No repeated pattern across distinct words and lessons.")+
+      (r ? " Recorded responses: "+r.difference+" across "+r.lessons.size+" lessons. Verify aloud." : "")+
       (e ? " Recheck "+e.word+(e.said && e.said!==e.word ? " (said “"+e.said.slice(0,36)+"”)" : "")+"." : "");
   }
   function plan(state,group,name,base,index,pools={},h=history(state,group,name,index)) {
@@ -105,18 +130,18 @@
     const picks={};
     const other=page[d.half==="top"?"b":"t"] || [];
     const spare=Object.values(index.readerChartIndex[step][d.type]).flatMap(p=>[...p.t||[],...p.b||[]]);
-    const practice=unique([...other,...spare]);
+    const practice=unique([...other,...spare,...(d.type==="N" ? nonsense : real)]);
     const words=take(real.filter(w=>!read.recent.has(clean(w)) && !spell.recent.has(clean(w))),5,spell,true);
     if(words.length!==5) return null;
     const slots=words.map(word=>({word,substep:step}));
+    picks.section7Current=take(real,5,spell);
+    picks.section7Review=take(pools.reviewSpell||[],5,spell);
     picks.section2Review=take(pools.review||[],6,read);
     picks.section2Current=take(practice,6,read);
     picks.section3Current=take(practice,8,read);
     picks.section2CurrentB2=take(practice,6,read);
     picks.section3Review=take(pools.review||[],8,read);
     picks.section2ReviewB2=take(pools.review||[],6,read);
-    picks.section7Review=take(pools.reviewSpell||[],5,spell);
-    picks.section7Current=take(real,5,spell);
     picks.dictationNonsense=take(nonsense,3,spell,true);
     picks.section7Nonsense=take(nonsense,3,spell);
     const misses=category=>new Set(h.dict.filter(x=>x.category===category).slice(-5).flatMap(x=>x.misses));
@@ -133,8 +158,9 @@
     picks.section7Hfw=hfw;
     const tokens=s=>clean(s).match(/[a-z]+/g)||[];
     const missedHfw=misses("HFW from phrase");
+    const held=new Set([...check,...words].map(clean));
     const score=s=>tokens(s).filter(w=>match(w,spell)||missedHfw.has(w)).length;
-    const texts=(pool,n)=>unique(pool).filter(s=>!tokens(s).some(w=>check.map(clean).includes(w)||words.map(clean).includes(w)))
+    const texts=(pool,n)=>unique(pool).filter(s=>!tokens(s).some(w=>held.has(w)))
       .sort((a,b)=>score(b)-score(a)).slice(0,n);
     picks.dictationPhrases=texts(phrases.flatMap(r=>r.phrases),3);
     picks.dictationSentences=texts(pools.sentences||[],2);
@@ -144,22 +170,31 @@
                    reading[a].s.filter(s=>tokens(s).some(w=>match(w,read))).length);
     const best=sentence.find(k=>reading[k].s.some(s=>tokens(s).some(w=>match(w,read))));
     const chosenPage=best ? Number(best) : d.sentence;
+    const example=reading[chosenPage]?.s?.find(s=>tokens(s).some(w=>match(w,read)));
     const show=items=>items.join(", ") || "check V1 defaults";
     const transfer=h.rows.filter(r=>r.level==="N"&&r.substep===step).at(-1);
     const warning=group.substep!==step ? "Confirm placement: last chart "+step+", group "+group.substep+". " : "";
-    const reason=warning+"Up to eight linked checks per skill. "+describe("Reading",read)+" "+describe("Spelling",spell);
+    const readPages=new Set(h.rows.filter(r=>r.groupId===group.id).map(r=>group.history
+      .find(p=>p.id===r.planId)?.lessons?.find(l=>l.id===r.lessonId)?.section9Story?.passageId).filter(Boolean));
+    const story=pools.passages?.find(p=>p.substep===step && p.level===(d.type==="B"?"B":"AB") &&
+      !readPages.has(p.id));
+    const incomplete=Object.entries(picks).some(([id,items])=>!items.length && !id.startsWith("section6"));
+    const reason=warning+(incomplete?"Some banks are short. Check empty pickers before teaching. ":"")+
+      "Last group chart "+last.date.slice(0,10)+" · "+last.correct+"/15. "+"Up to eight linked checks per skill. "+describe("Reading",read)+" "+describe("Spelling",spell);
     const values=[
       "Quick drill • "+(target(read) ? "Contrast "+target(read)+" with a familiar card. Ask for the sound before modeling." : "Sample familiar cards without cues."),
       "Build • "+show(picks.section2Current)+". Change one part at a time. Day 2: "+show(picks.section2CurrentB2)+".",
       "Cards • "+show(picks.section3Current)+". Shuffle and record any self-correction.",
-      "Chart • p. "+d.page+" "+d.half+". Keep the scored half unseen. "+(transfer?"Last nonsense check: "+transfer.correct+"/15.":"No linked nonsense check at this step."),
-      "Read • "+(chosenPage?"p. "+chosenPage:"use the selected sentence page")+". Ask for a first read, then reread for phrasing.",
+      "Chart • p. "+d.page+" "+d.half+". Avoid previewing the scored half. "+(transfer?"Last nonsense check: "+transfer.correct+"/15.":"No linked nonsense check at this step."),
+      "Read • "+(chosenPage?"p. "+chosenPage:"use the selected sentence page")+". "+(example ? "Listen during “"+example+"” " : "")+"Ask for a first read, then reread for phrasing.",
       "Reverse drill • Say the sound first. Have the student write it, then explain the spelling. "+show(picks.section6Vowels)+".",
       "Spell • "+show(picks.section7Current)+". Segment aloud, map sounds to letters, then cover and spell.",
       "Dictate without cues • "+show(words)+". Compare first attempts with guided practice. Record errors before feedback.",
       "Connected text • Use the selected passage. Mark an independent attempt at "+(target(read)||"a practiced word pattern")+" and ask for a retell."
     ];
-    return {selection:{...d,sentence:chosenPage,picks,slots},reason,values};
+    if (story) values[8]="Connected text • p. "+story.readerPageStart+" ("+story.title+"). "+
+      "No linked use in this group. Ask for a retell and one detail that supports it.";
+    return {selection:{...d,passage:story?.readerPageStart,sentence:chosenPage,picks,slots},reason,values};
   }
   const api={history,observations,plan};
   if(typeof module!=="undefined") module.exports=api;

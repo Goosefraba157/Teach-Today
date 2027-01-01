@@ -66,7 +66,7 @@
       review:readerWordsFromSubstep(prior,level), reviewSpell:ttDictationBookReviewWordPool([prior],level),
       vowels:vowelSoundList(step),consonants:consonantSoundList(step),welded:ttKnownWeldedValues(step),
       elements:wordElementList(step),sentences:currentDictationSentencesForLesson(lesson,skill,group),
-      pages:pageList(skill,"sentences",level).map(Number)
+      pages:pageList(skill,"sentences",level).map(Number),passages:ttPassagesForSubstep(step)
     });
   }
   function valid(item) {
@@ -102,7 +102,9 @@
     const review = ttDefaultSectionReviewSubsteps(skill,d.type);
     for (const section of ["section2","section2B","section3","section7"]) review[section]=[priorSubstep(skill.id)];
     const picks = ttClone(d.picks);
-    if (mode !== "logos") for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
+    if (mode !== "logos") {
+      for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
+    }
     const state = {draft,picks,review,pools:{},filters:{},order:[],chart:{key:"",page:0},notice:"",
       slots:d.slots.length === 5 ? ttClone(d.slots) : [],
       manualSounds:Boolean(picks.dictationSounds && picks.dictationElements)};

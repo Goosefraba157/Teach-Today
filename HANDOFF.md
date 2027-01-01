@@ -9,7 +9,7 @@
 
 2027-01-01
 
-- Logos #45 logos/individual-lessons from 9831425. Added local Logos preview and section suggestions in logos-planner.js, planner-sources.js, TeachToday.html, service-worker.js, tests/logos-planner.test.js and shared docs. 17 targeted checks passed. No migration, live writes or deployment. Next verify V1 pools, source switching and preview in isolation, reconcile docs with Original #44 before integration.
+- Logos #45 logos/individual-lessons from 9831425. Added local Logos preview and section suggestions in logos-planner.js, planner-sources.js, TeachToday.html, service-worker.js, tests/logos-planner.test.js and shared docs. Added repeated response comparisons, passage choices and small-bank protection. 275 Node checks passed, including simulated source switching and invalidation. No migration, live writes or deployment. Next test the full screen with fictional records on iPad, check prompt visibility and reconcile docs with Original #44 before integration.
 
 - Original #42 original/planner-evidence from b062b52. scripts/fig-drafts.cjs and tests/fig-drafts.test.js support pre-delivery private fillable PDFs and a new snapshot per revision. teach-today.js limits individual planned/completed exports to the selected learner. Updated planner timing, revision detection, HTML and cache. Current requested batch uploaded and verified privately. 275 checks, isolated previews, switching, refresh, cancellation, reopening, PDF scoping and sample visual review passed. PR #41 merged a753a0a. No Firebase or native migration. Next merge the tested evidence change, verify Pages bytes and check Stage on device.
 
