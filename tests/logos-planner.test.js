@@ -141,3 +141,20 @@ test("assessed spelling survives missing chart without counting another reading 
   group.history[1].status="Test";
   assert.equal(logos.history(state,group,"Test",index).dict.length,1);
 });
+test("private journal notes require exact learner, evidence and selections",async()=>{
+  const {group,state,base,run}=fixture();
+  const k=()=>logos.context(state,group,"Test",base,index);
+  const customize=run().selection;
+  const evidence=await logos.tag(k(),customize);
+  const row={evidence,customize,note:"Check the ending.",sections:run().values};
+  const pack=lessons=>JSON.stringify({format:"tt-logos-drafts-1",lessons});
+  const notes=logos.annotations(pack([row]));
+  assert.equal(notes.get(evidence).note,row.note);
+  assert.throws(()=>logos.annotations(pack([row,row])));
+  assert.throws(()=>logos.annotations(JSON.stringify({format:"tt-fig-inbox-1",lessons:[row]})));
+  assert.notEqual(await logos.tag(k(),{...customize,half:"top"}),evidence);
+  state.masterRecords[0].wordRecords[0].said="corrected";
+  assert.notEqual(await logos.tag(k(),customize),evidence);
+  group.studentIds.Test="other";
+  assert.notEqual(await logos.tag(k(),customize),evidence);
+});

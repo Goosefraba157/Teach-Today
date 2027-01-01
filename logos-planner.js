@@ -261,7 +261,34 @@
     if(spellTrend) values[7]+=" Recent spelling: "+spellTrend+".";
     return {selection:{...d,passage:story?.readerPageStart,sentence:chosenPage,picks,slots},reason,values};
   }
-  const api={history,observations,plan};
+  // A private file adds teacher commentary only to the exact same evidence and selections.
+  // Imported data never supplies executable picker values, identities or dates.
+  function context(state,group,name,result,index) {
+    const h=history(state,group,name,index);
+    if(!h) return null;
+    return JSON.stringify([group.schoolYearId,group.id,group.studentIds[name],group.substep,result.key,
+      h.rows.map(r=>[r.groupId,r.planId,r.lessonId,r.date,r.substep,r.level,r.wordlistPage,r.chartHalf,
+        r.correct,r.first,r.notes,(r.wordRecords||[]).map(w=>[w.word,w.section,w.correct,w.said])]),h.dict,
+      (group.history||[]).map(p=>[p.id,p.status,p.lessonNumber,p.lessons?.[0]?.individualStudentId])]);
+  }
+  async function tag(key,selection) {
+    const bytes=new TextEncoder().encode(JSON.stringify([key,selection]));
+    const hash=await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+  }
+  function annotations(text) {
+    const data=JSON.parse(text), out=new Map();
+    if(data?.format!=="tt-logos-drafts-1" || !Array.isArray(data.lessons) ||
+       !data.lessons.length || data.lessons.length>100) throw Error("format");
+    for(const item of data.lessons) {
+      if(!/^[a-f0-9]{64}$/.test(item?.evidence) || out.has(item.evidence) ||
+         typeof item.note!=="string" || !item.note.trim() || item.note.length>2000 ||
+         !item.customize || !Array.isArray(item.sections) || item.sections.length!==9) throw Error("format");
+      out.set(item.evidence,{note:item.note,selection:JSON.stringify(item.customize)});
+    }
+    return out;
+  }
+  const api={history,observations,plan,context,tag,annotations};
   if(typeof module!=="undefined") module.exports=api;
   else root.TTLogos=api;
 })(globalThis);

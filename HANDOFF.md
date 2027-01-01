@@ -9,6 +9,8 @@
 
 2027-01-01
 
+- Logos #45 logos/individual-lessons from 9831425, PR #46. Added session-only private notes matching in logos-planner.js, planner-sources.js, tests, HTML and cache. 278 Node checks passed. Isolated Chrome verified fictional import, switching, offline seed parity, hold, cancel, start and reopen. No migration or deployment yet. Next verify private export and PR tree, then authorized Pages publication and live byte checks. Physical iPad unverified.
+
 - Logos #45 logos/individual-lessons from 9831425, PR #46. Updated logos-planner.js and planner-sources.js for exact-page practice, independent spelling review and uncharted preview holds, HTML, cache, tests and docs. Nine targeted checks passed. No migration or release. Next verify private draft matching, isolated browser controls and release checks.
 
 - Logos #45 logos/individual-lessons from 9831425. Added local Logos preview and section suggestions in logos-planner.js, planner-sources.js, TeachToday.html, service-worker.js, tests/logos-planner.test.js and shared docs. Added repeated response comparisons, passage choices and small-bank protection. 275 Node checks passed, including simulated source switching and invalidation. No migration, live writes or deployment. Next test the full screen with fictional records on iPad, check prompt visibility and reconcile docs with Original #44 before integration.

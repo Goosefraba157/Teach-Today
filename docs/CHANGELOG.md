@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Logos opens a private review file for matching teacher notes. On-device selections remain authoritative.
+
 - Logos protects the scored half, uses earlier spelling banks and separates uncharted spelling evidence from reading checks.
 
 - Added a separate teacher-selected Logos preview with linked reading and spelling probes and section suggestions. Reserve the scored half and independent words before choosing practice.

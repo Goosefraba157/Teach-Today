@@ -56,9 +56,7 @@
   };
   function contextFor(result) {
     if (mode !== "logos") return api.evidenceKey(appState,group,name,result);
-    const h=window.TTLogos.history(appState,group,name,window);
-    return JSON.stringify([group.substep,Boolean(awaitingChart()),result.key,h?.rows.map(r=>[r.groupId,r.planId,r.lessonId,
-      r.date,r.substep,r.level,r.wordlistPage,r.chartHalf,r.correct,r.wordRecords]),h?.dict]);
+    return window.TTLogos.context(appState,group,name,result,window);
   }
   function logosSource(result) {
     const step=result.step, level=result.type, prior=priorSubstep(step);
@@ -95,7 +93,7 @@
     if (!skill || !d || !pageList(skill,"wordlist",d.type).map(Number).includes(d.page)) throw Error("page");
     const sentences = pageList(skill,"sentences",d.type);
     const sentence = sentences.find(p => Number(p) === d.sentence) || sentences[0] || "";
-    if (mode === "fig" && Number(sentence) !== d.sentence) throw Error("page");
+    if ((mode === "fig" || (mode === "logos" && d.sentence)) && Number(sentence) !== d.sentence) throw Error("page");
     const passage = d.passage ? ttPassagesForSubstep(skill.id).find(p => p.substep === skill.id &&
       Number(p.readerPageStart) === d.passage) : ttDefaultPassageFor(group,skill);
     if (d.passage && !passage) throw Error("page");
@@ -166,13 +164,30 @@
     <button type="button" data-source="fig">Mr. Fig</button>
     <button type="button" data-source="logos">Logos Recommended Lessons</button></div>
 
+    <label class="src-load src-logos" hidden>Open Logos drafts<input type="file" accept=".json,application/json"></label>
     <div class="src-import"><button type="button" id="ttSourceSync" aria-label="Refresh Drive lessons" title="Refresh Drive lessons">↻</button><button id="ttSourceNew" type="button" hidden>Load Drive version</button>
     <label class="src-load">Open lesson file<input type="file" accept=".json,application/json"></label></div></div>
     <div class="src-student" role="group" aria-label="Individual lesson previews"></div>
     <small id="ttSourceStatus" role="status" hidden></small><div class="src-info" role="status"></div><details id="ttSourceNotes"><summary>Teaching notes</summary><ol></ol></details>`;
   const $ = selector => host.querySelector(selector);
   const students = $(".src-student");
-  const input = $('input[type="file"]');
+  const input = $('.src-import input[type="file"]');
+  const logosFile = $(".src-logos input");
+  const batches=new WeakMap();
+  logosFile.onchange=async()=>{
+    const file=logosFile.files[0],token=version,state=appState;
+    logosFile.value="";
+    if(!file || mode!=="logos" || ttPlannerActionPending) return;
+    try {
+      if(file.size>1048576) throw Error("size");
+      const notes=window.TTLogos.annotations(await file.text());
+      if(token!==version || state!==appState || ttPlannerActionPending) return;
+      batches.set(state,notes);
+      ttRenderPlannerPanel();
+    } catch {
+      if(token===version) info.textContent="Could not read the Logos draft file. Current choices are unchanged.";
+    }
+  };
   const info = $(".src-info");
   for (const button of host.querySelectorAll("[data-source]")) button.onclick = () => change(button.dataset.source,name || (group.students.length === 1 ? group.students[0] : ""));
   function drawStudents() {
@@ -253,6 +268,7 @@
     const individual = mode !== "manual";
     host.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed",String(mode===b.dataset.source)));
     drawStudents();
+    $(".src-logos").hidden = mode !== "logos";
     $(".src-import").hidden = mode !== "fig";
     sync.hidden = !api.native();
     newer.hidden = true;
@@ -265,7 +281,7 @@
     $("ol").replaceChildren();
     if (!individual) return;
     if (!active) {
-      info.textContent = message || "Choose a student to see a recommendation.";
+      info.textContent = message || (mode==="logos"&&batches.has(appState)?"Draft file open. Choose a student to check for a match.":"Choose a student to see a recommendation.");
 
       return;
     }
@@ -291,6 +307,22 @@
     line.className = "src-date";
     line.append(heading,date);
     info.append(line,document.createTextNode(active.reason));
+    if(mode==="logos"){
+      const note=document.createElement("div"),batch=batches.get(appState),item=active;
+      note.textContent="Local Logos draft · Open the private JSON from Drive for journal notes.";
+      info.append(note);
+      if(batch){
+        const selection=JSON.parse(item.original)[0];
+        note.textContent="Checking private draft…";
+        window.TTLogos.tag(item.evidence,selection).then(tag=>{
+          if(active!==item || !note.isConnected || !valid(item)) return;
+          const match=batch.get(tag);
+          note.textContent=match && match.selection===JSON.stringify(selection)
+            ? "Private draft · "+match.note
+            : "No matching private notes for this version. Showing the current local draft.";
+        }).catch(()=>{note.textContent="Could not verify private notes. Local draft only.";});
+      }
+    }
     try {
       const model=window.TTPlannerEvidence?.analyze(appState,group,active.studentId,ttPlannerDraft.substep,
         window.readerChartIndex,ttTodayKey(),window.TeachTodayAttendanceCalendar);
@@ -368,9 +400,12 @@
     if (!stores.has(group)) stores.set(group,new Map());
     host.hidden = false;
     draw(open);
+    if (mode==="logos" && active && awaitingChart() && !open) return "waiting";
     return mode === "manual" ? "" : active ? "individual" : "waiting";
   }
-  window.TTPlannerSources = {render,selected:()=>mode==="logos" && awaitingChart()?null:selected(),valid,reset:()=>change(mode,name,true),remember,
+  window.TTPlannerSources = {render,selected,
+    valid:item=>!(mode==="logos" && awaitingChart()) && valid(item),
+    reset:()=>change(mode,name,true),remember,
     leave() {
       remember();
       if (manual && mode !== "manual") restore(manual);
