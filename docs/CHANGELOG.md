@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added the weekly teacher view, linked reading and spelling coverage, optional error tags, individual pacing decisions and comparison of suggested and selected material.
+
 - Added history-first lesson planning and private versioned Markdown journals.
 
 - Removed planner and draft labels from offline lesson PDF fields and filenames. Tested clean fields and retained teaching notes.

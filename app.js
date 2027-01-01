@@ -2063,6 +2063,8 @@ function fillChartBoard(container, words, section) {
 
 function setWordScore(cell, isCorrect) {
   cell.dataset.correct = String(isCorrect);
+  if (isCorrect) delete cell.dataset.errorTag;
+  refreshErrorTags(cell.closest(".lesson-card"));
   const button = cell.querySelector(".score-one");
   if (button) {
     button.classList.toggle("ok", isCorrect);
@@ -2073,6 +2075,33 @@ function setWordScore(cell, isCorrect) {
   cell.querySelector(".ok")?.classList.toggle("active", isCorrect);
   cell.querySelector(".miss:not(.score-one)")?.classList.toggle("active", !isCorrect);
   updateLiveScore(cell.closest(".lesson-card"));
+}
+
+function refreshErrorTags(card) {
+  const notes=card?.querySelector(".live-notes");
+  if (!notes || !window.TTPlannerSources) return;
+  let host=card.querySelector(".chart-error-tags");
+  if (!host) {
+    host=document.createElement("details");
+    host.className="chart-error-tags";
+    (notes.closest("label")||notes).before(host);
+  }
+  const misses=[...card.querySelectorAll('.chart-cell[data-correct="false"]')];
+  host.hidden=!misses.length;
+  const title=document.createElement("summary");
+  title.textContent="Tag reading errors ("+misses.length+")";
+  host.replaceChildren(title);
+  for (const item of misses) {
+    const label=document.createElement("label");
+    label.textContent=item.dataset.word+" ";
+    const picker=document.createElement("select");
+    picker.add(new Option("Optional tag",""));
+    for(const tag of ["Vowel","Omission","Addition","Blend","Suffix","Reversal","Guess","Other"]) picker.add(new Option(tag,tag));
+    picker.value=item.dataset.errorTag||"";
+    picker.onchange=()=>{item.dataset.errorTag=picker.value;updateLiveScore(card);};
+    label.append(picker);
+    host.append(label);
+  }
 }
 
 function resetLiveCharting(card) {
@@ -2091,6 +2120,7 @@ function resetLiveCharting(card) {
   card.querySelectorAll(".chart-cell[data-word]").forEach((cell) => {
     cell.dataset.correct = "true";
     delete cell._ttDecodingDetails;
+    delete cell.dataset.errorTag;
     delete cell._ttDecodingDetailTouched;
     delete cell._ttChartScoreRevision;
     cell.classList.remove("word-skipped", "word-uncertain", "word-mismatch", "word-current");
@@ -2107,6 +2137,7 @@ function resetLiveCharting(card) {
     }
   });
   card.querySelector(".live-notes").value = "";
+  card.querySelector(".chart-error-tags")?.remove();
   const noteStatus = card.querySelector(".section4-note-status");
   if (noteStatus) noteStatus.textContent = "Not saved";
   setRecordingStatus(card, "Ready");
@@ -2142,6 +2173,7 @@ function liveDataSignature(card) {
       cell.querySelector(".said-input")?.value.trim() || ""
     ];
     if (cell._ttDecodingDetails) wordSignature.push(JSON.stringify(cell._ttDecodingDetails));
+    if (cell.dataset.errorTag) wordSignature.push(cell.dataset.errorTag);
     parts.push(wordSignature.join(":"));
   });
   return parts.join("|");
@@ -2610,6 +2642,7 @@ function saveLiveRecord(card, options = {}) {
     section: cell.dataset.section,
     correct: cell.dataset.correct === "true",
     said: cell.querySelector(".said-input")?.value.trim() || "",
+    ...(cell.dataset.correct==="false" && cell.dataset.errorTag ? {errorTag:cell.dataset.errorTag} : {}),
     ...(cell._ttDecodingDetails ? { decodingDetails: JSON.parse(JSON.stringify(cell._ttDecodingDetails)) } : {})
   }));
   const wrongWords = wordRecords.filter((item) => item.section === chartHalf && !item.correct).map((item) => item.word);
