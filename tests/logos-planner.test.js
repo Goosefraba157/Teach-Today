@@ -72,9 +72,9 @@ test("repeated chart halves leave scored words out of practice, including when b
   const result=logos.plan(state,group,"Test",base,{...index,readerChartIndex:banks},
     {passages:[{id:"a",title:"Sample",level:"AB",substep:"2.1",readerPageStart:4}]});
   assert.equal(result.selection.passage,4);
-  assert.ok(result.selection.picks.section2Current.length);
+  assert.equal(result.selection.picks.section2Current.length,0);
   assert.ok(!Object.values(result.selection.picks).flat().includes("held"));
-  assert.match(result.reason,/empty pickers/);
+  assert.match(result.reason,/Both halves/);
 });
 test("Customize switches learners, restores edits and rejects changed evidence",()=>{
   const {group,state,base}=fixture();
@@ -121,4 +121,23 @@ test("Customize switches learners, restores edits and rejects changed evidence",
   assert.equal(api.valid(api.selected()),false);
   buttons[0].onclick();
   assert.equal(env.ttPickerSelections.manual,true);
+});
+test("building stays on page and independent spelling includes two prior words",()=>{
+  const {group,state,base}=fixture();
+  const result=logos.plan(state,group,"Test",base,index,{reviewBanks:[
+    {step:"1.6",words:["cats","hats"]},{step:"1.5",words:["ham","can"]}]});
+  const {picks,slots}=result.selection;
+  assert.equal(slots.filter(s=>s.substep!=="2.1").length,2);
+  assert.ok(slots.some(s=>s.substep==="1.6"&&s.word.endsWith("s")));
+  assert.ok([...picks.section2Current,...picks.section2CurrentB2].every(w=>index.readerChartIndex["2.1"].AB[2].t.includes(w)));
+  assert.ok(slots.every(s=>!Object.values(picks).flat().includes(s.word)));
+});
+test("assessed spelling survives missing chart without counting another reading lesson",()=>{
+  const {group,state}=fixture();
+  state.masterRecords.pop();
+  const h=logos.history(state,group,"Test",index);
+  assert.equal(h.rows.length,1);
+  assert.equal(h.dict.length,2);
+  group.history[1].status="Test";
+  assert.equal(logos.history(state,group,"Test",index).dict.length,1);
 });

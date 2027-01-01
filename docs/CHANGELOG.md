@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Logos protects the scored half, uses earlier spelling banks and separates uncharted spelling evidence from reading checks.
+
 - Added a separate teacher-selected Logos preview with linked reading and spelling probes and section suggestions. Reserve the scored half and independent words before choosing practice.
 
 - Added versioned private draft preflight, per-student PDF scoping and detection of notes-only revisions.

@@ -43,18 +43,21 @@
     const [first,last] = n.trim().split(/\s+/);
     return first + (last ? " "+last[0]+"." : "");
   };
-  const evidence = () => {
-    const result = api.recommend(appState,group,name,window);
+  const awaitingChart = () => {
     const last = (group.history || []).filter(plan => plan.status !== "Test" && !plan.excludedFromLessonSequence &&
       plan.lessons?.[0]?.individualStudentId === group.studentIds?.[name]).at(-1);
-    if (last && result && !appState.masterRecords.some(r => r.planId === last.id &&
-        r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct))) return null;
+    return last && !appState.masterRecords.some(r => r.planId === last.id &&
+        r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct));
+  };
+  const evidence = () => {
+    const result = api.recommend(appState,group,name,window);
+    if (mode !== "logos" && awaitingChart()) return null;
     return result;
   };
   function contextFor(result) {
     if (mode !== "logos") return api.evidenceKey(appState,group,name,result);
     const h=window.TTLogos.history(appState,group,name,window);
-    return JSON.stringify([group.substep,result.key,h?.rows.map(r=>[r.groupId,r.planId,r.lessonId,
+    return JSON.stringify([group.substep,Boolean(awaitingChart()),result.key,h?.rows.map(r=>[r.groupId,r.planId,r.lessonId,
       r.date,r.substep,r.level,r.wordlistPage,r.chartHalf,r.correct,r.wordRecords]),h?.dict]);
   }
   function logosSource(result) {
@@ -62,6 +65,10 @@
     const skill=scopeMap.find(s=>s.id===step);
     const lesson={substep:step,readerLevel:level,wordlistPageNumber:result.page};
     return window.TTLogos.plan(appState,group,name,result,window,{
+      targets:words=>typeof ttDerivedDictationTargets==="function" ? ttDerivedDictationTargets(skill,words) : null,
+      reviewBanks:scopeMap.slice(0,scopeMap.indexOf(skill)).reverse().map(s=>({
+        step:s.id,words:ttDictationBookWordsFor(s.id,level,"real")
+      })),
       real:ttDictationBookWordsFor(step,level,"real"), nonsense:ttDictationBookNonsensePool(step),
       review:readerWordsFromSubstep(prior,level), reviewSpell:ttDictationBookReviewWordPool([prior],level),
       vowels:vowelSoundList(step),consonants:consonantSoundList(step),welded:ttKnownWeldedValues(step),
@@ -289,6 +296,11 @@
         window.readerChartIndex,ttTodayKey(),window.TeachTodayAttendanceCalendar);
       if(model) renderEvidence(model);
     } catch { /* Optional evidence must never interrupt the original editor. */ }
+    if (mode==="logos" && awaitingChart()) {
+      const hold=document.createElement("strong");
+      hold.textContent="Preview only. Check the last individual lesson before planning another chart.";
+      info.append(hold);
+    }
     const hint = document.createElement("small");
     hint.textContent = (open ? "Lesson "+ttPlanLessonNumber(open,open.lessons[0],group)+" is still open. Finish it before starting this draft. " : "")+
       "Proposed group number. Edits stay in this session until reload.";
@@ -358,7 +370,7 @@
     draw(open);
     return mode === "manual" ? "" : active ? "individual" : "waiting";
   }
-  window.TTPlannerSources = {render,selected,valid,reset:()=>change(mode,name,true),remember,
+  window.TTPlannerSources = {render,selected:()=>mode==="logos" && awaitingChart()?null:selected(),valid,reset:()=>change(mode,name,true),remember,
     leave() {
       remember();
       if (manual && mode !== "manual") restore(manual);

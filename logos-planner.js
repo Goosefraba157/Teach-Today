@@ -8,7 +8,16 @@
     const id = group.studentIds?.[name];
     if (!id || !group.students.includes(name) || group.schoolYearId !== state.activeSchoolYearId) return null;
     const rows = index.TTPlannerEvidence.linked(state,group,id);
-    const valid = new Set(rows.map(r=>key(r.groupId,r)));
+    // Spelling may have been assessed without a reading chart in the same lesson.
+    const valid = new Set();
+    for (const g of state.groups) {
+      if (g.schoolYearId!==group.schoolYearId) continue;
+      for(const plan of g.history||[]) {
+        if(!plan.id || plan.status==="Test" || plan.excludedFromLessonSequence) continue;
+        for(const l of plan.lessons||[]) if(l.id && (!l.individualStudentId || l.individualStudentId===id))
+          valid.add(key(g.id,{planId:plan.id,lessonId:l.id}));
+      }
+    }
     const assessed = new Map();
     for (const g of state.groups) {
       if (g.schoolYearId !== group.schoolYearId) continue;
@@ -61,6 +70,7 @@
           pattern.words.add(word);
           responses.set(difference,pattern);
         }
+        if (miss && said===word) continue;
         if (miss) { errors.push({word,said}); recent.add(word); }
         else recent.delete(word);
         for (const label of features(word)) {
@@ -105,7 +115,10 @@
     const {step,selection:d}=base;
     const last=h.rows.filter(r=>r.groupId===group.id).at(-1);
     if (!last || last.substep!==step || last.date!==base.date || last.correct!==base.score) return null;
-    const {read,spell}=observations(h.rows,h.dict);
+    const participation=last.correct===0;
+    const ambiguous=h.rows.slice(-3).some(r=>(r.wordRecords||[]).some(w=>w.section===r.chartHalf &&
+      w.correct===false && clean(w.said) && clean(w.word)===clean(w.said)));
+    const {read,spell}=observations(h.rows.filter(r=>r.correct!==0),h.dict);
     const page=index.readerChartIndex[step][d.type][d.page];
     const check=page[d.half==="top"?"t":"b"];
     if (check?.length!==15) return null;
@@ -115,14 +128,21 @@
     const bank=index.teachTodayDictationWordIndex?.substeps?.[step] || {};
     const real=pools.real || bank.r || [], nonsense=pools.nonsense || bank.n || [];
     const target=p=>p.focus?.label || features(p.example?.word)[0];
+    const initials=read.response?.difference==="initial letter absent";
     const match=(w,p)=>Boolean(target(p) && features(w).includes(target(p)));
     function take(pool,n,p,independent=false) {
-      const score=w=>(match(w,p)?4:0)+(independent ? (previous.has(clean(w))?-8:0) :
+      const score=w=>(match(w,p)?4:0)+(initials && /^s[^aeiou]/.test(w)?3:0) - Math.max(0,w.length-6)*0.3 +(independent ? (previous.has(clean(w))?-8:0) :
         (p.recent.has(clean(w))?8:0));
       const ranked=unique(pool).filter(w=>!used.has(clean(w))).sort((a,b)=>score(b)-score(a));
       // Keep one contrasting item when the bank permits.
       const contrast=ranked.find(w=>!match(w,p));
-      const chosen=ranked.slice(0,n);
+      const chosen=[];
+      for (const word of ranked) {
+        if (chosen.length>=n) break;
+        if(independent && chosen.some(w=>w.slice(0,3)===word.slice(0,3))) continue;
+        chosen.push(word);
+      }
+      for(const word of ranked) if(chosen.length<n && !chosen.includes(word)) chosen.push(word);
       if (contrast && n>1 && chosen.length===n && chosen.every(w=>match(w,p))) chosen[n-1]=contrast;
       for(const w of chosen) used.add(clean(w));
       return chosen;
@@ -130,20 +150,48 @@
     const picks={};
     const other=page[d.half==="top"?"b":"t"] || [];
     const spare=Object.values(index.readerChartIndex[step][d.type]).flatMap(p=>[...p.t||[],...p.b||[]]);
-    const practice=unique([...other,...spare,...(d.type==="N" ? nonsense : real)]);
-    const words=take(real.filter(w=>!read.recent.has(clean(w)) && !spell.recent.has(clean(w))),5,spell,true);
-    if(words.length!==5) return null;
-    const slots=words.map(word=>({word,substep:step}));
+    // Reserve both halves of the planned practice sequence before choosing spelling.
+    const candidates=unique(other).filter(w=>!used.has(clean(w)));
+    const n=Math.min(6,Math.ceil(candidates.length/2));
+
+    const reviewBanks=pools.reviewBanks || [];
+    const reviewSlots=[];
+    const eligible=w=>!read.recent.has(clean(w)) && !spell.recent.has(clean(w)) && !used.has(clean(w));
+    // Only select inflections from steps that teach them. The first suffix step has no earlier inflected bank.
+    const suffix=w=>/[^s]s$/i.test(w) && !/(us|is|ous|ss|as|os)$/i.test(w);
+    const inflected=reviewBanks.filter(b=>["1.6","2.1","2.2","2.4","2.5","4.2"].includes(b.step));
+    function reserve(banks,predicate){
+      for(const b of banks){
+        const word=take(b.words.filter(w=>eligible(w)&&predicate(w)),1,spell,true)[0];
+        if(word){reviewSlots.push({word,substep:b.step});return;}
+      }
+    }
+    reserve(inflected,suffix);
+    if(!reviewSlots.length) reserve(reviewBanks,()=>true);
+    reserve(reviewBanks,()=>true);
+    const outside=real.filter(w=>eligible(w)&&!candidates.includes(w));
+    const need=5-reviewSlots.length;
+    const current=take(outside.length>=need?outside:real.filter(eligible),need,spell,true);
+    const slots=[...reviewSlots,...current.map(word=>({word,substep:step}))];
+    if(slots.length!==5) return null;
+    const words=slots.map(s=>s.word);
+    picks.section2Current=take(candidates,n,read);
+    picks.section2CurrentB2=take(candidates,6,read);
     picks.section7Current=take(real,5,spell);
+    // With a small bank, repeat guided examples in spelling after the chart. Never use the independent set.
+    for(const w of [...picks.section2Current,...picks.section2CurrentB2]){
+      if(picks.section7Current.length>=5) break;
+      if(real.includes(w)) picks.section7Current.push(w);
+    }
     picks.section7Review=take(pools.reviewSpell||[],5,spell);
     picks.section2Review=take(pools.review||[],6,read);
-    picks.section2Current=take(practice,6,read);
-    picks.section3Current=take(practice,8,read);
-    picks.section2CurrentB2=take(practice,6,read);
+    picks.section3Current=take(spare,8,read);
+    if(!picks.section3Current.length) picks.section3Current=take(real,8,read);
     picks.section3Review=take(pools.review||[],8,read);
     picks.section2ReviewB2=take(pools.review||[],6,read);
     picks.dictationNonsense=take(nonsense,3,spell,true);
     picks.section7Nonsense=take(nonsense,3,spell);
+    const targets=pools.targets?.(words);
     const misses=category=>new Set(h.dict.filter(x=>x.category===category).slice(-5).flatMap(x=>x.misses));
     function rank(items,category,n) {
       const missed=misses(category);
@@ -151,7 +199,9 @@
     }
     for (const [id,pool,n] of [["section6Vowels",pools.vowels,5],["section6Consonants",pools.consonants,5],
       ["section6Welded",pools.welded,3],["section6Elements",pools.elements,2]]) {
-      picks[id]=rank(pool||[],id==="section6Elements"?"5 word elements":"5 sounds",n);
+      const priority=id==="section6Elements"?targets?.elements:targets?.sounds;
+      const ordered=[...(priority||[]).filter(v=>pool?.includes(v)),...pool||[]];
+      picks[id]=rank(ordered,id==="section6Elements"?"5 word elements":"5 sounds",n);
     }
     const phrases=index.dictationPhraseIndex?.[step] || [];
     const hfw=rank([...(pools.hfw||[]),...phrases.map(r=>r.hfw)].filter(w=>!used.has(clean(w))),"HFW from phrase",8);
@@ -171,15 +221,28 @@
     const best=sentence.find(k=>reading[k].s.some(s=>tokens(s).some(w=>match(w,read))));
     const chosenPage=best ? Number(best) : d.sentence;
     const example=reading[chosenPage]?.s?.find(s=>tokens(s).some(w=>match(w,read)));
-    const show=items=>items.join(", ") || "check V1 defaults";
+    const show=items=>items.join(", ") || "prior review only";
     const transfer=h.rows.filter(r=>r.level==="N"&&r.substep===step).at(-1);
-    const warning=group.substep!==step ? "Confirm placement: last chart "+step+", group "+group.substep+". " : "";
+    const warning=[
+      group.substep!==step && "Confirm placement: last chart "+step+", group "+group.substep+".",
+      participation && "Check participation before interpreting zero. Start with a familiar item and stop if no independent attempt.",
+      ambiguous && "Verify a response that matches the target but was marked incorrect.",
+      !candidates.length && "Both halves share the scored words. Use prior review only for building. This chart is a repeat.",
+      reviewSlots.length<2 && "Review bank limited. Check independent words.",
+      !reviewSlots.some(s=>inflected.some(b=>b.step===s.substep)&&suffix(s.word)) &&
+        "No earlier suffix example available. Check an ending in current work.",
+      picks.section7Current.length<5 && "Check the short spelling set before teaching."
+    ].filter(Boolean).join(" ");
+    const recent=h.rows.slice(-3);
+    const chartTrend=recent.map(r=>r.substep+" "+r.level+" p."+r.wordlistPage+" "+r.chartHalf+" "+r.correct+"/15").join(" → ");
+    const spellTrend=h.dict.filter(r=>r.category==="5 real words"&&r.items.length===5).slice(-3)
+      .map(r=>(5-r.misses.length)+"/5").join(" → ");
     const readPages=new Set(h.rows.filter(r=>r.groupId===group.id).map(r=>group.history
       .find(p=>p.id===r.planId)?.lessons?.find(l=>l.id===r.lessonId)?.section9Story?.passageId).filter(Boolean));
     const story=pools.passages?.find(p=>p.substep===step && p.level===(d.type==="B"?"B":"AB") &&
       !readPages.has(p.id));
     const incomplete=Object.entries(picks).some(([id,items])=>!items.length && !id.startsWith("section6"));
-    const reason=warning+(incomplete?"Some banks are short. Check empty pickers before teaching. ":"")+
+    const reason=(warning?warning+" ":"")+(incomplete&&candidates.length?"Some banks are short. Check empty pickers before teaching. ":"")+
       "Last group chart "+last.date.slice(0,10)+" · "+last.correct+"/15. "+"Up to eight linked checks per skill. "+describe("Reading",read)+" "+describe("Spelling",spell);
     const values=[
       "Quick drill • "+(target(read) ? "Contrast "+target(read)+" with a familiar card. Ask for the sound before modeling." : "Sample familiar cards without cues."),
@@ -194,6 +257,8 @@
     ];
     if (story) values[8]="Connected text • p. "+story.readerPageStart+" ("+story.title+"). "+
       "No linked use in this group. Ask for a retell and one detail that supports it.";
+    values[3]+=" Recent checks: "+chartTrend+".";
+    if(spellTrend) values[7]+=" Recent spelling: "+spellTrend+".";
     return {selection:{...d,passage:story?.readerPageStart,sentence:chosenPage,picks,slots},reason,values};
   }
   const api={history,observations,plan};
