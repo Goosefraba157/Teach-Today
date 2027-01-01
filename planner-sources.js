@@ -1,4 +1,4 @@
-// Optional Home controls. Use V1's own pickers and preview. Keep all comparisons in memory.
+// Optional Home controls. Stage can retain read-only copies outside official lessons.
 (() => {
   "use strict";
   function nextNumber(group) {
@@ -269,6 +269,8 @@
   });
   function draw(open) {
     const individual = mode !== "manual";
+    try{window.TTStageDraftVersions?.show(host,group,group.studentIds?.[name],mode);}
+    catch{ /* Optional history must not block planning. */ }
     host.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed",String(mode===b.dataset.source)));
     drawStudents();
     $(".src-logos").hidden = mode !== "logos";
@@ -305,6 +307,7 @@
       if (!selected() || ttPlannerActionPending) return;
       ttPlannerDraft.scheduledDate = date.value || nextDate();
       draw(open);
+      if (window.TTStageDraftVersions && ttStageLocalOnlyMode()) ttRefreshPreview();
     };
     const line = document.createElement("div");
     line.className = "src-date";
@@ -362,7 +365,9 @@
     }
     const hint = document.createElement("small");
     hint.textContent = (open ? "Lesson "+ttPlanLessonNumber(open,open.lessons[0],group)+" is still open. Finish it before starting this draft. " : "")+
-      "Proposed group number. Edits stay in this session until reload.";
+      (window.TTStageDraftVersions && ttStageLocalOnlyMode()
+        ? "Proposed group number. Only starting a lesson uses this number."
+        : "Proposed group number. Edits stay in this session until reload.");
     const warnings = ttLessonStartDateWarnings(group,ttPlannerDraft.scheduledDate);
     if (warnings.length) hint.append(" "+warnings.join(" "));
     info.append(hint);

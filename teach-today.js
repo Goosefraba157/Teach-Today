@@ -10713,6 +10713,10 @@ function ttRenderPlannerPreview(group = ttPlannerGroup(), skill = null, lesson =
   }
   ttBindPlannerPreviewActions(preview);
   appState.selectedGroupId = originalSelectedGroupId;
+  if(ttPlannerDraft.individualSource){
+    try{window.TTStageDraftVersions?.record(group,window.TTPlannerSources?.selected(),activeLesson,preview);}
+    catch{ /* A draft copy must never block the existing lesson flow. */ }
+  }
 }
 
 function ttBindPlannerPreviewActions(preview) {
