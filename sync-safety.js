@@ -59,6 +59,31 @@
     return `${text.length}-${(hash >>> 0).toString(16).padStart(8, "0")}`;
   }
 
+  // One sequence per teaching group. Drafts and imported files never participate.
+  function lessonNumbers(plan) {
+    if (!plan || plan.status === "Test" || plan.excludedFromLessonSequence) return [];
+    return [plan.lessonNumber,...(plan.lessons || []).map(l=>l?.lessonSequence)]
+      .filter(n=>n!=null && n!=="").map(n=>typeof n==="number"||typeof n==="string" ? Number(n) : NaN);
+  }
+  function nextLessonNumber(group) {
+    if (!group) return null;
+    let highest = Number(group.lessonSerial ?? 0);
+    if (!Number.isSafeInteger(highest) || highest < 0) return null;
+    for (const p of group.history || []) for (const n of lessonNumbers(p)) {
+      if (!Number.isSafeInteger(n) || n<0) return null;
+      highest=Math.max(highest,n);
+    }
+    return highest<Number.MAX_SAFE_INTEGER ? highest+1 : null;
+  }
+  function lessonNumberTaken(group,number,except) {
+    return (group.history||[]).some(p=>p!==except && lessonNumbers(p).includes(number));
+  }
+  function uniqueId(prefix) {
+    const api=globalThis.crypto;
+    const suffix=api.randomUUID?.() || Array.from(api.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+    return prefix+"-"+suffix;
+  }
+
   function sharedState(state) {
     const shared = clone(state || {}) || {};
     DEVICE_STATE_KEYS.forEach((key) => delete shared[key]);
@@ -197,6 +222,7 @@
 
   return {
     DEVICE_STATE_KEYS,
+    nextLessonNumber, lessonNumberTaken, uniqueId,
     applySharedState,
     canonicalStringify,
     clone,

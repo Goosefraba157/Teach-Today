@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #57 original/lesson-identity from 8dd4bcd on #56. Posted shared numbering and independent journal rules to Logos on #45, awaiting acknowledgment. Updated sync-safety, teach-today, planner-sources, Stage versions, Fig export names, tests, HTML/cache and shared instructions. Preliminary 296 checks passed. Next test stale counters, double starts, guest links, edits and distinct IDs. No release, migration, record writes or uploads. Preserve #54 and #56 when integrating.
+
 Original #55 original/stage-draft-versions from b71590d on #54. Stage saves opened individual previews as read-only references by school year, group, student and source. Updated stage-draft-versions.js, planner-sources, teach-today.js, sync-safety, HTML/cache, tests and docs. 296 Node checks passed. Isolated Chrome verified eight references in the local backup, Firebase exclusion and reload, one start and completion under the same ID. No live data, uploads or deployments. Next review the stacked change after #54 and reconcile #50 before any joint release. Physical iPad and real Drive readback pending.
 
 Original #53 original/chart-progression from 978d640, PR #54. Supersedes the shared-choice approach below. Restored logos-planner.js to main. Separated existing Logos chart inputs from Teach Today advancement and Mr. Fig in recommended-next and planner-sources. Updated evidence, cache, HTML, history workflow, AGENTS and docs. 294 Node checks and isolated Chrome passed including distinct previews, stale file handling, cancel and individual start. No release, records, permissions or private files changed. Next review revised PR and publication scope. Keep #50 journal comparisons scoped to Fig. Separate draft retention still needed.

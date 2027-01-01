@@ -98,7 +98,7 @@ test("Customize switches learners, restores edits and rejects changed evidence",
     ttRenderHomeModePicker(){},ttRenderPlannerPanel:()=>render(),ttSuggestedLessonStartDate:()=>"2026-11-03",
     ttLessonDate:String,ttDateFromKey:String,ttLessonStartDateWarnings:()=>[],ttDefaultSectionReviewSubsteps:()=>({}),
     ttDefaultPassageFor:()=>null,pageList:()=>[2],priorSubstep:s=>s,ttDictationBookWordsFor:()=>index.teachTodayDictationWordIndex.substeps["2.1"].r,
-    window:{...index,TTLogos:logos,TTRecommendations:{native:()=>false,logosChartBase:()=>base,recommend:()=>null,get:()=>null,evidenceKey:()=>"key"}}
+    window:{...index,TeachTodaySyncSafety:require("../sync-safety"),TTLogos:logos,TTRecommendations:{native:()=>false,logosChartBase:()=>base,recommend:()=>null,get:()=>null,evidenceKey:()=>"key"}}
   };
   for (const fn of ["ttDictationBookNonsensePool","readerWordsFromSubstep","ttDictationBookReviewWordPool",
     "vowelSoundList","consonantSoundList","ttKnownWeldedValues","wordElementList","currentDictationSentencesForLesson",

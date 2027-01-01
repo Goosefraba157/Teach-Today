@@ -5034,7 +5034,7 @@ function ttApplyPlanRosterSnapshot(plan, group, lesson = plan?.lessons?.[0]) {
   plan.guestLessonNumbers ||= {};
   plan.participatingGroupIds.filter((groupId) => groupId !== group.id).forEach((groupId) => {
     const guest = (appState.groups || []).find((item) => item.id === groupId);
-    if (guest && !plan.guestLessonNumbers[groupId]) plan.guestLessonNumbers[groupId] = Number(guest.lessonSerial || 0) + 1;
+    if (guest && !plan.guestLessonNumbers[groupId]) plan.guestLessonNumbers[groupId] = ttRequiredNextNumber(guest);
   });
   if (plan.hasStudentData || ["Taught", "Complete"].includes(plan.status)) plan.rosterSnapshotLocked = true;
   return plan;
@@ -5056,7 +5056,11 @@ function ttSyncCombinedLessonLinks(plan, hostGroup) {
       }
       return;
     }
-    const guestLessonNumber = plan.guestLessonNumbers?.[group.id] || Number(group.lessonSerial || 0) + 1;
+    // A guest may have started another lesson since the roster was prepared.
+    const existingLink = group.history[existingIndex];
+    const guestLessonNumber = existingLink?.lessonNumber || existingLink?.lessons?.[0]?.lessonSequence || ttRequiredNextNumber(group);
+    plan.guestLessonNumbers ||= {};
+    plan.guestLessonNumbers[group.id] = guestLessonNumber;
     const lesson = ttClone(plan.lessons?.[0] || {});
     lesson.savedPlanId = linkId;
     lesson.lessonSequence = guestLessonNumber;
@@ -5767,7 +5771,7 @@ function ttTodaysAttendance(group = ttActiveGroup(), dayKey = ttAttendanceKey())
 function ttAttendanceContext(group = document.body.classList.contains("home-mode") ? ttPlannerGroup() : ttActiveGroup()) {
   const plan = group ? ttActiveOpenPlan(group) || (group.id === ttActiveGroup()?.id ? ttCurrentPlan() : null) : null;
   const lesson = plan?.lessons?.[0] || (group?.id === ttActiveGroup()?.id ? ttLesson : null) || {};
-  const lessonNumber = plan ? ttPlanLessonNumber(plan, lesson, group) : Number(group?.lessonSerial || 0) + 1;
+  const lessonNumber = plan ? ttPlanLessonNumber(plan, lesson, group) : window.TeachTodaySyncSafety.nextLessonNumber(group) || "Next";
   const planId = plan?.id || lesson?.savedPlanId || "";
   return { group, plan, lesson, lessonNumber, planId };
 }
@@ -7373,6 +7377,12 @@ function ttOfficialLessonPlans(group) {
   return (group?.history || []).filter((plan) => ["TeachToday", "CombinedSession"].includes(plan.source) && plan.lessons?.[0] && !plan.excludedFromLessonSequence && plan.status !== "Test");
 }
 
+function ttRequiredNextNumber(group) {
+  const number=window.TeachTodaySyncSafety.nextLessonNumber(group);
+  if (!number) throw new Error("Check the group counter and lesson history before starting.");
+  return number;
+}
+
 function ttRecalculateLessonSerial(group) {
   group.lessonSerial = ttOfficialLessonPlans(group).reduce((highest, plan) => {
     return Math.max(highest, Number(plan.lessonNumber || plan.lessons?.[0]?.lessonSequence || 0));
@@ -7423,12 +7433,14 @@ function ttRenderHomeLessonHistory(enabled = true) {
   container.querySelector("[data-history-save]")?.addEventListener("click", () => {
     if (!editingPlan) return;
     const lesson = editingPlan.lessons[0];
-    const number = Math.max(1, Number(container.querySelector("[data-history-number]")?.value || 1));
+    const number = Number(container.querySelector("[data-history-number]")?.value);
+    if (!Number.isSafeInteger(number) || number < 1) return alert("Enter a positive whole lesson number.");
     const day1 = container.querySelector("[data-history-day1]")?.value || editingPlan.scheduledDate;
     const day2 = container.querySelector("[data-history-day2]")?.value || "";
-    const duplicate = ttOfficialLessonPlans(group).find((plan) => plan.id !== editingPlan.id && Number(plan.lessonNumber || plan.lessons?.[0]?.lessonSequence) === number);
-    const duplicateWarning = duplicate ? ` Another official record already uses Lesson ${number}.` : "";
-    if (!confirm(`Correct this official record to Lesson ${number}, Day 1 ${ttLongLessonDate(day1)}${day2 ? `, Day 2 ${ttLongLessonDate(day2)}` : ""}?${duplicateWarning}`)) return;
+    if (window.TeachTodaySyncSafety.lessonNumberTaken(group,number,editingPlan)) {
+      return alert(`Lesson ${number} already belongs to another record in this group. Choose an unused number.`);
+    }
+    if (!confirm(`Correct this official record to Lesson ${number}, Day 1 ${ttLongLessonDate(day1)}${day2 ? `, Day 2 ${ttLongLessonDate(day2)}` : ""}?`)) return;
     editingPlan.lessonNumber = number;
     lesson.lessonSequence = number;
     editingPlan.scheduledDate = day1;
@@ -10310,8 +10322,9 @@ async function ttRunPlannerAction(group, options) {
   }
   const draft = ttEnsurePlannerDraft(group);
   const item = draft.individualSource ? window.TTPlannerSources?.selected() : null;
+  const proposed = options.startTeaching && !editingOpenPlan ? ttRequiredNextNumber(group) : null;
   if (draft.individualSource && (!item || !options.startTeaching || editingOpenPlan ||
-      !window.TTPlannerSources.valid(item) || !item.number || item.number !== Number(group.lessonSerial || 0)+1 ||
+      !window.TTPlannerSources.valid(item) || !item.number || item.number !== proposed ||
       ttCombinationFor(group,draft.scheduledDate) || ttCombinationFor(group,ttAttendanceKey()))) {
     alert("Check the active student, group number and chart history before starting an individual lesson.");
     return false;
@@ -10324,6 +10337,7 @@ async function ttRunPlannerAction(group, options) {
     : null;
   if (options.startTeaching && !editingOpenPlan && !choice) return false;
   const plannerIsCurrent = () => group === ttPlannerGroup() && draft === ttPlannerDraft && ttActiveOpenPlan(group) === openPlan
+    && (proposed===null || proposed===window.TeachTodaySyncSafety.nextLessonNumber(group))
     && (!item || (choice?.studentId === item.studentId && window.TTPlannerSources.valid(item)
       && !ttCombinationFor(group,scheduledDate) && !ttCombinationFor(group,choice.date)
       && ttPulloutRoster(group,choice.date).some(entry => entry.studentId === item.studentId)));
@@ -10333,7 +10347,7 @@ async function ttRunPlannerAction(group, options) {
   }
   const originalLesson = editingOpenPlan ? ttClone(openPlan.lessons?.[0] || {}) : null;
   const lesson = originalLesson ? { ...originalLesson, ...planned.lesson } : planned.lesson;
-  lesson.id = originalLesson?.id || `lesson-${Date.now()}-0`;
+  lesson.id = originalLesson?.id || window.TeachTodaySyncSafety.uniqueId("lesson");
   lesson.groupId = group.id;
   lesson.groupName = group.name;
   lesson.savedPlanId = originalLesson?.savedPlanId || (editingOpenPlan ? openPlan.id : "");
@@ -15279,7 +15293,8 @@ function ttSaveGeneratedLesson(lesson, group, skill, options = {}) {
   lesson.lessonStartDate = lessonStartDate;
   const scheduled = ttDateFromKey(scheduledDate);
   const dailyKey = scheduledDate;
-  const dailyPlan = options.upsertDaily === false ? null : ttDailyPlanFor(group, scheduled);
+  const candidate = options.upsertDaily === false || lesson.individualStudentId ? null : ttDailyPlanFor(group, scheduled);
+  const dailyPlan = candidate?.lessons?.[0]?.individualStudentId ? null : candidate;
   const existing = dailyPlan && !["Complete", "Incomplete", "Test"].includes(dailyPlan.status) ? dailyPlan : null;
   if (existing) {
     lesson.lessonSequence = existing.lessons?.[0]?.lessonSequence || lesson.lessonSequence || group.lessonSerial || 1;
@@ -15305,10 +15320,15 @@ function ttSaveGeneratedLesson(lesson, group, skill, options = {}) {
     if (options.persist !== false) ttUpdateSaveStatus(existing);
     return existing;
   }
-  group.lessonSerial = Number(group.lessonSerial || 0) + 1;
+  const nextNumber = ttRequiredNextNumber(group);
+  const planId = window.TeachTodaySyncSafety.uniqueId("teach-plan");
+  if (!lesson.id || (group.history||[]).some(p=>p.lessons?.some(l=>l.id===lesson.id))) {
+    lesson.id = window.TeachTodaySyncSafety.uniqueId("lesson");
+  }
+  group.lessonSerial = nextNumber;
   lesson.lessonSequence = group.lessonSerial;
   const plan = {
-    id: `teach-plan-${Date.now()}`,
+    id: planId,
     title: ttLessonFileName(group, lesson, now),
     tabLabel: ttLessonTabLabel({ lessons: [lesson], savedAt: now.toISOString() }, group),
     created: `${createdDate} at ${createdTime}`,
@@ -15350,12 +15370,8 @@ function ttSaveCurrentLesson(options = {}) {
     return;
   }
   const plan = ttCurrentPlan();
-  if (!plan) {
-    if (ttLesson.individualStudentId) throw new Error("Individual lesson no longer available");
-    ttLesson.savedPlanId = "";
-    ttSaveGeneratedLesson(ttLesson, group, skill, options);
-    if (options.render !== false) ttRender();
-    return;
+  if (!plan || (plan.lessons?.[0]?.individualStudentId || "") !== (ttLesson.individualStudentId || "")) {
+    throw new Error("The original lesson is unavailable. Reopen it from history.");
   }
   const now = new Date();
   ttLesson.lessonStartDate ||= ttLessonStartDateKey(plan, ttLesson);
