@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Keep lesson forms and filenames free of planner branding and draft labels. Identify the source in teacher controls and private planning folders.
+
 - A Logos review file is private and teacher-selected. Match its notes against current evidence and identical local draft selections. Never apply picker values from the file, persist private notes in shared code or reuse the Mr. Fig inbox.
 
 - Logos is an optional, local individual source. Keep the manual default, Mr. Fig delivery and explicit start. Treat repeated written patterns as probes for teacher review. Never count generated suggestions as assessed work.

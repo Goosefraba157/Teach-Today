@@ -14,7 +14,6 @@ const join=(list,sep=", ")=>(list||[]).join(sep);
 function fields(entry,info,label,step,number,date,rev) {
   const d=entry.customize,p=d.picks,lines=x=>join(x,"\n"),real=d.slots.map(x=>x.word);
   const notes=[
-    "MR. FIG   /   DRAFT "+rev+"     |     Proposed number only. No lesson started.",
     entry.focus,
     "DECODING   /   "+step+"     "+info.rows.length+" charted lessons",
     ...info.rows.slice(-5).map(r=>r.date.slice(0,10)+"   "+r.level+" p. "+r.wordlistPage+" "+(r.chartHalf||"")+"    "+r.correct+"/15"),
@@ -23,7 +22,7 @@ function fields(entry,info,label,step,number,date,rev) {
     "Use accuracy and an available N check before moving. Review any exception with the teacher.",
     "Additional building review   "+join(p.section2ReviewB2),"Additional building words   "+join(p.section2CurrentB2),"TEACHING PLAN",...entry.sections.map((s,i)=>(i+1)+". "+s)
   ];
-  return {"Student Name/Group":label+"  /  Mr. Fig DRAFT",DATE:date,"Lesson Number":number+"i",Substep:step,
+  return {"Student Name/Group":label,DATE:date,"Lesson Number":number+"i",Substep:step,
     "CONCEPTS TO WEAVE":entry.focus.split(". ")[0],"TROUBLE SPOTS":join(info.proof.examples,"  "),
     "1 SQD Vowels":join(p.section6Vowels),"1 SQD CONSONANTS":join(p.section6Consonants),"1 SQD WELDED":join(p.section6Welded),
     "1 SQD ADD TO NOTEBOOK":join(p.section6Elements),"2 REVIEW WORDS":lines(p.section2Review),"CURRENT WORDS 1":lines(p.section2Current),
@@ -98,7 +97,7 @@ async function batch(snapshot,inbox,folder,start) {
       const number=nextNumber(group),rev=version(entry),label=short(name);
       if(!number||!info?.dates?.next)throw Error("Check dates and numbering");
       const data=fields(entry,info,label,r.step,number,info.dates.next,rev);
-      plans.push({data,d:entry.customize,file:number+"i - "+label.replace(/[^a-zA-Z '-]/g,"")+" - "+r.step+" p"+entry.customize.page+" - Draft "+rev+".pdf"});
+      plans.push({data,d:entry.customize,file:number+"i - "+label.replace(/[^a-zA-Z '-]/g,"")+" - "+r.step+" p"+entry.customize.page+" - "+String(plans.length+1).padStart(2,"0")+".pdf"});
     }
   }
   assert.equal(plans.length,pack.lessons.length);

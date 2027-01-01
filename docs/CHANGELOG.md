@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Removed planner and draft labels from offline lesson PDF fields and filenames. Tested clean fields and retained teaching notes.
+
 - Logos opens a private review file for matching teacher notes. On-device selections remain authoritative.
 
 - Logos protects the scored half, uses earlier spelling banks and separates uncharted spelling evidence from reading checks.

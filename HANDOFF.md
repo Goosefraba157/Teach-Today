@@ -9,6 +9,8 @@
 
 2027-01-01
 
+- Logos #45 logos/individual-lessons from 9831425, PR #46. Cleaned future offline PDF labels in scripts/fig-drafts.cjs and tests/fig-drafts.test.js. 278 checks passed. No deployment or migration yet. Next verify PR head, publish V1 with teacher approval and verify Pages. Device check pending.
+
 - Logos #45 logos/individual-lessons from 9831425, PR #46. Added session-only private notes matching in logos-planner.js, planner-sources.js, tests, HTML and cache. 278 Node checks passed. Isolated Chrome verified fictional import, switching, offline seed parity, hold, cancel, start and reopen. No migration or deployment yet. Next verify private export and PR tree, then authorized Pages publication and live byte checks. Physical iPad unverified.
 
 - Logos #45 logos/individual-lessons from 9831425, PR #46. Updated logos-planner.js and planner-sources.js for exact-page practice, independent spelling review and uncharted preview holds, HTML, cache, tests and docs. Nine targeted checks passed. No migration or release. Next verify private draft matching, isolated browser controls and release checks.
