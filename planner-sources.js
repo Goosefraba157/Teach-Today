@@ -50,9 +50,8 @@
         r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct));
   };
   const evidence = () => {
-    const result = api.recommend(appState,group,name,window);
-    if (mode !== "logos" && awaitingChart()) return null;
-    return result;
+    if(mode==="logos") return api.logosChartBase(appState,group,name,window);
+    return awaitingChart() ? null : api.recommend(appState,group,name,window);
   };
   function contextFor(result) {
     if (mode !== "logos") return api.evidenceKey(appState,group,name,result);
@@ -89,7 +88,10 @@
   }
   function seed(result, source, key) {
     const d = source.selection;
-    const skill = scopeMap.find(s => s.id === result.step);
+    // A previously delivered file without a target belongs to its original evidence substep.
+    const target = (mode === "fig" ? d?.substep : result.targetStep) || result.step;
+    if (target !== result.step && target !== result.targetStep) throw Error("placement");
+    const skill = scopeMap.find(s => s.id === target);
     if (!skill || !d || !pageList(skill,"wordlist",d.type).map(Number).includes(d.page)) throw Error("page");
     const sentences = pageList(skill,"sentences",d.type);
     const sentence = sentences.find(p => Number(p) === d.sentence) || sentences[0] || "";
@@ -144,7 +146,8 @@
             const state = (!reset && store().get(key)) || seed(result,source,key);
             state.source ||= {original:JSON.stringify([source.selection,source.reason,source.values]),reason:source.reason,notes:source.values,
               half:source.selection.half,page:source.selection.page};
-            active = {draft:state.draft,key,number,evidence:context,studentId:group.studentIds[name],...state.source};
+            active = {draft:state.draft,key,number,evidence:context,studentId:group.studentIds[name],
+              currentStep:result.step,minimum:result.minimum,...state.source};
             restore(state);
           }
         }
@@ -199,7 +202,7 @@
         ? label+" ("+(i+1)+")" : label;
       button.setAttribute("aria-pressed",String(mode !== "manual" && name === student));
       try {
-        const result = api.recommend(appState,group,student,window);
+        const result = mode!=="logos" && api.recommend(appState,group,student,window);
         if (result && api.get(appState,api.evidenceKey(appState,group,student,result))?.selection) {
           button.dataset.ready = "true";
           button.title = "Mr. Fig lesson available";
@@ -292,7 +295,7 @@
     const skill = scopeMap.find(s => s.id === ttPlannerDraft.substep);
     const heading = document.createElement("strong");
     const half = Number(ttPlannerDraft.wordlist) === active.page ? " · "+active.half+" half" : "";
-    heading.textContent = (active.number || "Next")+"i – "+short(name)+" · "+(skill?.title || ttPlannerDraft.substep)+
+    heading.textContent = (active.number || "Next")+"i – "+short(name)+" · "+ttPlannerDraft.substep+" "+(skill?.title || "")+
       " · p. "+ttPlannerDraft.wordlist+half+" · "+ttLessonDate(ttDateFromKey(ttPlannerDraft.scheduledDate));
     const date = document.createElement("input");
     date.type = "date";
@@ -309,18 +312,22 @@
     info.append(line);
     const evidenceApi=window.TTPlannerEvidence;
     if(evidenceApi?.progress){
-      const step=ttPlannerDraft.substep;
+      const step=active.currentStep;
       const totals=evidenceApi.progress(appState,group,active.studentId,step);
       const brief=document.createElement("div");
       brief.className="src-progress";
       const label=document.createElement("strong");
-      label.textContent="Substep "+step;
+      label.textContent="Current substep "+step;
       brief.append(label);
-      for(const [n,unit] of [[totals.lessons,"lesson"],[totals.charts,"charting"]]){
+      for(const [n,unit] of [[totals.lessons,"lesson"],[totals.charts,"chart"]]){
         const count=document.createElement("span");
-        count.textContent=n+" "+unit+(n===1?"":"s");
+        count.textContent=n+" "+unit+(n===1?"":"s")+(unit==="lesson"?" taught":"");
         brief.append(count);
       }
+      const pace=document.createElement("small");
+      const over=totals.lessons-active.minimum;
+      pace.textContent="Usually "+active.minimum+" lessons"+(over>0?" · "+over+" over":"");
+      if(active.minimum) brief.append(pace);
       const pages=document.createElement("div");
       pages.textContent=totals.pages.length?"Charted   ·   "+totals.pages.join("   ·   "):"No recorded chartings yet";
       brief.append(pages);
@@ -329,7 +336,7 @@
     info.append(document.createTextNode(active.reason));
     if(mode==="logos"){
       const note=document.createElement("div"),batch=batches.get(appState),item=active;
-      note.textContent="Local Logos draft · Open the private JSON from Drive for journal notes.";
+      note.textContent="App-generated Logos preview · Open a private Logos file for matching notes.";
       info.append(note);
       if(batch){
         const selection=JSON.parse(item.original)[0];
@@ -338,13 +345,13 @@
           if(active!==item || !note.isConnected || !valid(item)) return;
           const match=batch.get(tag);
           note.textContent=match && match.selection===JSON.stringify(selection)
-            ? "Private draft · "+match.note
+            ? "Logos notes on this app preview · "+match.note
             : "No matching private notes for this version. Showing the current local draft.";
         }).catch(()=>{note.textContent="Could not verify private notes. Local draft only.";});
       }
     }
     try {
-      const model=window.TTPlannerEvidence?.analyze(appState,group,active.studentId,ttPlannerDraft.substep,
+      const model=window.TTPlannerEvidence?.analyze(appState,group,active.studentId,active.currentStep,
         window.readerChartIndex,ttTodayKey(),window.TeachTodayAttendanceCalendar);
       if(model) renderEvidence(model);
     } catch { /* Optional evidence must never interrupt the original editor. */ }
@@ -384,12 +391,19 @@
       b.title=r.date.slice(0,10)+" · "+r.level+" p. "+r.wordlistPage+" · "+r.correct+"/15";
       b.setAttribute("aria-label",b.title);
     }
-    add(trend,"span","AB avg "+(m.average==null?"—":+m.average.toFixed(1)+"/15"));
-    add(trend,"span","AB "+m.done+"/"+m.total+" · N "+m.nDone+"/"+m.n,"src-coverage");
+    add(trend,"span","Real avg "+(m.average==null?"—":+m.average.toFixed(1)+"/15"));
+    const transfer=m.canMove?"N passed":"N "+m.nDone+"/"+m.n;
+    add(trend,"span",m.level+" "+m.done+"/"+m.total+(m.n?" · "+transfer:""),"src-coverage");
     const improvement=m.rows.length>1&&m.rows.at(-1).correct===15&&m.proof.examples.length?"Latest 15/15 · earlier ":"";
-    add(panel,"div",[improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
+    const missing=m.rows.some(r=>r.correct<15)&&!m.proof.examples.length;
+    add(panel,"div",[missing?"Missed words unavailable":improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
     const details=add(panel,"details");
-    add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
+    const pacing=[m.action,m.estimate,m.timing].filter(Boolean).join(" · ");
+    add(details,"summary",mode==="app"?pacing:"Teach Today pacing · "+pacing);
+    if(mode==="fig" && m.choice && (m.choice.step!==ttPlannerDraft.substep ||
+      m.choice.page!==Number(ttPlannerDraft.wordlist) || m.choice.type!==ttPlannerDraft.level || m.choice.half!==active.half)){
+      add(panel,"div","This draft differs from the pacing suggestion. Tap Teach Today to preview the suggested chart.","src-proof");
+    }
     add(panel,"div",m.projection+" · "+m.pace,"src-goal");
     add(details,"div",m.counts+" · "+m.rows.length+" charted in this substep");
     add(details,"div","Lessons count taught or completed individual lessons and group lessons with a student chart or assessed spelling. Chartings show the latest score per lesson, oldest first, including charts in open lessons.");

@@ -15,7 +15,7 @@ function fields(entry,info,label,step,number,date,rev) {
   const d=entry.customize,p=d.picks,lines=x=>join(x,"\n"),real=d.slots.map(x=>x.word);
   const notes=[
     entry.focus,
-    "DECODING   /   "+step+"     "+info.rows.length+" charted lessons",
+    "DECODING   /   "+(info.rows.at(-1)?.substep||step)+"     "+info.rows.length+" charted lessons",
     ...info.rows.slice(-5).map(r=>r.date.slice(0,10)+"   "+r.level+" p. "+r.wordlistPage+" "+(r.chartHalf||"")+"    "+r.correct+"/15"),
     info.proof.pattern+"    "+join(info.proof.examples,"    "),
     info.action+"    "+info.estimate,info.counts,info.stats,info.baseline,info.projection,info.pace,
@@ -96,8 +96,10 @@ async function batch(snapshot,inbox,folder,start) {
       const info=evidence.analyze(state,group,group.studentIds[name],r.step,window.readerChartIndex,start,calendar);
       const number=nextNumber(group),rev=version(entry),label=short(name);
       if(!number||!info?.dates?.next)throw Error("Check dates and numbering");
-      const data=fields(entry,info,label,r.step,number,info.dates.next,rev);
-      plans.push({data,d:entry.customize,file:number+"i - "+label.replace(/[^a-zA-Z '-]/g,"")+" - "+r.step+" p"+entry.customize.page+" - "+String(plans.length+1).padStart(2,"0")+".pdf"});
+      const target=entry.customize.substep || r.step;
+      assert(target===r.step || target===r.targetStep,"Recheck the draft placement");
+      const data=fields(entry,info,label,target,number,info.dates.next,rev);
+      plans.push({data,d:entry.customize,file:number+"i - "+label.replace(/[^a-zA-Z '-]/g,"")+" - "+target+" p"+entry.customize.page+" - "+String(plans.length+1).padStart(2,"0")+".pdf"});
     }
   }
   assert.equal(plans.length,pack.lessons.length);

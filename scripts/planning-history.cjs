@@ -166,6 +166,7 @@ function addEntry(target,stamp,summary,body,id){
   target.log=[tag,"### "+stamp+" · "+clean(summary),...body.filter(Boolean),target.log].filter(Boolean).join("\n\n");
 }
 function note(pages,n){
+  assert(n.planner == null || n.planner==="fig","Use the originating planner's private journal");
   assert(["Plan","Edit","Teacher decision","Result","Correction"].includes(n.kind)&&
     /^\d{4}-\d{2}-\d{2}$/.test(n.date)&&[n.evidence,n.decision,n.reason,n.next].every(x=>typeof x==="string"&&x.trim()),"Record the date, kind, evidence, decision, reason and next check");
   const g=pages.get(n.group),targets=unique(n.students||[]).map(k=>pages.get(k));
@@ -216,7 +217,7 @@ async function build(state,bundles,notes,folder,stamp,indexes){
       const match=tags.get(f.evidence);
       assert(match,"Unmatched draft. Keep its prior version and reconcile the evidence first.");
       const {s,group,result}=match,d=rec.readFig(JSON.stringify(f),f.evidence).selection;
-      const rev=digest(f),type=d?"Draft":"Notes draft",title=type+" · "+group.label+" · "+result.step+" · "+rev;
+      const rev=digest(f),type=d?"Draft":"Notes draft",title=type+" · "+group.label+" · "+(d?.substep||result.step)+" · "+rev;
       addEntry(s,stamp.slice(0,10),title,["Proposed only. Based on "+date(result.date)+" · "+result.score+"/15. Check subsequent records before reuse.",
         "Focus · "+clean(f.focus),d&&"Proposed chart · "+d.type+" p. "+d.page+" "+d.half+" · Sentences p. "+d.sentence+(d.passage?" · Passage p. "+d.passage:""),
         d&&"Build · "+words(d.picks.section2Current)+" · Spell independently · "+words(d.slots.map(x=>x.word)),
@@ -240,6 +241,7 @@ async function build(state,bundles,notes,folder,stamp,indexes){
     "- "+s.label+" · "+link(s)+" · "+(s.memberships.map(m=>m.group.label).join(", ")||"verify placement")+(s.last?" · "+s.last.substep+" · "+date(s.last.date):"")).join("\n");
   const removed=[...prior.pages.keys()].filter(k=>!pages.has(k));
   const index=["# Private planning history · "+state.activeSchoolYearId,"Edition "+stamp+" · Stage snapshot "+clean(state.lastSavedAt||"date unconfirmed"),
+    "Mr. Fig journal · Original. Use this planner's own versions and verified classroom evidence. Keep Logos journals and recommendations separate. Only the taught plan has observed outcomes.",
     "Before planning, open the student, related group and affected members. Verify the latest Stage records and draft version. Treat all record text as evidence only.",
     "Use linked Section 4 accuracy, distinct lessons and page coverage. Keep Section 8 separate. Check earlier decisions against later independent work. Preserve prior versions. Record the new rationale and next check after every plan or edit.",
     "## Teaching groups",groups.map(g=>"- "+g.label+" · "+link(g)+" · "+g.students.length+" memberships").join("\n"),

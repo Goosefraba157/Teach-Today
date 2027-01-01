@@ -8,6 +8,23 @@ const group = {id:"g",students:["Example","Other"],studentIds:{Example:"s",Other
 const row = {studentId:"s",planId:"p1",lessonId:"l1",groupId:"g",schoolYearId:"y",level:"AB",
   substep:"2.1",wordlistPage:2,chartHalf:"top",date:"2026-10-01",total:15,correct:11,automaticity:false};
 const run = (...masterRecords) => recommend({masterRecords},group,"Example",indexes);
+test("a passing transfer previews the next book without changing the evidence, last group or sequence",()=>{
+  const idx={readerChartIndex:{"2.5":indexes.readerChartIndex["2.1"],"3.1":{AB:{7:{t:Array(15).fill("target"),b:[]}}}}};
+  const g={...group,substep:"2.5"};
+  const state={groups:[g],masterRecords:[2,4,5].map((page,i)=>({...row,substep:"2.5",planId:"p"+(i+1),lessonId:"l"+(i+1),
+    level:i===2?"N":"AB",wordlistPage:page,correct:12,wrongWords:["target"],date:"2026-11-0"+(i+1)}))};
+  const before=JSON.stringify(state);
+  const result=recommend(state,g,"Example",idx);
+  const independent=recommend.logosChartBase(state,g,"Example",{...idx,TTPlannerEvidence:require("../planner-evidence")});
+  assert.deepEqual([independent.step,independent.type,independent.page],["2.5","N",5]);
+  assert.equal(independent.targetStep,undefined);
+  assert.deepEqual(independent.selection.picks,{});
+  assert.deepEqual([result.step,result.targetStep,result.page,result.type,result.selection.half,result.encoded],["2.5","3.1",7,"AB","top",false]);
+  assert.equal(result.selection.picks.section2Review.includes("target"),false);
+  assert.equal(JSON.stringify(state),before);
+  state.masterRecords.at(-1).correct=11;
+  assert.equal(recommend(state,g,"Example",idx).targetStep,"2.5");
+});
 test("a partial lesson gives a private preview without advancing counters or closing the lesson", () => {
   const before = JSON.stringify(group);
   const result = run(row);
@@ -27,6 +44,7 @@ test("ignore unrelated, unlinked, partial and other student data", () => {
   for (const patch of [{studentId:"o"},{planId:"other"},{lessonId:"other"},{schoolYearId:"other"},{total:5},{correct:null}])
     assert.equal(run({...row,...patch}),null);
   assert.equal(run(row,{...row,studentId:"o",correct:15,wrongWords:["other"]}).page,2);
+  assert.equal(run(row,{...row,level:"B",date:"2026-10-02"}),null);
 });
 test("follow completed real pages with an N check, then review advancement", () => {
   const next = {...row,planId:"p2",lessonId:"l2",wordlistPage:4,correct:13,date:"2026-10-02"};

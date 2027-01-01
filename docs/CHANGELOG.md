@@ -2,6 +2,10 @@
 
 ## 2027-01-01
 
+- Combine identical missed-word examples, label passing transfer checks and retain the current-step count on a next-book preview. Verified the individual flow with fictional data.
+
+- Show taught lessons against the usual substep length. Apply automatic next-page and substep selections to Teach Today. Preserve the published Logos planner and its chart inputs separately from automatic advancement. Label shared pacing and keep Mr. Fig and Logos journals independent.
+
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
 
 - Added history-first lesson planning and private versioned Markdown journals.
