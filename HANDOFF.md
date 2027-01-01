@@ -11,6 +11,8 @@ Original #44 original/planning-history from 9831425. AGENTS.md and scripts/plann
 
 2027-01-01
 
+- Logos #51 logos/substep-brief from 31ddced. Published #52 at 978d640689ffa975666030a6b89e0a2eef70c065. Verified the live page, planner scripts, stylesheet and service worker against tested files. 280 tests and fictional Chrome checks at three widths passed. No migration or record changes. Next check physical iPad layout and retain the progress brief when integrating #50.
+
 - Logos #51 logos/substep-brief from 31ddced. Added individual totals and page history above the trend in planner-sources, planner-evidence, CSS, HTML and cache. Tested with 280 Node checks plus isolated Chrome at three widths. No migration or deployment yet. Next verify Pages after publication. Keep the weekly details from #48 when reconciling versions.
 
 - Logos #45 logos/individual-lessons from 9831425, PR #46. Cleaned future offline PDF labels in scripts/fig-drafts.cjs and tests/fig-drafts.test.js. 278 checks passed. No deployment or migration yet. Next verify PR head, publish V1 with teacher approval and verify Pages. Device check pending.

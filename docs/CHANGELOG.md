@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Verified the live individual substep summary release on V1 Pages.
+
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
 
 - Added history-first lesson planning and private versioned Markdown journals.
