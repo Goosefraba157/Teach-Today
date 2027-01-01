@@ -33,3 +33,11 @@ test("import cannot supply a plan ID, active student or official number", () => 
   file.customize.slots.pop();
   assert.throws(read,/format/);
 });
+
+test("student shortcuts prefer matching selections and honor an explicit source", () => {
+  const {previewSource} = require("../planner-sources.js");
+  assert.equal(previewSource("manual",true),"fig");
+  assert.equal(previewSource("manual",false),"app");
+  assert.equal(previewSource("app",true),"app");
+  assert.equal(previewSource("fig",false),"fig");
+});

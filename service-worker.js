@@ -181,7 +181,7 @@ const APP_SHELL = [
   "./recommended-next.js?v=5",
   "./planner-sources.js?v=2",
   "./planner-sources.css?v=2",
-  "./teach-today.js?v=20270101-sources-2",
+  "./teach-today.js?v=20270101-sources-1",
   "./card-motion.js",
   "./card-motion.css",
   "./card-motion.js?v=20261031-card-motion-1",

@@ -2,7 +2,7 @@
 #ttSources [hidden],#ttSources[hidden]{display:none!important}
 #ttSources .src-layout,#ttSources .src-buttons,#ttSources .src-import,#ttSources .src-student{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #ttSources .src-buttons{background:#e9f1f5;gap:4px;padding:4px;border-radius:13px;flex:1 1 340px}
-#ttSources button,#ttSources .src-load,#ttSources select{font:inherit;font-weight:650;font-size:14px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid #cedfe8;color:#25405a;background:white;cursor:pointer}
+#ttSources button,#ttSources .src-load{font:inherit;font-weight:650;font-size:14px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid #cedfe8;color:#25405a;background:white;cursor:pointer}
 #ttSources .src-buttons button{flex:1;white-space:nowrap;border:none;background:transparent;padding:8px 5px}
 #ttSources button[aria-pressed=true]{background:#10675f;color:#fff}
 #ttSources .src-load{position:relative;display:flex;align-items:center;overflow:hidden;box-sizing:border-box}
@@ -27,5 +27,6 @@
 #ttQuickPlanner[data-individual] .planner-concept-btn{white-space:normal;overflow-wrap:anywhere}
 #ttSources .src-student{margin-top:8px;gap:6px}
 #ttSources .src-student button{min-height:36px;padding:6px 12px;border-radius:20px;line-height:1.2}
-#ttSources .src-student button[data-ready]::before{content:"";display:inline-block;width:7px;height:7px;background:#149078;border-radius:50%;margin-right:6px;vertical-align:middle}
+#ttSources .src-key{color:#10675f;font-size:12px;margin-inline:4px}
+#ttSources .src-key::before,#ttSources .src-student button[data-ready]::before{content:"";display:inline-block;width:7px;height:7px;background:#149078;border-radius:50%;margin-right:6px;vertical-align:middle}
 #ttSources .src-student button[aria-pressed=true]::before{background:white}

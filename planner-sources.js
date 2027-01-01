@@ -9,7 +9,11 @@
     }
     return Number.isSafeInteger(max) && max >= 0 ? max + 1 : null;
   }
-  if (typeof document === "undefined") { module.exports = {nextNumber}; return; }
+  function previewSource(mode, ready) {
+    if (mode !== "manual") return mode;
+    return ready ? "fig" : "app";
+  }
+  if (typeof document === "undefined") { module.exports = {nextNumber,previewSource}; return; }
   const api = window.TTRecommendations;
   const host = document.getElementById("ttSources");
   if (!api || !host) return;
@@ -154,11 +158,17 @@
           button.setAttribute("aria-label",button.textContent+", Mr. Fig available");
         }
       } catch { /* Keep manual planning available if a record is incomplete. */ }
-      button.onclick = () => change(mode === "manual" ? (button.dataset.ready ? "fig" : "app") : mode,student);
+      button.onclick = () => change(previewSource(mode,button.dataset.ready),student);
       return button;
     });
     const focused = Array.from(students.children).indexOf(document.activeElement);
     students.replaceChildren(...choices);
+    if (choices.some(b => b.dataset.ready)) {
+      const legend = document.createElement("small");
+      legend.className = "src-key";
+      legend.textContent = "Mr. Fig ready";
+      students.append(legend);
+    }
     if (focused >= 0) choices[focused]?.focus({preventScroll:true});
   }
   input.onchange = async () => {
