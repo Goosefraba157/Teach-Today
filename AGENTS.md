@@ -13,6 +13,13 @@ Before changing code or data:
 
 `HANDOFF.md` is the canonical current-state file. Do not create another project-state, status, or handoff document. If an older note conflicts with it, follow `HANDOFF.md` and record the conflict there.
 
+## Start every lesson plan or edit with the private history
+
+1. Before selecting words, pacing or a draft, read the newest complete Index-*.md in private-input/planning-history or the unshared Mr. Fig Recommendations / Planning History folder on Drive. Compare both copies when available. Read the linked student and group pages, including every intended participant for group work. Match stable identities across transfers. Resolve ambiguous membership before assigning evidence.
+2. Compare the latest Stage export and assessments with the last plan, edits, actual taught material and next check. Record the observed responses, uncertainty, why the selections address them and what fresh evidence would change the decision. Keep Section 4, assessed Section 8, attendance, repeats and unassessed work distinct. Never infer a teacher's intent from an edit marker.
+3. After each plan, edit, decision or result, update the student and group journal. From the owner checkout containing private-input, run node scripts/planning-history.cjs STAGE_EXPORT [NEW_DRAFT_OR_INBOX] [EVENTS_JSON]. Supply private paths only. Events are a JSON array with date (ISO day), kind (Plan, Edit, Teacher decision, Result or Correction), group key, students (explicit student keys), version, evidence, decision, reason, next and optional outcome. Edits require before and after. Use separate events for individual observations. Preserve previous editions. A read-only collaborator passes changes privately to the owner.
+4. Before writing, reconcile any newer Drive edition. Upload only new Markdown pages privately, verify each and upload the new index last. Never put journal content in Git or public notes. If access or sync fails, state what remains unverified.
+
 ## Sharing work between Original and Logos
 
 1. Before editing, read the latest main and task handoffs, inspect local changes read-only, and check open GitHub issues, branches and pull requests for overlap. Use one issue per task. Record the account label (Original or Logos), goal, intended files, behavior or data formats, base commit and branch. Recheck the thread after claiming. If claims conflict or GitHub is unavailable, keep overlapping work read-only until ownership is clear.

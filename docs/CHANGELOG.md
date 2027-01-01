@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added history-first lesson planning and private versioned Markdown journals.
+
 - Added versioned private draft preflight, per-student PDF scoping and detection of notes-only revisions.
 
 - Added compact decoding evidence and calendar-aware guidance to individual previews.

@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
+
 2027-01-01
 
 - Original #42 original/planner-evidence from b062b52. scripts/fig-drafts.cjs and tests/fig-drafts.test.js support pre-delivery private fillable PDFs and a new snapshot per revision. teach-today.js limits individual planned/completed exports to the selected learner. Updated planner timing, revision detection, HTML and cache. Current requested batch uploaded and verified privately. 275 checks, isolated previews, switching, refresh, cancellation, reopening, PDF scoping and sample visual review passed. PR #41 merged a753a0a. No Firebase or native migration. Next merge the tested evidence change, verify Pages bytes and check Stage on device.
