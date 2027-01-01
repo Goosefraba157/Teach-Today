@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-29
 
-- Logos #32 | logos/rowan-folio from 8180203. scripts/valley-book-one lesson-port, CSS, pack and folio-check. Illustrated reread skin and interactive fox in isolated lesson. Initial Chrome pass for all four native stories at laptop and portrait sizes. Next verify refined page proportions and standalone. Private site unchanged.
+- Logos #32 | logos/rowan-folio from 8180203. scripts/valley-book-one lesson-port, CSS, pack and folio-check. Private owner version 20 and standalone refreshed. Verified signed-out denial and authorized assets and lesson matches. Chrome folio and walkthrough checks passed including four stories, portrait layout, theme switching and offline images. Next verify on physical iPad. No changes to native source or V1.
 
 - Logos #31 | logos/rowan-home from 5c47b1d. scripts/valley-book-one preview, home unlock, keepsakes and companion. Cottage, game, games, coda, index, pack, tap-read, style, lesson-port and home-check complete. Chrome fictional isolation, unlock persistence, four rereads, map, motion, coda, owner regressions passed. Private owner version 19 and standalone updated. Verified signed-out denial and authorized lesson matches. V1 unchanged. Next test touch and narration on physical iPad.
 

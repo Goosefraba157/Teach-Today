@@ -35,16 +35,17 @@ if(out){
  }
  // Keep large paintings out of CSS variables with long data URLs.
  // Object URLs stay local to this document and expire when it closes.
- const maps={valley:'--land',vertical:'--tall'};
- const art=Object.entries(maps).map(([file,key])=>[key,read(join(site,file+'.jpg')).toString('base64')]);
- const setup='<script>for(const [key,encoded] of '+JSON.stringify(art)+`){
+ const maps={valley:'--land',vertical:'--tall',hd0:'--pic0',hd1:'--pic1',hd2:'--pic2',hd3:'--pic3',folio:'--bookPaper',foxwalk:'--bookWalk',buddy:'--bookBuddy'};
+ const png=new Set(['folio','foxwalk','buddy']);
+ const art=Object.entries(maps).map(([file,key])=>[key,png.has(file)?'image/png':'image/jpeg',read(join(site,file+(png.has(file)?'.png':'.jpg'))).toString('base64')]);
+ const setup='<script>for(const [key,type,encoded] of '+JSON.stringify(art)+`){
   const raw=atob(encoded),bytes=new Uint8Array(raw.length);
   for(let j=0;j<bytes.length;j++)bytes[j]=raw.charCodeAt(j);
-  const url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+  const url=URL.createObjectURL(new Blob([bytes],{type}));
   document.documentElement.style.setProperty(key,'url('+url+')')
  }</script>`;
- const css=read(src('style.css'),'utf8').replace(/url\((\w+)\.jpg\)/g,(_,name)=>maps[name]?'none':'url(data:image/jpeg;base64,'+read(name==='memories'&&memoryFile?memoryFile:join(site,name+'.jpg')).toString('base64')+')');
- const inlineCSS=css.replace(/url\((mini|mini31|buddy|folio|foxwalk)\.png\)/g,(_,name)=>'url(data:image/png;base64,'+read(join(site,name+'.png')).toString('base64')+')');
+ const css=read(src('style.css'),'utf8').replace(/url\((\w+)\.jpg\)/g,(_,name)=>maps[name]?name==='valley'||name==='vertical'?'none':'var('+maps[name]+')':'url(data:image/jpeg;base64,'+read(name==='memories'&&memoryFile?memoryFile:join(site,name+'.jpg')).toString('base64')+')');
+ const inlineCSS=css.replace(/url\((mini|mini31|buddy|folio|foxwalk)\.png\)/g,(_,name)=>maps[name]?'var('+maps[name]+')':'url(data:image/png;base64,'+read(join(site,name+'.png')).toString('base64')+')');
  // Bind the reviewed documents by stable ID, independent of the display title.
  const routes=['reader1-1.3-ab-p46-cat-hat','reader1-1.4-ab-p72-cut-lip','reader1-1.5-ab-p89-pam-jam','reader1-1.6-ab-p109-win-nicks-fans'];
  const lessons=['ReadingLab.html','ReadingLab14.html','ReadingLab15.html','ReadingLab16.html'].map((file,i)=>{

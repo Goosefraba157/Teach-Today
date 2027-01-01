@@ -14,8 +14,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await act('start'+i);
    const f=p.frameLocator('iframe'),item=s=>f.locator(s);
    await item('#warm .rowanPaw').waitFor();
-   await item('html').evaluate(el=>Promise.all(['--folio','--foxwalk','--picture'].map(prop=>new Promise(resolve=>{
-    const poll=()=>el.style.getPropertyValue(prop)?resolve():setTimeout(poll,100);poll()
+   await item('html').evaluate(el=>Promise.all(['--folio','--foxwalk','--picture'].map(prop=>new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error(prop)),9000);
+    const poll=()=>el.style.getPropertyValue(prop)?(clearTimeout(timeout),resolve()):setTimeout(poll,100);poll()
    }))));
    if(i===1)await snap('Warm');
    await item('#warm .rowanPaw').tap();

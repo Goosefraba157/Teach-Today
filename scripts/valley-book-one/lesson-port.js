@@ -195,6 +195,7 @@ function installFolio(chapter){
  .firelight #reader .folioScene h2{margin:6px 0 12px!important;font-size:clamp(22px,2.3vw,34px)!important}
  .firelight #reader .folioScene small{display:none}
  .firelight #reader #panel #frame{max-width:min(100%,max(168px,25dvh))}
+ .firelight #reader #panel #frame img{mix-blend-mode:multiply}
  .firelight #reader #panel #strip{max-width:270px}
  .firelight #reader #panel[hidden]{display:none}
  .firelight main #practice{padding-right:8%}
@@ -219,8 +220,8 @@ function installFolio(chapter){
  .firelight .foxLine{display:block;font:italic 600 clamp(17px,1.6vw,24px)/1.35 Georgia;color:#6a331d;max-width:350px;margin:5px auto}
  @media(max-width:900px){
   .firelight main:has(article){width:98%}
-  .firelight main :is(#warm,#practice){padding:119px 11% 124px;--spine:0%}
-  .firelight main #reader{padding:119px 11% 124px;--spine:0%}
+  .firelight main :is(#warm,#practice){padding:119px 8% 124px;--spine:0%}
+  .firelight main #reader{padding:119px 8% 124px;--spine:0%}
   .firelight main .folioScene,.firelight main #reader .folioScene{position:relative;inset:auto;width:100%;margin:0 auto 14px}
   .firelight .folioScene .vignette{height:180px;border-radius:100px 100px 20px 20px}
   .firelight .roam,.firelight #reader .roam{--fox:140px;margin:-74px 0 0}
@@ -234,7 +235,8 @@ function installFolio(chapter){
   .firelight main #reader .folioScene h2{margin-top:0!important}
   .firelight #reader #panel #strip{max-width:100%;grid-template-columns:repeat(5,minmax(0,1fr))}
   .firelight #reader #panel #strip button{max-height:42px}
-  .firelight main #practice{padding-right:12%}
+  .firelight main :is(#warm,#practice,#reader){padding-inline:8% 17%}
+  .firelight main #reader{padding-right:17%}
   .firelight #reader #panel #frame{max-width:100%}
   .firelight #reader .folioScene:has(#panel:not([hidden])) .roam{margin-top:0}
   .firelight .folioScene h2{margin-top:6px!important}
