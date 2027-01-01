@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Teach Today · Stage View</title>
+  <link rel="icon" href="assets/morrocoy-logo.png">
+  <link rel="stylesheet" href="teach-today.css?v=20261223-backup-view-1">
+  <link rel="stylesheet" href="stage-view.css?v=1">
+  <script src="stage-view.js?v=1" defer></script>
+</head>
+<body class="home-mode">
+  <main id="ttHomeScreen" class="home-screen home-sidebar-ready">
+    <aside class="home-sidebar">
+      <div class="home-sidebar-brand"><img src="assets/morrocoy-logo.png" alt=""><strong>Teach Today</strong><button id="menu" aria-expanded="false" aria-controls="tools">☰ Menu</button></div>
+      <nav id="tools" aria-label="Teaching tools">
+        <button class="home-data-button" data-page="home" aria-current="page"><img src="assets/home-icons/house-door.svg" alt="">Home</button>
+        <button class="home-data-button" data-page="attendance" id="ttHomeAttendanceCentral"><img src="assets/home-icons/calendar-check.svg" alt="">Attendance</button>
+        <button class="home-data-button" data-page="lessons" id="ttHomeLessonLibrary"><img src="assets/home-icons/book.svg" alt="">Lesson library</button>
+        <button class="home-data-button" data-page="charts" id="ttHomeChartingExport"><img src="assets/home-icons/bar-chart-line.svg" alt="">Charting Center</button>
+        <button class="home-data-button" data-page="students" id="ttHomeProfile"><img src="assets/home-icons/person.svg" alt="">Student profile</button>
+      </nav>
+    </aside>
+    <div class="sv-bar">
+      <strong>Stage · View only</strong><span id="stamp"></span>
+      <label class="sv-open"><span id="pick">Open iPad copy</span><input type="file" id="file" accept=".json,application/json"></label>
+      <button id="close" hidden>Close copy</button>
+    </div>
+    <div role="status" id="message"></div>
+    <section id="welcome">
+      <img src="assets/morrocoy-logo.png" alt="" width="90" height="90">
+      <h1>Teach Today</h1>
+      <p>Open your latest iPad copy to see your groups, lessons, charting and attendance.</p>
+      <button id="choose">Choose a Stage file</button>
+      <p>In Google Drive or Files, open <b>Teach Today Backups → Daily</b> and choose the newest JSON file. A Weekly copy works too.</p>
+      <small>Only this tab reads the file. Close the copy when you finish. Open a newer file to see later changes.</small>
+    </section>
+    <section id="workspace" hidden>
+      <header class="home-head">
+        <div><h2 id="title" tabindex="-1">Plan Today</h2><span id="subtitle"></span></div>
+        <div class="home-school-year-bar">
+          <label>School year<select id="year"></select></label>
+          <label id="group-label">Group<select id="group"></select></label>
+          <label id="person-label">Student<select id="person"></select></label>
+        </div>
+      </header>
+      <div id="cards" class="home-groups"></div>
+      <div id="content"></div>
+    </section>
+  </main>
+</body>
+</html>
