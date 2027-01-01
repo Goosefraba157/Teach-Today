@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Published the recommendation pilot via PR #37 and verified the live Pages assets. Physical iPad Drive check pending.
+
 - Stage checks a private app-created recommendation inbox at launch, foreground return, reconnect and every five visible minutes. Keep the original planner, manual import and session edits available independently.
 
 ## 2026-12-31
