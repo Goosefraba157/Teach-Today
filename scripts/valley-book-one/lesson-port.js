@@ -11,6 +11,17 @@ async function launchLesson(){
  const channel=new MessageChannel(),port=channel.port1;
  const controller=new AbortController();
  let completed=false;
+ const accept=lessonSession(r,b,port);
+ if(r.checkpoint){
+  const restart=document.createElement('button');
+  restart.textContent='Restart';
+  restart.onclick=()=>{
+   if(confirm('Start this lesson over? Your saved place will be replaced. Your previous practice and rewards stay.')){
+    archiveAttempt(r);save();start(i)
+   }
+  };
+  $('.labFrame .row').append(restart)
+ }
  const shell=frame.parentElement,skin=$('#skin');
  if(skin){
   let active=roaming()&&!p.classic;
@@ -44,14 +55,21 @@ async function launchLesson(){
   if(!frame.isConnected||view!=='lesson'||current!==i||user!==profile||data?.id!==b.id)return;
   const gain=$('#lessonGain');
   if(completed)return;
+  if(data.event==='progress'){accept(data);return}
   if(data.event==='word'&&typeof data.word==='string'){
-   if(b.local.toLowerCase().match(/[a-z]+/g).includes(data.word))keepWord(data.word);
+   if(b.local.toLowerCase().match(/[a-z]+/g).includes(data.word)){
+    r.requested??=[];if(!r.requested.includes(data.word))r.requested.push(data.word);
+    keepWord(data.word);
+    if(p.words?.[data.word])p.words[data.word].source=i;save()
+   }
    return
   }
   if(data.event==='finished'){
    completed=true;
    const before=points();
-   r.lab=true;r.open=false;r.reads++;
+   if(!r.finishes&&r.reads)r.legacyReads=true;
+   r.finishes=(r.finishes??(r.lab?1:0))+1;
+   archiveAttempt(r);r.lab=true;r.open=false;r.reads++;
    if(p.assigned===i)p.assigned=null;
    save();bell(2);
    message='Lesson complete · +'+(points()-before)+' points';
@@ -92,7 +110,7 @@ async function launchLesson(){
  const doc=new TextDecoder().decode(bytes);
  frame.onload=()=>{if(frame.isConnected)frame.contentWindow.postMessage('valley-lesson','*',[channel.port2])};
  frame.srcdoc=doc.replace('<html lang=en>','<html lang=en><head><meta http-equiv="Content-Security-Policy" content="default-src data: blob: &apos;unsafe-inline&apos;; connect-src &apos;none&apos;; form-action &apos;none&apos;"></head>')+
- '<script>'+installFolio.toString()+';('+lessonAdapter.toString()+')('+JSON.stringify(b.id)+','+JSON.stringify(p.readPace||'.50')+')<\/script>'
+ '<script>'+checkpointBridge.toString()+';'+installFolio.toString()+';('+lessonAdapter.toString()+')('+JSON.stringify(b.id)+','+JSON.stringify(p.readPace||'.50')+')<\/script>'
 }
 function lessonAdapter(id,rate){
  const select=document.getElementById('bookChoice');
@@ -103,6 +121,7 @@ function lessonAdapter(id,rate){
   const port=e.ports[0],send=event=>port.postMessage({id,event});
   port.onmessage=({data})=>{
    const root=document.documentElement;
+   if(data.event==='resume'&&data.id===id&&data.version===1){checkpointBridge(port,data);return}
    if(data.asset){
     const targets={
      folio:['.firelight main>article:before,.firelight main>article:after','border-image-source'],

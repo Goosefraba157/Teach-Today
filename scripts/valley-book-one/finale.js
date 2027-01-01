@@ -7,7 +7,7 @@ const pagesOfRowan=[
  {title:'The tin can',lines:['I had a look|in the bell.','A tin can|was in it!','The can|was in a jam.','I had to tug|and tug.','Out it came|with a big bang!'],extra:'look to out came bang',focus:'jam',meaning:'Here, a jam means something is stuck.',ask:'What was stuck inside the bell?',choices:['A tin can','A fan','A rock'],retell:'How did Rowan get the can out? What changed?'},
  {title:'The second dot',lines:['I tip the can.|Out pops a boat.','It hits my paw|and tips on its side.','It has|a red dot.','The bell rings.|The dot on my map|is gone!','I know this boat.|I made it|this morning.','So how did it get|in a can|I hid as a kit?'],extra:'boat out paw has its side rings my is gone know made morning so how as',focus:'pops',meaning:'Comes out suddenly.',ask:'Why does the boat puzzle Rowan?',choices:['She made it long after hiding the can','It has no dot','She lost her map'],retell:'Tell the story from the first red dot to the last. What is still a mystery?'}
 ];
-const openPage=i=>!!book[i]&&!!p.records[book[i].id]?.reads;
+const openPage=i=>!!book[i]&&missionDone(p.records[book[i].id]);
 function chapterNotice(i){
  const b=pagesOfRowan[i];
  return '<div class="unlock">'+chapterImage(i)+'<div><small>Rowan’s story · '+(i+1)+' of 4</small><h3>'+b.title+'</h3>'+button('chapter'+i,record(i).reads===1?'Read the new page':'Read again')+'</div></div>'

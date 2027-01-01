@@ -2,6 +2,7 @@
 // Default Site build is sample only. --owner-only is exclusively for the
 // approved private preview after checking the live owner-only access policy.
 import{readFileSync as read,writeFileSync as write,copyFileSync,readdirSync}from'node:fs';
+import {createHash} from 'node:crypto';
 import{resolve,join,dirname}from'node:path';
 import {lessonReader} from './lesson-reader.mjs';
 const [site,out,clipFile,memoryFile,lessonFile,edition]=process.argv.slice(2);
@@ -15,7 +16,7 @@ if(!site)throw Error('Supply a preview directory with fox, valley, vertical, roo
 const reader=lessonReader(lessonFile);
 write(join(site,'reader.js'),reader);
 const src=name=>new URL(name,import.meta.url);
-for(const f of ['index.html','game.js','cottage.js','book.js','style.css','voice.js','valley.js','games.js','missions.js','finale.js','lesson-port.js','coda.js','living.js','tap-read.js'])copyFileSync(src(f),join(site,f));
+for(const f of ['index.html','classroom.js','game.js','cottage.js','book.js','style.css','voice.js','valley.js','games.js','missions.js','finale.js','lesson-port.js','coda.js','living.js','tap-read.js'])copyFileSync(src(f),join(site,f));
 // Supply only the approved sound subset for private previews. Only the owner build below packages lessons.
 const bundle=clipFile?JSON.parse(read(clipFile,'utf8')):{};
 const clips=bundle.sounds||bundle;
@@ -52,11 +53,12 @@ if(out){
   const doc=read(join(dirname(lessonFile),file),'utf8');
   if(!doc.includes('readingLab.reader1.1.'+(i+3)+'.ab.'+[46,72,89,109][i]+'.v1')||
     !doc.includes('function finishStory()')||!doc.includes('id=prize hidden'))throw Error('Review lesson '+i);
+  data[i].contentVersion=createHash('sha256').update(doc).digest('hex');
   return [routes[i],Buffer.from(doc).toString('base64')]
  });
  if(hosted){
   // Distinguish the first authenticated Reader release from cached sample scripts.
-  write(join(site,'index.html'),read(src('index.html'),'utf8').replace(/(\.(?:js|css))"/g,'$1?edition=reader33"'));
+  write(join(site,'index.html'),read(src('index.html'),'utf8').replace(/(\.(?:js|css))"/g,'$1?edition=reader47"'));
   const entries=Object.fromEntries(lessons);
   for(const id of routes)write(join(site,'mission-'+id+'.json'),JSON.stringify({id,body:entries[id]}));
   const catalog=Object.fromEntries(routes.map((id,i)=>[id,data[i]]));
@@ -65,7 +67,7 @@ if(out){
  const embed=read(src('index.html'),'utf8')
  .replace('<script src="lesson-port.js"></script>',()=>'<script>const offlineBooks='+JSON.stringify(Object.fromEntries(lessons))+';'+read(src('lesson-port.js'))+'</script>')
  .replace('<script src="reader.js"></script>',()=>'<script>'+reader+'</script>')
- .replace(/<script src="(valley|games|missions|finale|lesson-port|coda|living|tap-read|cottage).js"><\/script>/g,(_,f)=>'<script>'+read(src(f+'.js'))+'</script>')
+ .replace(/<script src="(classroom|valley|games|missions|finale|lesson-port|coda|living|tap-read|cottage).js"><\/script>/g,(_,f)=>'<script>'+read(src(f+'.js'))+'</script>')
  .replace('<script src="clips.js"></script>',()=>'<script>'+audio+'</script>')
  .replace('<script src="voice.js"></script>',()=>'<script>'+read(src('voice.js'))+'</script>').replace(/<link[^>]+>/,()=>'<style>'+inlineCSS+'</style>'+setup).replace(/<script src="book.js".*<\/script>/,()=>'<script>'+read(src('book.js'))+';'+JSON.stringify(data).replaceAll('<','\\u003c')+'.forEach((v,i)=>Object.assign(book[i],v))</script>').replace(/<script src="game.js".*<\/script>/,()=>'<script>'+read(src('game.js'))+'</script>');
  write(out,embed,{mode:0o600})

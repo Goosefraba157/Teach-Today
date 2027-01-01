@@ -29,11 +29,11 @@ function save(){
  try{localStorage.setItem(key+user,JSON.stringify(p));saved=true}catch{saved=false;flash('Storage unavailable. Keep this tab open.')}
 }
 const record=(i=current)=>p.records[book[i].id]??={reads:0,attempts:0,help:0,correct:0,solved:false,open:false,step:0};
-const count=()=>book.filter((_,i)=>record(i).reads).length;
+const count=()=>book.filter((_,i)=>missionDone(record(i))).length;
 const points=()=>Object.values(rewards()).reduce((sum,n)=>sum+n,0);
 const has=n=>p.found.includes(n);
-const status=i=>record(i).open?'Resume':record(i).reads?'Reread':'Start';
-const next=()=>p.assigned??(record(p.last).open?p.last:book.findIndex((_,i)=>!record(i).reads));
+const status=i=>record(i).open?'Resume':missionDone(record(i))?'Reread':'Start';
+const next=()=>p.assigned??(record(p.last).open?p.last:book.findIndex((_,i)=>!missionDone(record(i))));
 const calm=()=>reduced.matches||p.calm||p.mode==='Focus';
 function button(id,label,cls=''){return '<button data-a="'+id+'" class="'+cls+'">'+label+'</button>'}
 function flash(s){clearTimeout(notice);$('#toast').textContent=s;notice=setTimeout(()=>$('#toast').textContent='',3200)}
@@ -61,14 +61,14 @@ function arrival(){
  return '<section class="intro"><div class="row"><div class="logo">'+seal+' Morrocoy School of Literacy Arts</div>'+button('pick','Skip intro')+'</div><div class="enter"><small>Reading Lab &nbsp; · &nbsp; Book I</small><h1>Blossom<br>Valley</h1><p>'+lines[intro]+'</p>'+button(intro===2?'pick':'continue',intro===0?'Begin the adventure':intro===1?'Meet Rowan':'Choose your name','gold')+'</div></section>'
 }
 function picker(){
- return '<section class="pick"><article class="stack enter"><div>'+seal+'<small>Blossom Valley &nbsp; / &nbsp; Book I</small></div><h1>Who’s exploring?</h1><p>'+(directMission>=0?'Main mission · '+book[directMission].title:'Choose a practice profile. Each has its own journal and garden.')+'</p><div class="profiles">'+names.map((name,n)=>button('user'+n,'<span class="portrait"></span><b>'+name+'</b><span class="sub">'+Object.values(load(n).records).filter(r=>r.reads).length+' of 4 read</span>')).join('')+'</div><p class="sub">Fictional profiles · Saved in this browser only · '+(localEdition?(location.protocol==='file:'?'Local Reader edition':'Private Reading Lab'):'Sample stories')+'</p><nav style="justify-content:center">'+button('intro','Replay intro')+button('teacher','Guide for teachers')+(localEdition?button('walkthrough','God Mode · Teacher preview','gold'):'')+'</nav></article></section>'
+ return '<section class="pick"><article class="stack enter"><div>'+seal+'<small>Blossom Valley &nbsp; / &nbsp; Book I</small></div><h1>Who’s exploring?</h1><p>'+(directMission>=0?'Main mission · '+book[directMission].title:'Choose a practice profile. Each has its own journal and garden.')+'</p><div class="profiles">'+names.map((name,n)=>button('user'+n,'<span class="portrait"></span><b>'+name+'</b><span class="sub">'+Object.values(load(n).records).filter(missionDone).length+' of 4 read</span>')).join('')+'</div><p class="sub">Fictional profiles · Saved in this browser only · '+(localEdition?(location.protocol==='file:'?'Local Reader edition':'Private Reading Lab'):'Sample stories')+'</p><nav style="justify-content:center">'+button('intro','Replay intro')+button('teacher','Guide for teachers')+(localEdition?button('walkthrough','God Mode · Teacher preview','gold'):'')+'</nav></article></section>'
 }
 function teacher(){
  return '<section class="page"><div class="box stack"><small>Preview · No student accounts</small><h1>Reading table</h1><p>Choose a starting story, then hand the device to your reader. The name picker is open to everyone on this device. Use only these fictional profiles.</p>'+names.map((name,n)=>{
  const profile=load(n);
  return '<article class="paper"><h3>'+name+'</h3>'+book.map((b,i)=>{
  const r=profile.records[b.id];
- return '<div class="row readbar"><div><b>1.'+(3+i)+' AB · '+b.title+'</b><div class="sub">'+(r?.reads||0)+' reads · '+(r?.help||0)+' hints · '+(r?.correct||0)+' correct in '+(r?.attempts||0)+' responses</div></div>'+button('assign'+n+i,'Start with '+name)+'</div>'
+ return '<div class="row readbar"><div><b>1.'+(3+i)+' AB · '+b.title+'</b><div class="sub">'+reportRow(r)+'</div></div>'+button('assign'+n+i,'Start with '+name)+'</div>'
  }).join('')+'</article>'
  }).join('')+button('pick','Back to names')+'</div></section>'
 }
@@ -92,7 +92,7 @@ function nextIdea(){
  const c=companion(),rec=i=>p.records[book[i].id]||{};
  const open=[p.last,0,1,2,3].find(i=>rec(i).open);
  const practice=book.findIndex((_,i)=>rec(i).reads&&!rec(i).solved);
- const unread=book.findIndex((_,i)=>!rec(i).reads);
+ const unread=book.findIndex((_,i)=>!missionDone(rec(i)));
  const mission=c.mission??quests.findIndex((_,i)=>!gems().includes(i));
  const story=(i,line)=>[line+' '+book[i].title+(line.startsWith('Shall')?'?':'.'),rec(i).open?'Keep reading':'Visit '+pinNames[i],rec(i).open?'start'+i:'visit'+i];
  const task=()=>[c.mission===mission?'Want to try this one again?':'I spy a gem we can still find.',quests[mission][0],'quest'+mission];
@@ -178,7 +178,7 @@ function note(locked,line){
 function map(){
  const goal=next();
  return '<div class="mapWrap"><section aria-label="Explore Blossom Valley" class="map '+(p.night?'night':'')+'">'+sites.map(([name,x,y,u,v],i)=>{
- const done=i<4?record(i).reads:has(i),active=i===goal;
+ const done=i<4?missionDone(record(i)):has(i),active=i===goal;
  return '<button aria-label="'+name+' · '+(i<4?status(i)+' '+book[i].title:done?'Explored':'Explore')+'" class="pin '+(active?'current ':'')+(done?'done':'')+'" data-a="visit'+i+'" style="--x:'+x+'%;--y:'+y+'%;--u:'+u+'%;--v:'+v+'%"><i>'+(done?'✓':i<4?i+1:'◇')+'</i><span>'+pinNames[i]+'</span></button>'
  }).join('')+landmarks()+changes()+cabinPin()+rowan()+'</section></div><div class="bar bottom"><div><b>'+count()+'/4 read &nbsp; · &nbsp; <span class="totalStars">'+points()+'</span> points</b><div class="sub">'+(saved?(goal>=0?(p.assigned!==null?'Teacher pick · ':'')+book[goal].title:'Four pages found · Visit the falls'):'Tab only · No storage')+'</div></div><div class="row">'+button('missions','Missions')+button('finale','Rowan · '+count()+'/4')+button('arcade','Valley games')+button('night',p.night?'Sunrise':'Dusk')+button('shelf','Bookshelf')+(goal<0?(p.finalRead?button(homeReady()?'housewarming':'checklist',homeReady()?'Rowan’s home':'Build the house','gold'):button('collection','Whole story','gold')):button('visit'+goal,'Preview story '+(goal+1),'gold'))+'</div></div>'
 }
@@ -220,7 +220,7 @@ function preview(i){
  card.className='peek';
  card.innerHTML='<button class="painting" aria-label="Look closer at the illustration" aria-pressed="false" style="--crop:'+['0 0','100% 0','0 100%','100% 100%'][i]+'"></button>'+
  '<article><small>'+sites[i][0]+' · '+(i+1)+' of 4</small>'+button('games'+i,'Play games','playTag')+'<h2>'+b.title+'</h2>'+(roaming()?'<div class="question"></div>':'<p>'+(b.local?d.reader:d.sample)+'</p>')+
- '<div class="choices">'+button('start'+i,localEdition?'Main mission':'Read sample','gold')+button('inside'+i,d.action)+'</div></article>';
+ '<div class="choices">'+button('start'+i,localEdition?(record(i).checkpoint?'Resume · '+waypoint(record(i)):'Main mission'):'Read sample','gold')+button('inside'+i,d.action)+'</div></article>';
  wrap.append(card);
  const picture=card.querySelector('.painting');
  picture.onclick=()=>{
@@ -257,7 +257,7 @@ function inspect(i){
 function scene(i){
  const [title,,,,,image,pos,caption]=sites[i],locked=i===6&&!has(7);
  let content='';
- if(i<4)content='<small>Story '+(i+1)+' of 4 · '+(localEdition?'Reading Lab · 1.'+(i+3):'Sample edition')+'</small><h2>'+book[i].title+'</h2>'+button('start'+i,localEdition?'Main mission':'Read sample','gold')+'<div class="row">'+button('echo'+i,'Echo reading')+(localEdition?button('sideQuest'+i,'Side quest','light'):'')+button('saveWord'+i,wordLabel(book[i].word),'light')+'</div>'+(record(i).reads?button('nature'+i,seasons[i][0]):'')+'<hr>';
+ if(i<4)content='<small>Story '+(i+1)+' of 4 · '+(localEdition?'Reading Lab · 1.'+(i+3):'Sample edition')+'</small><h2>'+book[i].title+'</h2>'+button('start'+i,localEdition?(record(i).checkpoint?'Resume · '+waypoint(record(i)):'Main mission'):'Read sample','gold')+'<div class="row">'+button('echo'+i,'Echo reading')+(localEdition?button('sideQuest'+i,'Side quest','light'):'')+button('saveWord'+i,wordLabel(book[i].word),'light')+'</div>'+(record(i).reads?button('nature'+i,seasons[i][0]):'')+'<hr>';
  if(locked)content+='<p>The sun on the door has no shadow. A matching mark lies inside the stone circle.</p>'+button('visit7','Visit the circle');
  else if(i===7&&!has(4))content+='<p>Three empty grooves curve around the sun. A tiny windmill is carved into the rim.</p>'+button('visit4','Go to the windmill');
  else if(i===4&&!has(4)){
@@ -278,8 +278,8 @@ function treasure(i){
 function library(){
  return '<section class="page"><div class="box stack"><small>'+(user===previewSlot?'God Mode':names[user])+' · '+points()+' points · '+count()+' of 4 read</small><h1>'+(view==='journal'?'Field journal':'My bookshelf')+'</h1>'+button('checklist','Rowan’s home · Checklist')+'<div class="cols">'+book.map((b,i)=>{
  const r=record(i);
- return '<article class="paper">'+(r.reads?treasure(i):'')+'<small>'+pinNames[i]+' · '+(r.reads?'Read '+r.reads+'×':r.open?'In progress':'Unread')+'</small><h3>'+b.title+'</h3><p>'+(r.reads?'Collected · '+b.prize:'First read · 10 points')+(r.solved?' · Practice ✓':'')+'</p><div class="row">'+button('start'+i,localEdition?'Main mission':status(i),'gold')+(r.reads?button('practice'+i,'Practice'):'')+'</div></article>'
- }).join('')+'</div>'+button('finale','Rowan’s story · '+count()+'/4')+button('missions','Missions · '+gems().length+'/9 gems')+completeButton()+button('pocket','My words')+button('rewards','My stars · '+points())+(localEdition?button('sides','Side quests'):'')+(view==='journal'?trailNotes()+'<h2>Hidden messages · '+(p.stamps||[]).length+'/32 stamps</h2>'+fragments.map((line,j)=>(p.stamps||[]).some(key=>j<4?key.startsWith(j+'-'):key==='place-'+(j-4))?'<details><summary>'+sites[j][0]+'</summary><p>'+line+'</p></details>':'').join('')+'<p>Finish any game at a place to find its message.</p><h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>record(i).reads).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
+ return '<article class="paper">'+(missionDone(r)?treasure(i):'')+'<small>'+pinNames[i]+' · '+(missionDone(r)?'Completed':r.open?'In progress':'Unread')+'</small><h3>'+b.title+'</h3><p>'+(waypoint(r)?waypoint(r):missionDone(r)?'Collected · '+b.prize:'Main mission')+(r.selfReads?' · Text only ×'+r.selfReads:'')+(r.solved?' · Practice ✓':'')+'</p><div class="row">'+button('start'+i,localEdition?(r.checkpoint?'Resume':'Main mission'):status(i),'gold')+(r.reads?button('practice'+i,'Practice'):'')+'</div></article>'
+ }).join('')+'</div>'+button('finale','Rowan’s story · '+count()+'/4')+button('missions','Missions · '+gems().length+'/9 gems')+completeButton()+button('pocket','My words')+button('rewards','My stars · '+points())+(localEdition?button('sides','Side quests'):'')+(view==='journal'?trailNotes()+'<h2>Hidden messages · '+(p.stamps||[]).length+'/32 stamps</h2>'+fragments.map((line,j)=>(p.stamps||[]).some(key=>j<4?key.startsWith(j+'-'):key==='place-'+(j-4))?'<details><summary>'+sites[j][0]+'</summary><p>'+line+'</p></details>':'').join('')+'<p>Finish any game at a place to find its message.</p><h2>Trail notes · '+p.found.length+'/8</h2>'+p.found.map(i=>'<div class="summary"><small>'+sites[i][0]+'</small>'+finds[i]+'</div>').join('')+(p.found.length?'':'Look for the folded map at the treehouse.')+'<h2>My words</h2>'+book.filter((_,i)=>missionDone(record(i))).map(b=>'<details><summary>'+b.word+'</summary>'+b.parts+' · '+b.meaning+'</details>').join('')+(count()?'':'Finish a story to add its word here.'):'<p>Read again for 5 bonus points once per story. Practice earns another 5. Hints are always free.</p>')+button('map','Explore the valley')+'</div></section>'
 }
 function readingLines(text,b){
  const sentences=text.match(/[^.!?]+[.!?]+[”’]?|[^.!?]+$/g)||[text];
@@ -289,7 +289,7 @@ function readingLines(text,b){
 }
 function reading(){
  const b=book[current],r=record(),text=b.local||b.demo;
- return page('<div class="row readbar"><small>'+(b.local?'Reader 1 · AB':'Original demo · Sample text')+'</small><div class="row">'+button('smaller','A−','light')+button('larger','A+','light')+button('help','Word help')+'</div></div><h1>'+b.title+'</h1><div class="story" style="--size:'+p.size+'px">'+readingLines(text,b)+'</div>'+'<div id="wordhint" class="hint" role="status" hidden></div>'+'<div class="row readbar">'+button('map','Save my place','light')+button('finish','I finished reading','gold')+'</div><p class="sub">Read '+r.reads+' times · '+(saved?'This browser keeps your place':'This tab only')+'</p>')
+ return page('<div class="row readbar"><small>'+(b.local?'Text only · Independent reading':'Original demo · Sample text')+'</small><div class="row">'+button('smaller','A−','light')+button('larger','A+','light')+button('help','Word help')+'</div></div><h1>'+b.title+'</h1><div class="story" style="--size:'+p.size+'px">'+readingLines(text,b)+'</div>'+'<div id="wordhint" class="hint" role="status" hidden></div>'+'<div class="row readbar">'+button('map','Save my place','light')+button('finish',localEdition?'Log my reading':'I finished reading','gold')+'</div><p class="sub">'+(localEdition?'Self-reported · Does not finish the lesson':r.reads+' reads')+' · '+(saved?'This browser keeps your place':'This tab only')+'</p>')
 }
 function practice(){
  const b=book[current],r=record();
@@ -307,6 +307,7 @@ function paint(name){
  document.documentElement.toggleAttribute('data-calm',calm());
  let html;
  switch(view){
+ case 'independent':html=page('<small>Text only · Self-reported</small><h1>Reading saved</h1><p>Your main mission is still here. Your place and your stars are safe.</p>'+button('start'+current,'Continue the lesson','gold')+button('map','Map'));break;
  case 'checklist':html=checklist();break;
  case 'housewarming':html=housewarming();break;
  case 'den':html=den();break;
@@ -465,7 +466,9 @@ function act(a){
   a='home';bell(2)
  }
  if(a==='finish'&&view==='read'){
-  const r=record();r.reads++;r.open=false;
+  const r=record();
+  if(localEdition){r.selfReads=(r.selfReads||0)+1;save();paint('independent');return}
+  r.reads++;r.open=false;
   if(p.assigned===current)p.assigned=null;
   message=['','First read · +10 points','Second read · +5 points'][r.reads]||'Another reading complete';
   a='earned';bell(1)

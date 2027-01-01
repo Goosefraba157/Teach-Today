@@ -2,6 +2,10 @@
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
+## 2027-01-01
+
+- Logos #47 separated independent logs and native completion, added resume checkpoints and distinct teacher counts.
+
 ## 2026-12-29
 
 - Logos #33 kept pages readable with missing artwork and embedded decoded images in the isolated Reader. Owner v21 verified.

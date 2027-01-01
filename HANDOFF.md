@@ -6,7 +6,9 @@
 ---
 
 ## Last Updated
-2026-12-29
+2027-01-01
+
+- Logos #47 | logos/valley-classroom from 152081d. scripts/valley-book-one classroom bridge, lesson-port, game, pack, index, finale and tests. Syntax passed. Initial fictional retry and help deduplication passed. Further retell and cross-story checks pending. No site change. Next finish the walkthrough and cottage progression.
 
 - Logos #33 | logos/folio-fallback from 6baacfa. scripts/valley-book-one lesson-port, CSS, pack and folio-check. Permanent paper, decoded inline art. Owner v21 and offline updated. Four stories passed Chrome desktop and portrait, including desktop blocked art. First story rendered from authenticated site files in isolated Chrome with routed requests. Signed-out denied. Next check actual device login and Safari. V1 unchanged.
 
