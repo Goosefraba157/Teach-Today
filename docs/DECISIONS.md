@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Keep device and copy tags in lesson filenames only. Use a random local installation label independent of hardware and student identifiers. Distinguish changed archived PDF bytes with a content suffix and verify the full file before accepting an existing Drive copy. Never replace a lesson PDF by matching name. One teaching device remains responsible for official lesson starts.
+
 - Keep lesson forms and filenames free of planner branding and draft labels. Identify the source in teacher controls and private planning folders.
 
 - A Logos review file is private and teacher-selected. Match its notes against current evidence and identical local draft selections. Never apply picker values from the file, persist private notes in shared code or reuse the Mr. Fig inbox.

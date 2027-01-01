@@ -311,6 +311,21 @@ final class TeacherWebViewController: UIViewController {
         }
     }
 
+    // Publish a fully written file without replacing another writer's or teacher's copy.
+    private static func publishLessonCopy(_ data: Data, to destination: URL) throws {
+        let files = FileManager.default
+        let pending = destination.deletingLastPathComponent()
+            .appendingPathComponent(".lesson-" + UUID().uuidString + ".tmp")
+        try data.write(to: pending, options: .withoutOverwriting)
+        defer { try? files.removeItem(at: pending) }
+        do {
+            try files.linkItem(at: pending, to: destination)
+        } catch {
+            guard files.fileExists(atPath: destination.path) else { throw error }
+            guard try Data(contentsOf: destination) == data else { throw BackupError.lessonConflict }
+        }
+    }
+
     private func performDocumentSave(_ command: [String: Any], requestId: String) {
         do {
             let groupFolder = command["groupFolder"] as? String ?? "Unsorted"
@@ -342,7 +357,11 @@ final class TeacherWebViewController: UIViewController {
                 .appendingPathComponent(stage, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let fileURL = folder.appendingPathComponent(fileName)
-            try data.write(to: fileURL, options: .atomic)
+            if fileName.range(of: #" - D[0-9A-F]{10}-[0-9a-f]{24}( - (item [0-9]+|part [0-9]+ of [0-9]+))*\.pdf$"#, options: .regularExpression) != nil {
+                try Self.publishLessonCopy(data, to: fileURL)
+            } else {
+                try data.write(to: fileURL, options: .atomic)
+            }
             guard try Data(contentsOf: fileURL) == data else { throw BackupError.verificationFailed }
 
             dispatchEvent("teachTodayNativeDocumentResult", detail: [
@@ -467,7 +486,7 @@ final class TeacherWebViewController: UIViewController {
 }
 
 private enum BackupError: LocalizedError {
-    case invalidRequest, invalidFileName, invalidPayload, hashMismatch, verificationFailed
+    case invalidRequest, invalidFileName, invalidPayload, hashMismatch, verificationFailed, lessonConflict
 
     var errorDescription: String? {
         switch self {
@@ -475,6 +494,7 @@ private enum BackupError: LocalizedError {
         case .invalidFileName: return "The backup file name was not allowed."
         case .invalidPayload: return "The backup did not contain valid Teach Today data."
         case .hashMismatch: return "The backup changed before it reached Files."
+        case .lessonConflict: return "A different lesson PDF already exists in Files. Both the existing file and the saved lesson are intact."
         case .verificationFailed: return "The saved Files backup could not be verified."
         }
     }

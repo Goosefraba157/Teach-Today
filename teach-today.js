@@ -6417,7 +6417,7 @@ async function ttAttendanceCentralOpenPdf(groupId, planId) {
     const savedDate = new Date(plan.completedAt || plan.savedAt || lesson.scheduledDate || Date.now());
     const bytes = await ttBuildWilsonLessonPlanPdf(group, skill, lesson, plan, savedDate, { fillable: true });
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-    ttOpenExportViewer({ url, title: `${group.name} — Completed Lesson PDF`, filename: `${ttLessonExportBaseName(group, lesson, plan, savedDate)} - Completed.pdf`, contentType: "pdf", bytes, archiveDownload: false });
+    ttOpenExportViewer({ url, title: `${group.name} — Completed Lesson PDF`, filename: ttTaggedLessonFile(`${ttLessonExportBaseName(group, lesson, plan, savedDate)} - Completed.pdf`, await ttDocumentSha256Hex(bytes)), contentType: "pdf", bytes, archiveDownload: false });
   } catch (error) { alert(error.message || error); }
 }
 
@@ -15576,7 +15576,7 @@ function ttOpenPdfLessonPlan() {
   ttOpenExportViewer({
     url,
     title: group?.name ? `${group.name} — Lesson Plan` : "Lesson Plan",
-    filename: `${baseName} - TT Lesson Plan.html`,
+    filename: ttTaggedLessonFile(`${baseName} - TT Lesson Plan.html`),
     contentType: "html"
   });
 }
@@ -15599,7 +15599,7 @@ async function ttOpenWilsonLessonPlanPdf({ fillable = false } = {}) {
     const pdfBytes = await ttBuildWilsonLessonPlanPdf(group, skill, ttLesson, plan, savedDate, { fillable });
     const blob = new Blob([pdfBytes], { type: "application/pdf" });
     const url = URL.createObjectURL(blob);
-    const filename = `${ttLessonExportBaseName(group, ttLesson, plan, savedDate)} - ${fillable ? "Fillable Teach Today" : "Teach Today"}.pdf`;
+    const filename = ttTaggedLessonFile(`${ttLessonExportBaseName(group, ttLesson, plan, savedDate)} - ${fillable ? "Fillable Teach Today" : "Teach Today"}.pdf`, await ttDocumentSha256Hex(pdfBytes));
     const label = fillable ? "Fillable Teach Today LP" : "Teach Today LP";
     ttOpenExportViewer({
       url,
@@ -15621,6 +15621,12 @@ async function ttBuildWilsonLessonPlanPdf(group, skill, lesson, plan, savedDate,
   const { PDFDocument, StandardFonts } = window.PDFLib;
   const templateBytes = ttBase64ToUint8Array(window.wilsonLessonPlanTemplateBase64);
   const pdfDoc = await PDFDocument.load(templateBytes);
+  // Rebuilding a saved copy should not change its bytes just because the clock moved.
+  const fileDate = new Date(options.snapshotAt || savedDate);
+  if (Number.isFinite(fileDate.getTime())) {
+    pdfDoc.setCreationDate(fileDate);
+    pdfDoc.setModificationDate(fileDate);
+  }
   const form = pdfDoc.getForm();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const data = options.fields || ttWilsonLessonPlanData(group, skill, lesson, plan, savedDate);
@@ -15646,7 +15652,7 @@ async function ttDocumentSha256Hex(bytes) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function ttLessonPlanArchiveFileName(group, lesson, plan, stage) {
+function ttLessonPlanArchiveFileName(group, lesson, plan, stage, digest) {
   const date = ttLessonStartDateKey(plan, lesson);
   const lessonNumber = lesson?.lessonSequence || plan?.lessonNumber || group?.lessonSerial || "Lesson";
   const archiveIdentity = ttLessonPlanArchiveIdentity(lesson, plan);
@@ -15657,9 +15663,9 @@ function ttLessonPlanArchiveFileName(group, lesson, plan, stage) {
     .slice(0, 80) || "Group";
   if (lesson?.individualStudentId) {
     const student=(ttWilsonStudents(group,lesson,plan)[0] || "Individual").split(/\s+/)[0].replace(/[^a-zA-Z'-]/g,"");
-    return `${date} - ${lessonNumber}i - ${student} - ${lesson.substep} - ${archiveIdentity} - ${stage.toLowerCase()}.pdf`;
+    return ttTaggedLessonFile(`${date} - ${lessonNumber}i - ${student} - ${lesson.substep} - ${archiveIdentity} - ${stage.toLowerCase()}.pdf`, digest);
   }
-  return `${date} - ${safeGroup} - Lesson ${lessonNumber} - ${archiveIdentity} - ${stage.toLowerCase()}.pdf`;
+  return ttTaggedLessonFile(`${date} - ${safeGroup} - Lesson ${lessonNumber} - ${archiveIdentity} - ${stage.toLowerCase()}.pdf`, digest);
 }
 
 function ttLessonPlanArchiveIdentity(lesson = ttLesson, plan = ttCurrentPlan()) {
@@ -15784,7 +15790,15 @@ async function ttSaveDriveLessonPlanPdf(bytes, fileName, stage, groupFolder) {
   const groupFolderId = await ttDriveNamedFolder(groupFolder, lessonPlans);
   const stageFolder = await ttDriveNamedFolder(stage, groupFolderId);
   const blob = new Blob([bytes], { type: "application/pdf" });
-  const file = await ttDriveUpsertBackup(stageFolder, fileName, blob, "application/pdf");
+  // Never PATCH a lesson by filename. An interrupted upload can be reused only after full readback.
+  const query = "name='" + ttDriveQueryValue(fileName) + "' and '" + ttDriveQueryValue(stageFolder) + "' in parents and trashed=false";
+  const found = await ttDriveRequest("files?q=" + encodeURIComponent(query) + "&spaces=drive&fields=nextPageToken,files(id,name,size,webViewLink)&pageSize=2");
+  if (!Array.isArray(found.files) || found.nextPageToken || found.files.length > 1) {
+    throw new Error("Could not identify a single lesson PDF in Drive. Existing copies were left intact.");
+  }
+  const file = found.files.length ? found.files[0] :
+    await ttDriveUploadMultipart({ name:fileName, parents:[stageFolder], mimeType:"application/pdf" }, blob);
+  if (!file?.id || Number(file.size) !== blob.size) throw new Error("Drive lesson PDF size or identity differs. Check the saved copies.");
   const response = await ttDriveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`, { headers: ttDriveHeaders() });
   if (!response.ok || await ttDocumentSha256Hex(new Uint8Array(await response.arrayBuffer())) !== await ttDocumentSha256Hex(bytes)) {
     throw new Error("Google Drive lesson PDF readback did not match the saved bytes.");
@@ -15841,14 +15855,14 @@ async function ttSaveDownloadedLessonPlanPdf(bytes, fileName) {
   const stage = "Downloaded";
   const groupFolder = ttLessonPlanGroupFolderName();
   const archiveIdentity = ttLessonPlanArchiveIdentity();
-  const archiveBaseName = String(fileName || "Teach Today Fillable Lesson Plan")
+  const archiveBaseName = String(fileName || "Teach Today Fillable Lesson Plan").replace(/ - D[0-9A-F]{10}-[0-9a-f]{24}\.pdf$/, "")
     .replace(/\.pdf$/i, "")
     .replace(/[^a-z0-9 ._()-]+/gi, "-")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 145) || "Teach Today Fillable Lesson Plan";
-  const archiveFileName = `${archiveBaseName} - ${archiveIdentity}.pdf`;
   const digest = await ttDocumentSha256Hex(bytes);
+  const archiveFileName = ttTaggedLessonFile(archiveBaseName + " - " + archiveIdentity + ".pdf", digest);
   const saved = [];
   const failures = [];
   try {
@@ -15908,10 +15922,11 @@ async function ttArchiveLessonPlanPdf(stage = "Planned", context = {}) {
   const skill = scopeMap.find((item) => item.id === lesson.substep) || activeStep(group);
   const savedDate = plan.savedAt ? new Date(plan.savedAt) : new Date();
   const pdfBytes = await ttBuildWilsonLessonPlanPdf(group, skill, lesson, plan, savedDate, {
-    fillable: true, fields: plan.lessonPlanVersions?.[stage.toLowerCase()]?.fields
+    fillable: true, fields: plan.lessonPlanVersions?.[stage.toLowerCase()]?.fields,
+    snapshotAt: plan.lessonPlanVersions?.[stage.toLowerCase()]?.savedAt
   });
   const digest = await ttDocumentSha256Hex(pdfBytes);
-  const fileName = ttLessonPlanArchiveFileName(group, lesson, plan, stage);
+  const fileName = ttLessonPlanArchiveFileName(group, lesson, plan, stage, digest);
   const groupFolder = ttLessonPlanGroupFolderName(group);
   const previous = plan.lessonPlanArchives?.[stage.toLowerCase()] || {};
   const results = { ...previous, attemptedAt: new Date().toISOString(), fileName, sha256: digest, errors: [] };
@@ -19315,11 +19330,40 @@ async function ttPrepareLessonBundleFiles(bytes, fileName, boundaries = [], maxB
   return parts.map((content, i) => ({ bytes: content, fileName: `${base} - part ${i + 1} of ${parts.length}.pdf` }));
 }
 
+// A local label for this installation, independent of accounts, hardware and backups.
+// The content suffix still distinguishes edits if two installations share a label.
+function ttLessonFileDeviceTag() {
+  if (ttLessonFileDeviceTag.current) return ttLessonFileDeviceTag.current;
+  const key = "teachToday.lessonFileDevice.v1";
+  let tag;
+  try { tag = localStorage.getItem(key); } catch { /* session-only below */ }
+  if (!/^D[0-9A-F]{10}$/.test(tag || "")) {
+    tag = "D" + ttLessonFileRandomHex(5).toUpperCase();
+    try { localStorage.setItem(key, tag); } catch { /* retain for this session */ }
+  }
+  ttLessonFileDeviceTag.current = tag;
+  return tag;
+}
+
+function ttLessonFileRandomHex(length) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function ttTaggedLessonFile(name, digest = "") {
+  const extension = /\.html$/i.test(name) ? ".html" : ".pdf";
+  const id = digest ? digest.slice(0, 24) : ttLessonFileRandomHex(12);
+  const suffix = " - " + ttLessonFileDeviceTag() + "-" + id + extension;
+  // Reserve space for a library item number or a split bundle part under Stage's 180-character cap.
+  const base = String(name).replace(/\.(pdf|html)$/i, "").replace(/ - D[0-9A-F]{10}-[0-9a-f]{24}$/, "")
+    .replace(/[^a-z0-9 ._()-]+/gi, "-").trim() || "Lesson";
+  const room = 154 - suffix.length;
+  return (base.length <= room ? base : base.slice(0, room - 43) + " - " + base.slice(-40)) + suffix;
+}
+
 function ttLessonBundleArchiveName(groupFolder, year, versions) {
   const clean = (value, length) => String(value || "").replace(/[^a-z0-9 ._()-]+/gi, "-").trim().slice(0, length);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const identity = crypto.randomUUID?.().slice(0, 8) || Math.random().toString(16).slice(2, 10);
-  return `${clean(year, 12)} - ${clean(groupFolder, 40)} - ${clean(versions, 10)} - ${stamp} - ${identity}.pdf`;
+  return ttTaggedLessonFile([clean(year, 12), clean(groupFolder, 40), clean(versions, 10), stamp].join(" - "));
 }
 
 function ttLessonBundleSaveStatus(archive) {
