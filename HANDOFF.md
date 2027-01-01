@@ -8,7 +8,7 @@
 ## Last Updated
 2026-12-29
 
-- Logos #33 | logos/folio-fallback from 6baacfa. scripts/valley-book-one lesson-port, CSS, pack and folio-check. Keep paper under artwork, decode embedded image data before display. Verified readable warm-up and story with artwork blocked at 1812 by 987. Next finish four-story checks and verify private release. Standalone rebuilt.
+- Logos #33 | logos/folio-fallback from 6baacfa. scripts/valley-book-one lesson-port, CSS, pack and folio-check. Permanent paper, decoded inline art. Owner v21 and offline updated. Four stories passed Chrome desktop and portrait, including desktop blocked art. First story rendered from authenticated site files in isolated Chrome with routed requests. Signed-out denied. Next check actual device login and Safari. V1 unchanged.
 
 - Logos #32 | logos/rowan-folio from 8180203. scripts/valley-book-one lesson-port, CSS, pack and folio-check. Private owner version 20 and standalone refreshed. Verified signed-out denial and authorized assets and lesson matches. Chrome folio and walkthrough checks passed including four stories, portrait layout, theme switching and offline images. Next verify on physical iPad. No changes to native source or V1.
 
