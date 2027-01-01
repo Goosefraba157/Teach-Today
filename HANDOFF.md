@@ -11,6 +11,8 @@ Original #44 original/planning-history from 9831425. AGENTS.md and scripts/plann
 
 2027-01-01
 
+- Logos #63 logos/device-lesson-files from 978d640. PR #64 now also checks tagged lesson PDFs in TeacherWebViewController.swift. 285 tests passed including Swift temporary-file retry and conflict checks on macOS. Writer type-checked with iOS 26.5 SDK. Isolated Chrome verified clean three-page form, changed copies and reload. No native install, migration or release. Next reconcile shared versions with Original, then verify Stage Files and connected Drive using fictional data.
+
 - Logos #63 logos/device-lesson-files from 978d640. Updated teach-today.js lesson file naming, Drive PDF writes, HTML/cache and tests/lesson-device-files.test.js. 284 Node tests passed with simulated storage and Drive. No deployment or migration. Next Original should reconcile versions with #59, #60 and #62, then verify fictional copies on physical Stage and Drive. One Stage device still assigns numbers.
 
 - Logos #51 logos/substep-brief from 31ddced. Added individual totals and page history above the trend in planner-sources, planner-evidence, CSS, HTML and cache. Tested with 280 Node checks plus isolated Chrome at three widths. No migration or deployment yet. Next verify Pages after publication. Keep the weekly details from #48 when reconciling versions.

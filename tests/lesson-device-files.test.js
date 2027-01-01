@@ -84,3 +84,39 @@ test("Drive retries verify an existing copy, never replace divergent or ambiguou
   await assert.rejects(save(),/single lesson/);
   assert.equal(uploads,1);
 });
+test("Apple document writer preserves external changes and accepts identical retries", {
+  skip:process.platform!=="darwin"
+},()=>{
+  const swift=require("node:fs").readFileSync("ios/TeachTodayStageProof/App/TeacherWebViewController.swift","utf8");
+  const fn=swift.slice(swift.indexOf("    private static func publishLessonCopy"),swift.indexOf("    private func performDocumentSave"));
+  const pattern=swift.match(/if fileName\.range\(of: (#".*?"#), options: .regularExpression/)[1];
+  const script=`
+    import Foundation
+    private enum BackupError: Error { case lessonConflict }
+    struct Fixture {
+      ${fn}
+      static func check() throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let stem="Lesson 17 - D0123456789-0123456789abcdef01234567"
+        for end in [".pdf"," - item 1.pdf"," - part 2 of 3.pdf"] {
+          precondition((stem + end).range(of: ${pattern},options:.regularExpression) != nil)
+        }
+        precondition("Charting.pdf".range(of: ${pattern},options:.regularExpression) == nil)
+        let file=folder.appendingPathComponent(stem + ".pdf")
+        let original=Data([1,2,3]), edited=Data([3,2,1])
+        try publishLessonCopy(original,to:file)
+        try publishLessonCopy(original,to:file)
+        try edited.write(to:file,options:.atomic)
+        do { try publishLessonCopy(original,to:file); fatalError("overwrote edit") }
+        catch BackupError.lessonConflict {}
+        let saved=try Data(contentsOf:file)
+        let filenames=try FileManager.default.contentsOfDirectory(atPath:folder.path)
+        precondition(saved==edited && filenames.count==1)
+      }
+    }
+    try Fixture.check()
+  `;
+  require("node:child_process").execFileSync("swift",["-"],{input:script,timeout:60000});
+});
