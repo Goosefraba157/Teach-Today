@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Combine identical missed-word examples, label passing transfer checks and retain the current-step count on a next-book preview. Verified the individual flow with fictional data.
+
 - Show taught lessons against the usual substep length. Use the same reading evidence for next-page, transfer and next-substep previews in Teach Today and Logos. Retain the original placement of earlier private files.
 
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.

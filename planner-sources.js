@@ -59,7 +59,7 @@
     return window.TTLogos.context(appState,group,name,result,window);
   }
   function logosSource(result) {
-    const step=result.targetStep, level=result.type, prior=priorSubstep(step);
+    const step=result.targetStep || result.step, level=result.type, prior=priorSubstep(step);
     const skill=scopeMap.find(s=>s.id===step);
     const lesson={substep:step,readerLevel:level,wordlistPageNumber:result.page};
     return window.TTLogos.plan(appState,group,name,result,window,{
@@ -90,7 +90,7 @@
   function seed(result, source, key) {
     const d = source.selection;
     // A previously delivered file without a target belongs to its original evidence substep.
-    const target = mode === "fig" ? d?.substep || result.step : result.targetStep;
+    const target = (mode === "fig" ? d?.substep : result.targetStep) || result.step;
     if (target !== result.step && target !== result.targetStep) throw Error("placement");
     const skill = scopeMap.find(s => s.id === target);
     if (!skill || !d || !pageList(skill,"wordlist",d.type).map(Number).includes(d.page)) throw Error("page");
@@ -327,8 +327,8 @@
       }
       const pace=document.createElement("small");
       const over=totals.lessons-active.minimum;
-      pace.textContent="Usually "+active.minimum+" lessons"+(over>0?" · "+over+" over · Review placement":"");
-      brief.append(pace);
+      pace.textContent="Usually "+active.minimum+" lessons"+(over>0?" · "+over+" over":"");
+      if(active.minimum) brief.append(pace);
       const pages=document.createElement("div");
       pages.textContent=totals.pages.length?"Charted   ·   "+totals.pages.join("   ·   "):"No recorded chartings yet";
       brief.append(pages);
@@ -393,9 +393,11 @@
       b.setAttribute("aria-label",b.title);
     }
     add(trend,"span","Real avg "+(m.average==null?"—":+m.average.toFixed(1)+"/15"));
-    add(trend,"span",m.level+" "+m.done+"/"+m.total+(m.n?" · N "+m.nDone+"/"+m.n:""),"src-coverage");
+    const transfer=m.canMove?"N passed":"N "+m.nDone+"/"+m.n;
+    add(trend,"span",m.level+" "+m.done+"/"+m.total+(m.n?" · "+transfer:""),"src-coverage");
     const improvement=m.rows.length>1&&m.rows.at(-1).correct===15&&m.proof.examples.length?"Latest 15/15 · earlier ":"";
-    add(panel,"div",[improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
+    const missing=m.rows.some(r=>r.correct<15)&&!m.proof.examples.length;
+    add(panel,"div",[missing?"Missed words unavailable":improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
     const details=add(panel,"details");
     add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
     if(mode==="fig" && m.choice && (m.choice.step!==ttPlannerDraft.substep ||

@@ -2,6 +2,50 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {calendar,analyze,proof}=require("../planner-evidence");
 const cal=require("../attendance-calendar");
+test("the proof strip groups identical misses while retaining other examples",()=>{
+  const x=proof([{wrongWords:["cats","hats"],wordlistPage:7},{wrongWords:["hats"],wordlistPage:7}]);
+  assert.deepEqual(x.examples,["hats (p. 7) ×2","cats (p. 7)"]);
+});
+const {planChart}=require("../planner-evidence");
+const page={t:Array(15),b:Array(15)};
+const routeBank={"1.6":{AB:{93:page,94:page,95:page},N:{100:page,101:page}},
+  "2.1":{AB:{2:page},N:{3:page}},"2.2":{AB:{6:page}},"2.3":{A:{8:page}}};
+const check=(wordlistPage,correct=12,level="AB",substep="1.6")=>({substep,level,wordlistPage,correct,chartHalf:"bottom"});
+test("a repeat adds a lesson but does not replace a missing real page, and only one passing N is needed",()=>{
+  const rows=[check(93),check(94,14),check(94,14)];
+  const plan=()=>planChart(rows,"1.6",routeBank);
+  assert.deepEqual([plan().rows.length,plan().done.length,plan().min,plan().choice.page],[3,2,4,95]);
+  rows.push(check(95));
+  assert.equal(plan().choice.page,100);
+  rows.push(check(100,12,"N"));
+  assert.deepEqual(plan().choice,{step:"2.1",page:2,half:"bottom",type:"AB"});
+  rows.at(-1).correct=11;
+  assert.equal(plan().choice.page,101);
+  assert.match(plan().action,/Teacher review/);
+});
+test("an early N does not bypass coverage and a weak real average does not advance",()=>{
+  const rows=[check(93,9),check(94,14),check(100,15,"N")];
+  const plan=()=>planChart(rows,"1.6",routeBank);
+  assert.equal(plan().choice.page,95);
+  rows.push(check(95,10),check(101,13,"N"));
+  assert.equal(plan().choice.type,"AB");
+  assert.equal(plan().canMove,false);
+});
+test("a one-page step uses the other half before transfer and respects the normal three checks",()=>{
+  const rows=[check(2,15,"AB","2.1")];
+  const plan=()=>planChart(rows,"2.1",routeBank);
+  assert.equal(plan().choice.half,"top");
+  rows.push({...rows[0],chartHalf:"top"});
+  assert.equal(plan().choice.type,"N");
+  rows.push(check(3,12,"N","2.1"));
+  assert.equal(plan().choice.step,"2.2");
+});
+test("no transfer bank requires no N, and the end of the index never invents a substep",()=>{
+  const rows=Array(3).fill(check(6,12,"AB","2.2"));
+  assert.equal(planChart(rows,"2.2",routeBank).choice.step,"2.3");
+  const end=Array(3).fill(check(8,12,"A","2.3"));
+  assert.equal(planChart(end,"2.3",routeBank).choice,null);
+});
 function setup(){
   const group={id:"group",schoolYearId:"2026-2027",history:[]};
   const state={groups:[group],masterRecords:[]};

@@ -102,8 +102,13 @@
     }
     const top=[...buckets.values()].filter(x=>x.errors.length>=2).sort((a,b)=>b.errors.length-a.errors.length)[0];
     const examples=(top?.errors||misses).slice().reverse().sort((a,b)=>Number(Boolean(b.said))-Number(Boolean(a.said)));
+    const labels=new Map();
+    for(const x of examples){
+      const label=x.word+(x.said?" → "+x.said:"")+" (p. "+x.r.wordlistPage+")";
+      labels.set(label,(labels.get(label)||0)+1);
+    }
     return {pattern:top?top.label+" · "+top.errors.length+(top.complete?" of "+top.n:"")+" missed":misses.length?"Recorded misses":"No misses recorded",
-      examples:examples.slice(0,3).map(x=>x.word+(x.said?" → "+x.said:"")+" (p. "+x.r.wordlistPage+")")};
+      examples:[...labels].slice(0,3).map(([label,n])=>label+(n>1?" ×"+n:""))};
   }
   function pageLoad(bank,s) {
     const pages=k=>Object.keys(bank[s]?.[k]||{}).filter(p=>{
@@ -125,7 +130,7 @@
     const covered=real.length>0&&done.length===real.length;
     const transfer=n.length===0 || (last.level==="N"&&nDone.includes(String(last.wordlistPage))&&last.correct>=12);
     const canMove=covered&&pass&&transfer&&rows.length>=3&&last.correct>0;
-    const needsReview=!canMove&&rows.length>=min;
+    const needsReview=!canMove&&rows.length>=min&&(!pass||last.correct<12);
     const need=real.length-done.length+Number(n.length>0&&(!transfer||!covered||!pass));
     const remaining=canMove?0:Math.max(1,3-rows.length,need,Number(!pass)+Number(!transfer));
     const extra=canMove?0:Math.max(remaining+(pass&&last.correct>=12?0:1),need+Math.max(0,n.length-nDone.length-1));

@@ -14,6 +14,10 @@
     const rows = all.filter(r => r.groupId === group.id);
     const last = rows.at(-1);
     if (!last || !indexes.readerChartIndex?.[last.substep]?.[last.level]?.[last.wordlistPage]) return null;
+    // Never fall back to an older supported chart after a newer unsupported assessment.
+    if ((state.masterRecords || []).some(r => matches(r) && r.groupId === group.id && !r.historicalBaseline &&
+        r.total === 15 && Number.isInteger(r.correct) && r.correct >= 0 && r.correct <= 15 &&
+        !["A","AB","N"].includes(r.level) && Date.parse(r.date) >= Date.parse(last.date))) return null;
     const decision = api.planChart(all,last.substep,indexes.readerChartIndex);
     if (!decision) return null;
     const {average,choice,canMove} = decision;
@@ -33,12 +37,12 @@
       average >= 12 || last.correct >= 12 ? "Review earlier misses briefly, then check the suggested page." :
       "Practice the missed patterns before checking accuracy again.";
     const entry = bank[type][page];
-    const review = [...new Set(rows.slice().reverse().filter(r => r.level !== "N")
-      .flatMap(r => r.wrongWords || []).filter(w => typeof w === "string"))].slice(0,6);
-    const dict = indexes.teachTodayDictationWordIndex?.substeps || {};
-    const prior = rows.slice().reverse().find(r => r.substep !== step)?.substep;
     const check = entry[half === "top" ? "t" : "b"] || [];
     if (check.length !== 15) return null;
+    const review = [...new Set(rows.slice().reverse().filter(r => r.level !== "N")
+      .flatMap(r => r.wrongWords || []).filter(w => typeof w === "string" && !check.includes(w)))].slice(0,6);
+    const dict = indexes.teachTodayDictationWordIndex?.substeps || {};
+    const prior = rows.slice().reverse().find(r => r.substep !== step)?.substep;
     const pool = (dict[step]?.r || []).filter(w => !check.includes(w) && !review.includes(w));
     const recent = new Set(assessments.flatMap(r => r.categories?.["5 real words"] || []));
     const unused = words => words.filter(w => !recent.has(w) && !review.includes(w) && !check.includes(w));

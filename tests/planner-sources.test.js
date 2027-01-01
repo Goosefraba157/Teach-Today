@@ -24,6 +24,12 @@ test("import cannot supply a plan ID, active student or official number", () => 
   assert.equal(read().savedPlanId,undefined);
   assert.equal(read().studentId,undefined);
   assert.equal(read().lessonNumber,undefined);
+  assert.equal(read().substep,undefined);
+  file.customize.substep="3.1";
+  assert.equal(read().substep,"3.1");
+  file.customize.substep="../other";
+  assert.throws(read,/format/);
+  delete file.customize.substep;
   file.customize.picks.savedPlanId=["bad"];
   assert.throws(read,/format/);
   delete file.customize.picks.savedPlanId;
