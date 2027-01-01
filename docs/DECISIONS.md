@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Logos is an optional, local individual source. Keep the manual default, Mr. Fig delivery and explicit start. Treat repeated written patterns as probes for teacher review. Never count generated suggestions as assessed work.
+
 - Home opens on My Lesson. A student shortcut previews the available Mr. Fig selection first, otherwise Teach Today. Within an individual source, keep that source when switching students. Only explicit start can allocate a number.
 
 ## Active version

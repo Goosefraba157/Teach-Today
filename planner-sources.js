@@ -51,11 +51,29 @@
         r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct))) return null;
     return result;
   };
+  function contextFor(result) {
+    if (mode !== "logos") return api.evidenceKey(appState,group,name,result);
+    const h=window.TTLogos.history(appState,group,name,window);
+    return JSON.stringify([group.substep,result.key,h?.rows.map(r=>[r.groupId,r.planId,r.lessonId,
+      r.date,r.substep,r.level,r.wordlistPage,r.chartHalf,r.correct,r.wordRecords]),h?.dict]);
+  }
+  function logosSource(result) {
+    const step=result.step, level=result.type, prior=priorSubstep(step);
+    const skill=scopeMap.find(s=>s.id===step);
+    const lesson={substep:step,readerLevel:level,wordlistPageNumber:result.page};
+    return window.TTLogos.plan(appState,group,name,result,window,{
+      real:ttDictationBookWordsFor(step,level,"real"), nonsense:ttDictationBookNonsensePool(step),
+      review:readerWordsFromSubstep(prior,level), reviewSpell:ttDictationBookReviewWordPool([prior],level),
+      vowels:vowelSoundList(step),consonants:consonantSoundList(step),welded:ttKnownWeldedValues(step),
+      elements:wordElementList(step),sentences:currentDictationSentencesForLesson(lesson,skill,group),
+      pages:pageList(skill,"sentences",level).map(Number)
+    });
+  }
   function valid(item) {
     if (!item || group !== ttPlannerGroup() || group.schoolYearId !== appState.activeSchoolYearId ||
         group.studentIds?.[name] !== item.studentId || item.number !== nextNumber(group)) return false;
     const result = evidence();
-    return result && item.evidence === api.evidenceKey(appState,group,name,result);
+    return result && item.evidence === contextFor(result);
   }
   function remember() {
     if (selected()) Object.assign(store().get(active.key),capture());
@@ -84,7 +102,7 @@
     const review = ttDefaultSectionReviewSubsteps(skill,d.type);
     for (const section of ["section2","section2B","section3","section7"]) review[section]=[priorSubstep(skill.id)];
     const picks = ttClone(d.picks);
-    for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
+    if (mode !== "logos") for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
     const state = {draft,picks,review,pools:{},filters:{},order:[],chart:{key:"",page:0},notice:"",
       slots:d.slots.length === 5 ? ttClone(d.slots) : [],
       manualSounds:Boolean(picks.dictationSounds && picks.dictationElements)};
@@ -108,9 +126,10 @@
         const result = evidence();
         if (!result) message = "No linked 15-word chart for this student yet.";
         else {
-          const context = api.evidenceKey(appState,group,name,result);
-          const source = mode === "fig" ? api.get(appState,context) : result;
-          if (!source) message = "No matching lesson yet. Open a Mr. Fig file or check Drive.";
+          const context = contextFor(result);
+          const source = mode === "fig" ? api.get(appState,context) : mode === "logos" ? logosSource(result) : result;
+          if (!source && mode === "logos") message = "Check linked records and the available dictation bank before planning.";
+          else if (!source) message = "No matching lesson yet. Open a Mr. Fig file or check Drive.";
           else if (!source.selection) message = "This file has notes only. Open a Customize lesson file.";
           else {
             const number = nextNumber(group);
@@ -135,7 +154,8 @@
   host.innerHTML = `<div class="src-layout"><div role="group" aria-label="Lesson source" class="src-buttons">
     <button type="button" data-source="manual">My Lesson</button>
     <button type="button" data-source="app">Teach Today</button>
-    <button type="button" data-source="fig">Mr. Fig</button></div>
+    <button type="button" data-source="fig">Mr. Fig</button>
+    <button type="button" data-source="logos">Logos Recommended Lessons</button></div>
 
     <div class="src-import"><button type="button" id="ttSourceSync" aria-label="Refresh Drive lessons" title="Refresh Drive lessons">↻</button><button id="ttSourceNew" type="button" hidden>Load Drive version</button>
     <label class="src-load">Open lesson file<input type="file" accept=".json,application/json"></label></div></div>
@@ -231,6 +251,7 @@
     input.disabled = !name;
     info.replaceChildren();
     info.hidden = !individual;
+    $("#ttSourceNotes summary").textContent = mode === "logos" ? "Logos • Original recommendations by section" : "Teaching notes";
     $("#ttSourceNotes").hidden = !active?.notes;
     $("ol").replaceChildren();
     if (!individual) return;

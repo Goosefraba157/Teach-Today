@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added a separate teacher-selected Logos preview with linked reading and spelling probes and section suggestions.
+
 - Added versioned private draft preflight, per-student PDF scoping and detection of notes-only revisions.
 
 - Added compact decoding evidence and calendar-aware guidance to individual previews.
