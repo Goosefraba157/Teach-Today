@@ -30,3 +30,13 @@
 #ttSources .src-key{color:#10675f;font-size:12px;margin-inline:4px}
 #ttSources .src-key::before,#ttSources .src-student button[data-ready]::before{content:"";display:inline-block;width:7px;height:7px;background:#149078;border-radius:50%;margin-right:6px;vertical-align:middle}
 #ttSources .src-student button[aria-pressed=true]::before{background:white}
+#ttSources .src-evidence{background:#fff;border:1px solid #cbe6e1;border-radius:10px;padding:8px 11px;display:grid;gap:4px;font-size:13px;overflow-wrap:anywhere}
+#ttSources .src-trend,#ttSources .src-bars{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#ttSources .src-bars{gap:3px}
+#ttSources .src-bars span{background:linear-gradient(to top,#d4efe6 var(--fill),#eff4f6 var(--fill));border-bottom:3px solid #137267;text-align:center;width:28px;line-height:23px;font-weight:700;border-radius:5px 5px 2px 2px}
+#ttSources .src-bars [data-met=false]{background:linear-gradient(to top,#ffebce var(--fill),#eff4f6 var(--fill));border-color:#b56b12}
+#ttSources .src-coverage{margin-inline-start:auto;font-weight:650}
+#ttSources .src-evidence details{margin:0;font-size:13px}
+#ttSources .src-evidence details div{margin:5px 0;color:#42576a}
+#ttSources .src-evidence summary{color:#08695f;cursor:pointer;padding:4px 0;font-weight:700}
+#ttSources .src-goal{border-top:1px solid #e1edea;padding-top:5px;color:#314d66;font-size:12px}

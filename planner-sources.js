@@ -60,6 +60,10 @@
   function remember() {
     if (selected()) Object.assign(store().get(active.key),capture());
   }
+  function nextDate() {
+    const start=ttSuggestedLessonStartDate(group);
+    return window.TTPlannerEvidence?.calendar(appState,group,start,window.TeachTodayAttendanceCalendar)?.next || start;
+  }
   function seed(result, source, key) {
     const d = source.selection;
     const skill = scopeMap.find(s => s.id === result.step);
@@ -75,7 +79,7 @@
       passageId:passage?.id || "",passageApproach:group.section9Story?.approach || "comprehension-sos",
       lessonType:manual.draft.lessonType || ttPreferredLessonType(group),
       flashSections:[...(manual.draft.flashSections || ["1","2","3","5"])],
-      reviewSubsteps:[priorSubstep(skill.id)], scheduledDate:ttSuggestedLessonStartDate(group),
+      reviewSubsteps:[priorSubstep(skill.id)], scheduledDate:nextDate(),
       sentenceSelectionMode:"teacher-selected", individualSource:mode };
     const review = ttDefaultSectionReviewSubsteps(skill,d.type);
     for (const section of ["section2","section2B","section3","section7"]) review[section]=[priorSubstep(skill.id)];
@@ -112,7 +116,7 @@
             const number = nextNumber(group);
             const key = JSON.stringify([mode,number,context]);
             const state = (!reset && store().get(key)) || seed(result,source,key);
-            state.source ||= {original:JSON.stringify(source.selection),reason:source.reason,notes:source.values,
+            state.source ||= {original:JSON.stringify([source.selection,source.reason,source.values]),reason:source.reason,notes:source.values,
               half:source.selection.half,page:source.selection.page};
             active = {draft:state.draft,key,number,evidence:context,studentId:group.studentIds[name],...state.source};
             restore(state);
@@ -136,7 +140,7 @@
     <div class="src-import"><button type="button" id="ttSourceSync" aria-label="Refresh Drive lessons" title="Refresh Drive lessons">↻</button><button id="ttSourceNew" type="button" hidden>Load Drive version</button>
     <label class="src-load">Open lesson file<input type="file" accept=".json,application/json"></label></div></div>
     <div class="src-student" role="group" aria-label="Individual lesson previews"></div>
-    <small id="ttSourceStatus" role="status" hidden></small><div class="src-info" role="status"></div><details><summary>Teaching notes</summary><ol></ol></details>`;
+    <small id="ttSourceStatus" role="status" hidden></small><div class="src-info" role="status"></div><details id="ttSourceNotes"><summary>Teaching notes</summary><ol></ol></details>`;
   const $ = selector => host.querySelector(selector);
   const students = $(".src-student");
   const input = $('input[type="file"]');
@@ -193,7 +197,7 @@
     newer.hidden = true;
     if (!active || !valid(active)) return;
     const incoming = api.incoming(appState,active.evidence);
-    if (incoming?.selection && JSON.stringify(incoming.selection) !== active.original) {
+    if (incoming?.selection && JSON.stringify([incoming.selection,incoming.reason,incoming.values]) !== active.original) {
       newer.hidden = false;
       driveStatus.textContent += " A different lesson is available. Your edits are still here.";
     }
@@ -227,7 +231,7 @@
     input.disabled = !name;
     info.replaceChildren();
     info.hidden = !individual;
-    $("details").hidden = !active?.notes;
+    $("#ttSourceNotes").hidden = !active?.notes;
     $("ol").replaceChildren();
     if (!individual) return;
     if (!active) {
@@ -250,13 +254,18 @@
     date.value = ttPlannerDraft.scheduledDate;
     date.onchange = () => {
       if (!selected() || ttPlannerActionPending) return;
-      ttPlannerDraft.scheduledDate = date.value || ttSuggestedLessonStartDate(group);
+      ttPlannerDraft.scheduledDate = date.value || nextDate();
       draw(open);
     };
     const line = document.createElement("div");
     line.className = "src-date";
     line.append(heading,date);
     info.append(line,document.createTextNode(active.reason));
+    try {
+      const model=window.TTPlannerEvidence?.analyze(appState,group,active.studentId,ttPlannerDraft.substep,
+        window.readerChartIndex,ttTodayKey(),window.TeachTodayAttendanceCalendar);
+      if(model) renderEvidence(model);
+    } catch { /* Optional evidence must never interrupt the original editor. */ }
     const hint = document.createElement("small");
     hint.textContent = (open ? "Lesson "+ttPlanLessonNumber(open,open.lessons[0],group)+" is still open. Finish it before starting this draft. " : "")+
       "Proposed group number. Edits stay in this session until reload.";
@@ -267,6 +276,46 @@
       const li = document.createElement("li");
       li.textContent = note;
       $("ol").append(li);
+    }
+  }
+  function renderEvidence(m) {
+    function add(parent,tag,content,style) {
+      const e=document.createElement(tag);
+      if(style)e.className=style;
+      if(content)e.textContent=content;
+      parent.append(e);
+      return e;
+    }
+    const panel=add(info,"div","","src-evidence");
+    const trend=add(panel,"div","","src-trend");
+    add(trend,"b","Decoding");
+    const strip=add(trend,"span","","src-bars");
+    for(const r of m.rows.slice(-5)){
+      const b=add(strip,"span",String(r.correct));
+      b.style.setProperty("--fill",100*r.correct/15+"%");
+      b.dataset.met=String(r.correct>=12);
+      b.title=r.date.slice(0,10)+" · "+r.level+" p. "+r.wordlistPage+" · "+r.correct+"/15";
+      b.setAttribute("aria-label",b.title);
+    }
+    add(trend,"span","AB avg "+(m.average==null?"—":+m.average.toFixed(1)+"/15"));
+    add(trend,"span","AB "+m.done+"/"+m.total+" · N "+m.nDone+"/"+m.n,"src-coverage");
+    const improvement=m.rows.length>1&&m.rows.at(-1).correct===15&&m.proof.examples.length?"Latest 15/15 · earlier ":"";
+    add(panel,"div",[improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
+    const details=add(panel,"details");
+    add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
+    add(panel,"div",m.projection+" · "+m.pace,"src-goal");
+    add(details,"div",m.counts+" · "+m.rows.length+" charted in this substep");
+    add(details,"div",m.stats);
+    add(details,"div",m.baseline);
+    if(m.previousEstimate) add(details,"div","At the earlier average, roughly "+m.previousEstimate+" lessons to the goal. This comparison may omit uncharted work or leave pages uncovered.");
+    add(details,"div","Keep time pressure separate from accuracy. If the next check is below 12, review the misses before a teacher decision.");
+    add(details,"div","One latest score per linked lesson. Full = chart + assessed real-word spelling. Use 12/15 AB average, finish AB and pass one available N check. Allow three lessons unless you decide otherwise. Extra N pages are for retries.");
+    add(details,"div","Two books from the first chart this year. The estimate uses one lesson per AB page plus one available N check, minimum three per substep. Earlier averages reflect charted lessons only.");
+    if(m.dates) add(details,"div","Dallas ISD traditional · Mon–Thu through May 26 · "+m.dates.blocked+" days held out for breaks, weather reserves or recorded closures. Campus testing must be marked in Attendance.");
+    for(const r of m.rows.slice(-5).reverse()){
+      const e=window.TTPlannerEvidence.proof([r]);
+      add(details,"div",r.date.slice(0,10)+" · "+r.level+" p. "+r.wordlistPage+" "+(r.chartHalf||"")+" · "+
+        (r.first!==r.correct?r.first+" → ":"")+r.correct+"/15 · "+(e.examples.join(", ")||(r.correct===15?"No misses":"Response unavailable")));
     }
   }
   function render(current,open,editing) {
