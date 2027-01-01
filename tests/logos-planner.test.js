@@ -98,7 +98,7 @@ test("Customize switches learners, restores edits and rejects changed evidence",
     ttRenderHomeModePicker(){},ttRenderPlannerPanel:()=>render(),ttSuggestedLessonStartDate:()=>"2026-11-03",
     ttLessonDate:String,ttDateFromKey:String,ttLessonStartDateWarnings:()=>[],ttDefaultSectionReviewSubsteps:()=>({}),
     ttDefaultPassageFor:()=>null,pageList:()=>[2],priorSubstep:s=>s,ttDictationBookWordsFor:()=>index.teachTodayDictationWordIndex.substeps["2.1"].r,
-    window:{...index,TTLogos:logos,TTRecommendations:{native:()=>false,recommend:()=>base,get:()=>null,evidenceKey:()=>"key"}}
+    window:{...index,TTLogos:logos,TTRecommendations:{native:()=>false,logosChartBase:()=>base,recommend:()=>null,get:()=>null,evidenceKey:()=>"key"}}
   };
   for (const fn of ["ttDictationBookNonsensePool","readerWordsFromSubstep","ttDictationBookReviewWordPool",
     "vowelSoundList","consonantSoundList","ttKnownWeldedValues","wordElementList","currentDictationSentencesForLesson",
@@ -140,6 +140,17 @@ test("assessed spelling survives missing chart without counting another reading 
   assert.equal(h.dict.length,2);
   group.history[1].status="Test";
   assert.equal(logos.history(state,group,"Test",index).dict.length,1);
+});
+test("published Logos notes still match without Teach Today placement or a Fig draft",async()=>{
+  const {group,state}=fixture();
+  for(const r of state.masterRecords) r.wordlistPage=2;
+  const idx={...index,TTPlannerEvidence:{...evidence,planChart:()=>assert.fail("unexpected automatic chart")}};
+  const base=require("../recommended-next").logosChartBase(state,group,"Test",idx);
+  const expected={step:"2.1",date:"2026-11-02",score:14,key:JSON.stringify(["y","g","s","p2","2026-11-02",14,true]),
+    selection:{page:2,type:"AB",sentence:null,half:"bottom",picks:{section2Current:["ignored"]},slots:[]}};
+  const pools={passages:[{id:"a",title:"Sample",level:"AB",substep:"2.1",readerPageStart:4}]};
+  const tagFor=b=>logos.tag(logos.context(state,group,"Test",b,idx),logos.plan(state,group,"Test",b,idx,pools).selection);
+  assert.equal(await tagFor(base),await tagFor(expected));
 });
 test("private journal notes require exact learner, evidence and selections",async()=>{
   const {group,state,base,run}=fixture();

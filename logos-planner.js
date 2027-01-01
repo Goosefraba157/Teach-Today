@@ -112,9 +112,9 @@
   }
   function plan(state,group,name,base,index,pools={},h=history(state,group,name,index)) {
     if (!h || !base) return null;
-    const {targetStep:step=base.step,selection:d}=base;
+    const {step,selection:d}=base;
     const last=h.rows.filter(r=>r.groupId===group.id).at(-1);
-    if (!last || last.substep!==base.step || last.date!==base.date || last.correct!==base.score) return null;
+    if (!last || last.substep!==step || last.date!==base.date || last.correct!==base.score) return null;
     const participation=last.correct===0;
     const ambiguous=h.rows.slice(-3).some(r=>(r.wordRecords||[]).some(w=>w.section===r.chartHalf &&
       w.correct===false && clean(w.said) && clean(w.word)===clean(w.said)));
@@ -224,7 +224,7 @@
     const show=items=>items.join(", ") || "prior review only";
     const transfer=h.rows.filter(r=>r.level==="N"&&r.substep===step).at(-1);
     const warning=[
-      group.substep!==last.substep && "Confirm placement: last chart "+last.substep+", group "+group.substep+".",
+      group.substep!==step && "Confirm placement: last chart "+step+", group "+group.substep+".",
       participation && "Check participation before interpreting zero. Start with a familiar item and stop if no independent attempt.",
       ambiguous && "Verify a response that matches the target but was marked incorrect.",
       !candidates.length && "Both halves share the scored words. Use prior review only for building. This chart is a repeat.",

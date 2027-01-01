@@ -50,16 +50,15 @@
         r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct));
   };
   const evidence = () => {
-    const result = api.recommend(appState,group,name,window);
-    if (mode !== "logos" && awaitingChart()) return null;
-    return result;
+    if(mode==="logos") return api.logosChartBase(appState,group,name,window);
+    return awaitingChart() ? null : api.recommend(appState,group,name,window);
   };
   function contextFor(result) {
     if (mode !== "logos") return api.evidenceKey(appState,group,name,result);
     return window.TTLogos.context(appState,group,name,result,window);
   }
   function logosSource(result) {
-    const step=result.targetStep || result.step, level=result.type, prior=priorSubstep(step);
+    const step=result.step, level=result.type, prior=priorSubstep(step);
     const skill=scopeMap.find(s=>s.id===step);
     const lesson={substep:step,readerLevel:level,wordlistPageNumber:result.page};
     return window.TTLogos.plan(appState,group,name,result,window,{
@@ -203,7 +202,7 @@
         ? label+" ("+(i+1)+")" : label;
       button.setAttribute("aria-pressed",String(mode !== "manual" && name === student));
       try {
-        const result = api.recommend(appState,group,student,window);
+        const result = mode!=="logos" && api.recommend(appState,group,student,window);
         if (result && api.get(appState,api.evidenceKey(appState,group,student,result))?.selection) {
           button.dataset.ready = "true";
           button.title = "Mr. Fig lesson available";
@@ -337,7 +336,7 @@
     info.append(document.createTextNode(active.reason));
     if(mode==="logos"){
       const note=document.createElement("div"),batch=batches.get(appState),item=active;
-      note.textContent="Local Logos draft · Open the private JSON from Drive for journal notes.";
+      note.textContent="App-generated Logos preview · Open a private Logos file for matching notes.";
       info.append(note);
       if(batch){
         const selection=JSON.parse(item.original)[0];
@@ -346,7 +345,7 @@
           if(active!==item || !note.isConnected || !valid(item)) return;
           const match=batch.get(tag);
           note.textContent=match && match.selection===JSON.stringify(selection)
-            ? "Private draft · "+match.note
+            ? "Logos notes on this app preview · "+match.note
             : "No matching private notes for this version. Showing the current local draft.";
         }).catch(()=>{note.textContent="Could not verify private notes. Local draft only.";});
       }
@@ -399,7 +398,8 @@
     const missing=m.rows.some(r=>r.correct<15)&&!m.proof.examples.length;
     add(panel,"div",[missing?"Missed words unavailable":improvement+m.proof.pattern,...m.proof.examples.slice(0,2)].join("   ·   "),"src-proof");
     const details=add(panel,"details");
-    add(details,"summary",[m.action,m.estimate,m.timing].filter(Boolean).join(" · "));
+    const pacing=[m.action,m.estimate,m.timing].filter(Boolean).join(" · ");
+    add(details,"summary",mode==="app"?pacing:"Teach Today pacing · "+pacing);
     if(mode==="fig" && m.choice && (m.choice.step!==ttPlannerDraft.substep ||
       m.choice.page!==Number(ttPlannerDraft.wordlist) || m.choice.type!==ttPlannerDraft.level || m.choice.half!==active.half)){
       add(panel,"div","This draft differs from the pacing suggestion. Tap Teach Today to preview the suggested chart.","src-proof");

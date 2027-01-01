@@ -1,6 +1,46 @@
 // The pilot reads evidence only. Its editor never enters the official planner.
 (() => {
   "use strict";
+  // Preserve the published chart inputs for the local Logos planner. Its private
+  // review files match the exact resulting selection, including field order.
+  // Do not send Teach Today or Mr. Fig choices to this source.
+  function logosChartBase(state,group,student,indexes) {
+    const id=group.studentIds?.[student];
+    if(!id || !group.id || !group.students.includes(student)) return null;
+    const rows=indexes.TTPlannerEvidence.linked(state,group,id).filter(r=>r.groupId===group.id);
+    const last=rows.at(-1);
+    if(!last) return null;
+    if((state.masterRecords||[]).some(r=>r.studentId===id && r.schoolYearId===group.schoolYearId &&
+      r.groupId===group.id && !r.historicalBaseline && r.total===15 && Number.isInteger(r.correct) &&
+      !["A","AB","N"].includes(r.level) && Date.parse(r.date)>=Date.parse(last.date) &&
+      group.history?.some(p=>p.id===r.planId&&!p.excludedFromLessonSequence&&p.status!=="Test"&&
+        p.lessons?.some(l=>l.id===r.lessonId&&(!l.individualStudentId||l.individualStudentId===id))))) return null;
+    const step=last.substep,bank=indexes.readerChartIndex?.[step];
+    if(!bank?.[last.level]?.[last.wordlistPage]) return null;
+    const level=last.level==="N" ? (bank.AB ? "AB" : "A") : last.level;
+    const pages=k=>Object.keys(bank[k]||{}).map(Number).sort((a,b)=>a-b);
+    const here=rows.filter(r=>r.substep===step);
+    const attempts=[...new Map(here.filter(r=>r.level===level).map(r=>[r.planId,r])).values()];
+    const ready=attempts.length>0 && attempts.reduce((n,r)=>n+r.correct,0)>=12*attempts.length;
+    const unused=pages(level).filter(p=>!attempts.some(r=>Number(r.wordlistPage)===p));
+    let page=Number(last.wordlistPage),type=last.level;
+    if(type==="N") page=pages("N").find(p=>p>page)||page;
+    else if(last.correct>=12 || ready){
+      if(unused.length) page=unused.find(p=>p>page)||unused[0];
+      else if(ready && new Set(here.map(r=>r.planId)).size>=2 && pages("N").length){
+        type="N";page=pages("N")[0];
+      }
+    }
+    const half=page===Number(last.wordlistPage)&&type===last.level&&last.chartHalf==="bottom"?"top":"bottom";
+    if(bank[type][page][half[0]]?.length!==15)return null;
+    const sentences=indexes.readerSentenceIndex?.[step]?.[level]||{};
+    const suggested=indexes.TeachTodayEnhancedPlanning?.findSentenceRecommendation?.(step,level,page)?.p;
+    const sentence=Number(sentences[suggested]?suggested:Object.keys(sentences)[0])||null;
+    // The published selection serializes picks and slots before passage. Logos fills both.
+    return {step,page,type,score:last.correct,date:last.date,selection:{page,type,sentence,half,picks:{},slots:[]},
+      minimum:indexes.TTPlannerEvidence.pageLoad(indexes.readerChartIndex,step).min,
+      key:JSON.stringify([group.schoolYearId,group.id,id,last.planId,last.date,last.correct,last.full])};
+  }
   function recommend(state, group, student, indexes) {
     const id = group.studentIds?.[student];
     if (!id || !group.id || !group.students.includes(student)) return null;
@@ -215,7 +255,7 @@
   }
 
   if (typeof document === "undefined") {
-    module.exports = Object.assign(recommend,{evidenceTag,readFig,readInbox,matchInbox});
+    module.exports = Object.assign(recommend,{logosChartBase,evidenceTag,readFig,readInbox,matchInbox});
     return;
   }
   const library = document.getElementById("ttHomeLessonLibrary");
@@ -259,7 +299,7 @@
 
   const drafts = new WeakMap();
   window.TTRecommendations = {
-    recommend, evidenceKey, native, refresh, status:()=>status,
+    recommend, logosChartBase, evidenceKey, native, refresh, status:()=>status,
     incoming(state,key) { return state === lastState && ready.get("fig/"+key); },
     useIncoming(state,key) {
       if (!this.incoming(state,key)?.selection) return false;

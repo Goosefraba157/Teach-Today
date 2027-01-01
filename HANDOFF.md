@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #53 original/chart-progression from 978d640, PR #54. Supersedes the shared-choice approach below. Restored logos-planner.js to main. Separated existing Logos chart inputs from Teach Today advancement and Mr. Fig in recommended-next and planner-sources. Updated evidence, cache, HTML, history workflow, AGENTS and docs. 294 Node checks and isolated Chrome passed including distinct previews, stale file handling, cancel and individual start. No release, records, permissions or private files changed. Next review revised PR and publication scope. Keep #50 journal comparisons scoped to Fig. Separate draft retention still needed.
+
 Original #53 original/chart-progression from 978d640. #52 verified live. Aligned preview and evidence in planner-evidence, recommended-next, planner-sources, logos-planner, offline PDF/history tools, V1 HTML/cache, tests and docs. 293 Node checks passed. Isolated Chrome verified AB, N and next-book proposals, legacy and targeted private formats with fictional files, all indexed AB/N page options, cancellation and individual start with manual and group placement preserved. No release or record changes. Next confirm publication scope, recheck main and verify hosted assets after merging. Retain these versions when reconciling #50. Physical Stage check pending.
 
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.

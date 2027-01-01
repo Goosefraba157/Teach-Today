@@ -180,7 +180,7 @@ const APP_SHELL = [
   "./TeachToday.html",
   "./planner-evidence.js?v=3",
   "./recommended-next.js?v=6",
-  "./logos-planner.js?v=4",
+  "./logos-planner.js?v=3",
   "./planner-sources.js?v=9",
   "./planner-sources.css?v=4",
   "./teach-today.js?v=20270101-evidence-1",

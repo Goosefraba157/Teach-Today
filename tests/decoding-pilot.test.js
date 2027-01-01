@@ -15,6 +15,10 @@ test("a passing transfer previews the next book without changing the evidence, l
     level:i===2?"N":"AB",wordlistPage:page,correct:12,wrongWords:["target"],date:"2026-11-0"+(i+1)}))};
   const before=JSON.stringify(state);
   const result=recommend(state,g,"Example",idx);
+  const independent=recommend.logosChartBase(state,g,"Example",{...idx,TTPlannerEvidence:require("../planner-evidence")});
+  assert.deepEqual([independent.step,independent.type,independent.page],["2.5","N",5]);
+  assert.equal(independent.targetStep,undefined);
+  assert.deepEqual(independent.selection.picks,{});
   assert.deepEqual([result.step,result.targetStep,result.page,result.type,result.selection.half,result.encoded],["2.5","3.1",7,"AB","top",false]);
   assert.equal(result.selection.picks.section2Review.includes("target"),false);
   assert.equal(JSON.stringify(state),before);

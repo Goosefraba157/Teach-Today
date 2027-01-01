@@ -118,7 +118,7 @@
     const real=ab.length?ab:pages("A");
     return {level,real,n,min:Math.max(3,real.length+Number(n.length>0)),max:Math.max(3,real.length+n.length)};
   }
-  // Use exactly the same linked checks for the brief and both local preview sources.
+  // Teach Today pacing. Other planners can display the evidence without adopting this choice.
   function planChart(all,step,bank) {
     const rows=all.filter(r=>r.substep===step);
     if(!rows.length||!bank?.[step])return null;
@@ -198,7 +198,7 @@
       baseline:origin+" → "+(goal||"end of indexed books")+" · "+full+" full lessons / "+all.length+" charted"+
         (rate==null?"":" · ~"+fmt(rate)+" full/week at recorded pace (~"+Math.round(rate*dates.weeks)+" more)")};
   }
-  const api={analyze,calendar,proof,linked,progress,planChart};
+  const api={analyze,calendar,proof,linked,progress,planChart,pageLoad};
   if(typeof module!=="undefined")module.exports=api;
   else root.TTPlannerEvidence=api;
 })(globalThis);
