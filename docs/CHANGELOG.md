@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Compact student buttons replace both recommendation student dropdowns. Home previews a matching Mr. Fig lesson or the app draft with one tap. A small dot marks available Mr. Fig previews.
+
 - Three Home sources share the original Customize controls. Session-only individual drafts use current group numbering at explicit start, retain manual drafts, and support Drive refresh without replacing edits.
 
 - Stage checks a private app-created recommendation inbox at launch, foreground return, reconnect and every five visible minutes. Keep the original planner, manual import and session edits available independently.

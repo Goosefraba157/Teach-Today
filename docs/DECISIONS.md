@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Home opens on My Lesson. A student shortcut previews the available Mr. Fig selection first, otherwise Teach Today. Within an individual source, keep that source when switching students. Only explicit start can allocate a number.
+
 ## Active version
 
 - **Decision:** Continue V1 as the active product and preserve its visual design.

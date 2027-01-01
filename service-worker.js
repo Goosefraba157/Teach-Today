@@ -123,7 +123,7 @@ const FLUENCY_PAGES = [
 ];
 // END BUILTIN FLUENCY PAGES
 
-const CACHE_NAME = "teach-today-offline-v2027-01-01-sources-1";
+const CACHE_NAME = "teach-today-offline-v2027-01-01-sources-2";
 
 const APP_SHELL = [
   "./PrefixPosters.html",
@@ -178,9 +178,9 @@ const APP_SHELL = [
   "./DeveloperDashboard.html",
   "./DeveloperDataDiagnostic.html",
   "./TeachToday.html",
-  "./recommended-next.js?v=4",
-  "./planner-sources.js?v=1",
-  "./planner-sources.css?v=1",
+  "./recommended-next.js?v=5",
+  "./planner-sources.js?v=2",
+  "./planner-sources.css?v=2",
   "./teach-today.js?v=20270101-sources-1",
   "./card-motion.js",
   "./card-motion.css",

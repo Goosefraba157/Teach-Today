@@ -305,6 +305,9 @@
         header{top:0;border-bottom:1px solid #dce5ec}footer{bottom:0;border-top:1px solid #dce5ec}
         h2{font-size:clamp(17px,3vw,22px);margin:0}small{font-size:13px;color:#486379}
         main{padding:16px 20px}.row label{flex:1;min-width:130px}
+        #student{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+        #student button{padding:6px 10px;min-height:36px;font-size:14px;border-radius:18px}
+        #student button[aria-pressed=true]{background:#10675f;color:white}
         label{display:block;font-weight:650}select,textarea,button{font:inherit;color:inherit;border:1px solid #bdcfd8;background:white;border-radius:10px;padding:10px;box-sizing:border-box}
         select,textarea{width:100%;margin-top:5px;font-weight:400;font-size:16px}
         button{cursor:pointer;font-weight:650}footer button{background:#126663;color:white;border:none;padding-inline:22px}
@@ -319,7 +322,7 @@
       </style>
       <dialog aria-labelledby="title"><header><div><small>Individual pilot</small><h2 id="title">Recommended Next Lesson</h2></div><button id="close">Close</button></header>
       <main><div class="tabs" role="group" aria-label="Recommendation source"><button id="auto" aria-pressed="true">Teach Today</button><button id="fig" aria-pressed="false">Mr. Fig Recommended Lesson</button></div>
-      <div class="row"><label>Group<select id="group"></select></label><label>Student<select id="student"></select></label></div>
+      <div class="row"><label>Group<select id="group"></select></label><div id="student" role="group" aria-label="Student"></div></div>
       <div id="importer" hidden><div id="drive" hidden><p id="status" role="status"></p><button id="refresh">Check Drive now</button></div><label>Open lesson from Files or Google Drive<input id="file" type="file" accept=".json,application/json"></label>
       <small>Choose a Mr. Fig lesson file. Full backups are not supported.</small><p role="alert" id="feedback"></p></div>
       <p id="note" role="status"></p><div id="fields"></div></main>
@@ -343,7 +346,7 @@
       const selected = () => groups[$("group").selectedIndex];
       const cache = drafts.get(state) || new Map();
       drafts.set(state,cache);
-      let fig = false, generation = 0;
+      let fig = false, generation = 0, studentIndex = -1;
       function clearPicker() {
         generation++;
         $("file").value = "";
@@ -356,7 +359,7 @@
         fail();
         try {
           const group = selected();
-          const name = group?.students[$("student").selectedIndex - 1];
+          const name = group?.students[studentIndex];
           if (!name || state !== appState) {
             $("note").textContent = "Choose a student to see a lesson.";
             return;
@@ -432,11 +435,11 @@
           if (!group || state !== lastState || appState !== state) return;
           group.students.forEach((name,i) => {
             const result = recommend(state,group,name,window);
-            const option = $("student").options[i+1];
+            const option = $("student").children[i];
             if (!option) return;
             const key = result && "fig/"+evidenceKey(state,group,name,result);
             option.textContent = option.textContent.replace(/ · Ready$/, "")+(ready.has(key) ? " · Ready" : "");
-            if (fig && i+1 === $("student").selectedIndex && key && ready.has(key)) {
+            if (fig && i === studentIndex && key && ready.has(key)) {
               const current = cache.get(key);
               if (!current && !$("file").disabled) show();
               else if (current?.fromDrive && JSON.stringify(current.values) !== JSON.stringify(ready.get(key).values)) {
@@ -456,13 +459,24 @@
       $("fig").onclick = () => switchSource(true);
       function pick() {
         clearPicker();
-        $("student").replaceChildren(new Option("Choose student",""));
+        studentIndex = -1;
+        $("student").replaceChildren();
         selected()?.students.forEach((name,i) => {
           const [first,last] = name.trim().split(/\s+/);
-          $("student").add(new Option(first+(last?" "+last[0]+".":""),String(i)));
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = first+(last?" "+last[0]+".":"");
+          button.setAttribute("aria-pressed","false");
+          button.onclick = () => {
+            studentIndex = i;
+            for (const b of $("student").children) b.setAttribute("aria-pressed",String(b === button));
+            show();
+          };
+          $("student").append(button);
         });
-        $("student").onchange = show;
+
         $("fields").replaceChildren();
+        if (selected()?.students.length === 1) return $("student").firstChild.click();
         $("note").textContent = "Choose a student to preview an editable lesson from their saved charting.";
       }
       groups.forEach(g => $("group").add(new Option(g.name,g.id)));

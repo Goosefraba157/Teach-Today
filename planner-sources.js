@@ -9,7 +9,11 @@
     }
     return Number.isSafeInteger(max) && max >= 0 ? max + 1 : null;
   }
-  if (typeof document === "undefined") { module.exports = {nextNumber}; return; }
+  function previewSource(mode, ready) {
+    if (mode !== "manual") return mode;
+    return ready ? "fig" : "app";
+  }
+  if (typeof document === "undefined") { module.exports = {nextNumber,previewSource}; return; }
   const api = window.TTRecommendations;
   const host = document.getElementById("ttSources");
   if (!api || !host) return;
@@ -128,16 +132,45 @@
     <button type="button" data-source="manual">My Lesson</button>
     <button type="button" data-source="app">Teach Today</button>
     <button type="button" data-source="fig">Mr. Fig</button></div>
-    <label class="src-student">Student <select aria-label="Recommendation student"></select></label>
+
     <div class="src-import"><button type="button" id="ttSourceSync" aria-label="Refresh Drive lessons" title="Refresh Drive lessons">↻</button><button id="ttSourceNew" type="button" hidden>Load Drive version</button>
     <label class="src-load">Open lesson file<input type="file" accept=".json,application/json"></label></div></div>
+    <div class="src-student" role="group" aria-label="Individual lesson previews"></div>
     <small id="ttSourceStatus" role="status" hidden></small><div class="src-info" role="status"></div><details><summary>Teaching notes</summary><ol></ol></details>`;
   const $ = selector => host.querySelector(selector);
-  const select = $("select");
+  const students = $(".src-student");
   const input = $('input[type="file"]');
   const info = $(".src-info");
-  for (const button of host.querySelectorAll("[data-source]")) button.onclick = () => change(button.dataset.source,name);
-  select.onchange = () => change(mode,group.students[select.selectedIndex-1] || "");
+  for (const button of host.querySelectorAll("[data-source]")) button.onclick = () => change(button.dataset.source,name || (group.students.length === 1 ? group.students[0] : ""));
+  function drawStudents() {
+    const choices = group.students.map((student,i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      const label = short(student);
+      button.textContent = group.students.some(n => n !== student && short(n) === label)
+        ? label+" ("+(i+1)+")" : label;
+      button.setAttribute("aria-pressed",String(mode !== "manual" && name === student));
+      try {
+        const result = api.recommend(appState,group,student,window);
+        if (result && api.get(appState,api.evidenceKey(appState,group,student,result))?.selection) {
+          button.dataset.ready = "true";
+          button.title = "Mr. Fig lesson available";
+          button.setAttribute("aria-label",button.textContent+", Mr. Fig available");
+        }
+      } catch { /* Keep manual planning available if a record is incomplete. */ }
+      button.onclick = () => change(previewSource(mode,button.dataset.ready),student);
+      return button;
+    });
+    const focused = Array.from(students.children).indexOf(document.activeElement);
+    students.replaceChildren(...choices);
+    if (choices.some(b => b.dataset.ready)) {
+      const legend = document.createElement("small");
+      legend.className = "src-key";
+      legend.textContent = "Mr. Fig ready";
+      students.append(legend);
+    }
+    if (focused >= 0) choices[focused]?.focus({preventScroll:true});
+  }
   input.onchange = async () => {
     const file = input.files[0], token = version;
     input.value = "";
@@ -177,22 +210,21 @@
     if (api.useIncoming(appState,active.evidence)) change("fig",name,true);
   };
   document.getElementById("ttRecommendedNext")?.addEventListener("fig-status",() => {
-    if (mode !== "fig" || host.hidden || ttPlannerActionPending) return;
+    if (host.hidden || ttPlannerActionPending) return;
+    drawStudents();
+    if (mode !== "fig") return;
     if (!active && name) change(mode,name);
     updateSync();
   });
   function draw(open) {
     const individual = mode !== "manual";
     host.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed",String(mode===b.dataset.source)));
-    $(".src-student").hidden = !individual;
+    drawStudents();
     $(".src-import").hidden = mode !== "fig";
     sync.hidden = !api.native();
     newer.hidden = true;
     updateSync();
     input.disabled = !name;
-    select.replaceChildren(new Option("Choose student",""));
-    group.students.forEach((n,i)=>select.add(new Option(short(n),String(i))));
-    select.selectedIndex = group.students.indexOf(name)+1;
     info.replaceChildren();
     info.hidden = !individual;
     $("details").hidden = !active?.notes;
