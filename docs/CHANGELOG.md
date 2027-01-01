@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Published Customize sources via PR #39. Verified seven live assets. Device inbox verification pending.
+
 - Three Home sources share the original Customize controls. Session-only individual drafts use current group numbering at explicit start, retain manual drafts, and support Drive refresh without replacing edits.
 
 - Stage checks a private app-created recommendation inbox at launch, foreground return, reconnect and every five visible minutes. Keep the original planner, manual import and session edits available independently.

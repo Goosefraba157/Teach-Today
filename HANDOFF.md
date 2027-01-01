@@ -9,7 +9,7 @@
 
 2027-01-01
 
-- Original #38 original/customize-sources from ff503af. TeachToday.html, teach-today.js, recommended-next.js, planner-sources.js/.css and service-worker.js integrate three sources above the existing Customize pickers. tests/planner-sources.test.js adds numbering and import guards. No Firebase, migration or native changes. 269 checks passed. Fictional Chrome checks passed for source switching, open lesson protection, edits, refresh, session choice, cancellation, numbering and reopening. Publishing approved after tests. Next verify live responses and physical Stage inbox. The previous Pages release ff503af was verified in run 53097811562.
+- Original #38 original/customize-sources from ff503af. TeachToday.html, teach-today.js, recommended-next.js, planner-sources.js/.css and service-worker.js integrate three sources above the existing Customize pickers. tests/planner-sources.test.js adds numbering and import guards. No Firebase, migration or native changes. 269 checks passed. Fictional Chrome checks passed for source switching, open lesson protection, edits, refresh, session choice, cancellation, numbering and reopening. Published via PR #39 at ce2d84d. All seven Pages responses matched tested files. Next verify the physical Stage inbox and one matching import on device. No lesson was started during deployment. The previous Pages release ff503af was verified in run 53097811562.
 - For delivery use a tt-fig-1 file with a validated customize object (page, type, half, sentence, optional passage page, picks and five slots). The file supplies no identity or official number. Use the teacher-selected file fallback until the Stage-created inbox exists. Previous notes-only files still open in the separate recommendation window.
 
 2027-01-01
