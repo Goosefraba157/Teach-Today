@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #58 original/phone-stage-view from 978d640. TeachToday.html, phone-stage.css, service-worker.js and tests/phone-stage-browser.cjs. Browser welcome and Home link to the read-only iPad file viewer and distinguish browser records. Responsive Home, planner, preview and Records keep V1 actions. All 280 Node checks and isolated Chrome checks passed with fictional data, including login, viewer isolation, widths 320–1366, selection across rotation and a cached offline launch. No deployment, migration, live records or backup changes. Physical Safari, Drive file selection and live backup freshness remain unverified. Next review the PR, reconcile HTML/cache and notes with current main, and test a fictional Stage file on iPhone before authorized publication. Automatic refresh and phone-to-iPad draft delivery are separate future work.
+
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 
 2027-01-01
