@@ -6,6 +6,10 @@
 ---
 
 ## Last Updated
+
+2026-12-31
+
+- Original #34, original/decoding-pilot from 47d18c9. TeachToday.html and teach-today.js preview a Section 4 suggestion during an open solo AB lesson and offer the page in Customize. tests/decoding-pilot.test.js covers evidence isolation and partial lessons. Syntax, diff checks and 263 Node tests passed. No deployment, migration or record changes. Next, browser-test partial lessons and applying a page with fictional data, then review the provisional threshold and pacing before broader use. No automatic numbering changes or AI transmission.
 2026-12-28
 
 - Logos added task ownership and interrupted-session instructions on `logos/task-handoffs-20261228` from bf78690 (issue #2). Documentation only. Deployment and migration status unchanged. PR #3 incorporates the recovery guidance from PR #1 with separate checkouts. Original verified f8d73c3 and returned ownership to Logos on issue #2. After integration, fetch main in each independent checkout before starting a new task. Preserve dirty checkouts. Next, review Stage local saves and backup safeguards read-only. For active assignments, check each task issue and its verified branch checkpoint.

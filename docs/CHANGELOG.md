@@ -1,5 +1,9 @@
 # Teach Today — Change Log
 
+## 2026-12-31
+
+- Pilot #34 previews a next AB page for one-student groups after Section 4, even with Section 8 pending. Explicit page selection uses the existing Customize controls.
+
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
 
 ## 2026-12-28
