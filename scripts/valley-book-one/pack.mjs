@@ -44,7 +44,7 @@ if(out){
   document.documentElement.style.setProperty(key,'url('+url+')')
  }</script>`;
  const css=read(src('style.css'),'utf8').replace(/url\((\w+)\.jpg\)/g,(_,name)=>maps[name]?'none':'url(data:image/jpeg;base64,'+read(name==='memories'&&memoryFile?memoryFile:join(site,name+'.jpg')).toString('base64')+')');
- const inlineCSS=css.replace(/url\((mini|mini31|buddy)\.png\)/g,(_,name)=>'url(data:image/png;base64,'+read(join(site,name+'.png')).toString('base64')+')');
+ const inlineCSS=css.replace(/url\((mini|mini31|buddy|folio|foxwalk)\.png\)/g,(_,name)=>'url(data:image/png;base64,'+read(join(site,name+'.png')).toString('base64')+')');
  // Bind the reviewed documents by stable ID, independent of the display title.
  const routes=['reader1-1.3-ab-p46-cat-hat','reader1-1.4-ab-p72-cut-lip','reader1-1.5-ab-p89-pam-jam','reader1-1.6-ab-p109-win-nicks-fans'];
  const lessons=['ReadingLab.html','ReadingLab14.html','ReadingLab15.html','ReadingLab16.html'].map((file,i)=>{
@@ -55,7 +55,7 @@ if(out){
  });
  if(hosted){
   // Distinguish the first authenticated Reader release from cached sample scripts.
-  write(join(site,'index.html'),read(src('index.html'),'utf8').replace(/(\.(?:js|css))"/g,'$1?edition=reader31"'));
+  write(join(site,'index.html'),read(src('index.html'),'utf8').replace(/(\.(?:js|css))"/g,'$1?edition=reader32"'));
   const entries=Object.fromEntries(lessons);
   for(const id of routes)write(join(site,'mission-'+id+'.json'),JSON.stringify({id,body:entries[id]}));
   const catalog=Object.fromEntries(routes.map((id,i)=>[id,data[i]]));

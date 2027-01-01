@@ -730,21 +730,19 @@ details.howTo{margin:0 auto 12px;padding:0;max-width:580px;background:transparen
  .hearth article{padding-block:10px}
  .hearth article:before{display:none}
 }
-.labFrame.byFire{background:linear-gradient(#071c2abb,#4f271a35),url(den.jpg) center/cover;padding:0 clamp(8px,2vw,32px) 12px}
-.byFire iframe{border-radius:16px;box-shadow:0 0 0 2px #efc579,0 6px 24px #160900}
-.byFire .row{position:relative;min-height:72px;padding-inline:76px;overflow:hidden;text-shadow:0 1px 4px #000}
-.bookFox{display:none;pointer-events:none}
-.byFire .bookFox{display:block;position:absolute;bottom:-4px;left:0;width:74px;height:74px;background:url(buddy.png) 0 0/200% 200% no-repeat}
-.bookFox.right{left:auto;right:0;transform:scaleX(-1)}
-.byFire .bookFox.reading{background-position:0 100%}
-:root:not([data-calm]) .bookFox{transition:bottom .48s ease-in-out;animation:blinkFox 7s steps(1,end) infinite}
-:root:not([data-calm]) .bookFox.reading{animation:leafFox 5s steps(1,end) infinite}
-.byFire .bookFox.duck{bottom:-80px}
-@keyframes blinkFox{0%,97%{background-position:0 0}94%{background-position:100% 0}}
-@keyframes leafFox{0%{background-position:0 100%}78%{background-position:100% 100%}}
+
+.cottageEdition{--folio:url(folio.png);--foxwalk:url(foxwalk.png);--buddy:url(buddy.png)}
+.labFrame.byFire{background:var(--land) center/cover}
+.byFire iframe{background:transparent}
+.byFire .row{padding:8px 2vw;background:linear-gradient(#062427ee,#0c3235cf 80%,#0926268c);text-shadow:0 1px 4px #000;border-bottom:1px solid #fbc766}
+.byFire .row b{font:600 clamp(18px,2vw,29px) Georgia;color:#fff4d3}
 @media(max-width:990px){.cottageEdition .row b{display:none}}
 @media(orientation:landscape) and (min-width:961px) and (min-height:651px){
  .hearth article{margin-left:auto;width:min(54vw,780px);text-align:right}
  .hearth article .row{justify-content:flex-end}
  .hearth article:before{background:radial-gradient(ellipse 58% 55% at 84% 72%,#061626ef,transparent)}
 }
+.cottageEdition.sceneBook0{--picture:url(hd1.jpg)}
+.cottageEdition.sceneBook1{--picture:url(hd2.jpg)}
+.cottageEdition.sceneBook2{--picture:url(hd0.jpg)}
+.cottageEdition.sceneBook3{--picture:url(hd3.jpg)}

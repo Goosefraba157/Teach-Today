@@ -4,6 +4,8 @@ This is a concise development record. Student names, IDs, results, and other pri
 
 ## 2026-12-29
 
+- Logos #32 added an illustrated rereading spread with story-specific artwork and Rowan walking on the page.
+
 - Logos #31 added an isolated teacher walkthrough, home checklist, map cottage, seven interactive keepsakes and optional companion for rereads. Private owner version 19 verified.
 
 - Logos #30 added authenticated owner-only lesson loading, speech continuation and shorter gaps, interactive gem challenges, illustrated ending, word coaching and game examples. No live records or V1 changes.
