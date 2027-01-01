@@ -9,6 +9,14 @@
 
 2027-01-01
 
+- Logos #45 logos/individual-lessons from 9831425, PR #46. Cleaned future offline PDF labels in scripts/fig-drafts.cjs and tests/fig-drafts.test.js. 278 checks passed. No deployment or migration yet. Next verify PR head, publish V1 with teacher approval and verify Pages. Device check pending.
+
+- Logos #45 logos/individual-lessons from 9831425, PR #46. Added session-only private notes matching in logos-planner.js, planner-sources.js, tests, HTML and cache. 278 Node checks passed. Isolated Chrome verified fictional import, switching, offline seed parity, hold, cancel, start and reopen. No migration or deployment yet. Next verify private export and PR tree, then authorized Pages publication and live byte checks. Physical iPad unverified.
+
+- Logos #45 logos/individual-lessons from 9831425, PR #46. Updated logos-planner.js and planner-sources.js for exact-page practice, independent spelling review and uncharted preview holds, HTML, cache, tests and docs. Nine targeted checks passed. No migration or release. Next verify private draft matching, isolated browser controls and release checks.
+
+- Logos #45 logos/individual-lessons from 9831425. Added local Logos preview and section suggestions in logos-planner.js, planner-sources.js, TeachToday.html, service-worker.js, tests/logos-planner.test.js and shared docs. Added repeated response comparisons, passage choices and small-bank protection. 275 Node checks passed, including simulated source switching and invalidation. No migration, live writes or deployment. Next test the full screen with fictional records on iPad, check prompt visibility and reconcile docs with Original #44 before integration.
+
 - Original #42 original/planner-evidence from b062b52. scripts/fig-drafts.cjs and tests/fig-drafts.test.js support pre-delivery private fillable PDFs and a new snapshot per revision. teach-today.js limits individual planned/completed exports to the selected learner. Updated planner timing, revision detection, HTML and cache. Current requested batch uploaded and verified privately. 275 checks, isolated previews, switching, refresh, cancellation, reopening, PDF scoping and sample visual review passed. PR #41 merged a753a0a. No Firebase or native migration. Next merge the tested evidence change, verify Pages bytes and check Stage on device.
 
 - Original #42 original/planner-evidence from b062b52 (#41). planner-evidence.js, planner-sources.js/.css, TeachToday.html, service-worker.js and tests/planner-evidence.test.js add linked evidence and DISD estimates. 273 checks passed. The earlier inbox delivery was verified and Stage shows matches, superseding pending delivery below. Publication of both changes approved after testing. No deployment or migration here. Next verify private versioned PDFs, preview UI in isolation and release sequentially.

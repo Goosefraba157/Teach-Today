@@ -43,19 +43,42 @@
     const [first,last] = n.trim().split(/\s+/);
     return first + (last ? " "+last[0]+"." : "");
   };
-  const evidence = () => {
-    const result = api.recommend(appState,group,name,window);
+  const awaitingChart = () => {
     const last = (group.history || []).filter(plan => plan.status !== "Test" && !plan.excludedFromLessonSequence &&
       plan.lessons?.[0]?.individualStudentId === group.studentIds?.[name]).at(-1);
-    if (last && result && !appState.masterRecords.some(r => r.planId === last.id &&
-        r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct))) return null;
+    return last && !appState.masterRecords.some(r => r.planId === last.id &&
+        r.studentId === group.studentIds[name] && r.total === 15 && Number.isInteger(r.correct));
+  };
+  const evidence = () => {
+    const result = api.recommend(appState,group,name,window);
+    if (mode !== "logos" && awaitingChart()) return null;
     return result;
   };
+  function contextFor(result) {
+    if (mode !== "logos") return api.evidenceKey(appState,group,name,result);
+    return window.TTLogos.context(appState,group,name,result,window);
+  }
+  function logosSource(result) {
+    const step=result.step, level=result.type, prior=priorSubstep(step);
+    const skill=scopeMap.find(s=>s.id===step);
+    const lesson={substep:step,readerLevel:level,wordlistPageNumber:result.page};
+    return window.TTLogos.plan(appState,group,name,result,window,{
+      targets:words=>typeof ttDerivedDictationTargets==="function" ? ttDerivedDictationTargets(skill,words) : null,
+      reviewBanks:scopeMap.slice(0,scopeMap.indexOf(skill)).reverse().map(s=>({
+        step:s.id,words:ttDictationBookWordsFor(s.id,level,"real")
+      })),
+      real:ttDictationBookWordsFor(step,level,"real"), nonsense:ttDictationBookNonsensePool(step),
+      review:readerWordsFromSubstep(prior,level), reviewSpell:ttDictationBookReviewWordPool([prior],level),
+      vowels:vowelSoundList(step),consonants:consonantSoundList(step),welded:ttKnownWeldedValues(step),
+      elements:wordElementList(step),sentences:currentDictationSentencesForLesson(lesson,skill,group),
+      pages:pageList(skill,"sentences",level).map(Number),passages:ttPassagesForSubstep(step)
+    });
+  }
   function valid(item) {
     if (!item || group !== ttPlannerGroup() || group.schoolYearId !== appState.activeSchoolYearId ||
         group.studentIds?.[name] !== item.studentId || item.number !== nextNumber(group)) return false;
     const result = evidence();
-    return result && item.evidence === api.evidenceKey(appState,group,name,result);
+    return result && item.evidence === contextFor(result);
   }
   function remember() {
     if (selected()) Object.assign(store().get(active.key),capture());
@@ -70,7 +93,7 @@
     if (!skill || !d || !pageList(skill,"wordlist",d.type).map(Number).includes(d.page)) throw Error("page");
     const sentences = pageList(skill,"sentences",d.type);
     const sentence = sentences.find(p => Number(p) === d.sentence) || sentences[0] || "";
-    if (mode === "fig" && Number(sentence) !== d.sentence) throw Error("page");
+    if ((mode === "fig" || (mode === "logos" && d.sentence)) && Number(sentence) !== d.sentence) throw Error("page");
     const passage = d.passage ? ttPassagesForSubstep(skill.id).find(p => p.substep === skill.id &&
       Number(p.readerPageStart) === d.passage) : ttDefaultPassageFor(group,skill);
     if (d.passage && !passage) throw Error("page");
@@ -84,7 +107,9 @@
     const review = ttDefaultSectionReviewSubsteps(skill,d.type);
     for (const section of ["section2","section2B","section3","section7"]) review[section]=[priorSubstep(skill.id)];
     const picks = ttClone(d.picks);
-    for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
+    if (mode !== "logos") {
+      for (const id of Object.keys(picks)) if (!picks[id].length) delete picks[id];
+    }
     const state = {draft,picks,review,pools:{},filters:{},order:[],chart:{key:"",page:0},notice:"",
       slots:d.slots.length === 5 ? ttClone(d.slots) : [],
       manualSounds:Boolean(picks.dictationSounds && picks.dictationElements)};
@@ -108,9 +133,10 @@
         const result = evidence();
         if (!result) message = "No linked 15-word chart for this student yet.";
         else {
-          const context = api.evidenceKey(appState,group,name,result);
-          const source = mode === "fig" ? api.get(appState,context) : result;
-          if (!source) message = "No matching lesson yet. Open a Mr. Fig file or check Drive.";
+          const context = contextFor(result);
+          const source = mode === "fig" ? api.get(appState,context) : mode === "logos" ? logosSource(result) : result;
+          if (!source && mode === "logos") message = "Check linked records and the available dictation bank before planning.";
+          else if (!source) message = "No matching lesson yet. Open a Mr. Fig file or check Drive.";
           else if (!source.selection) message = "This file has notes only. Open a Customize lesson file.";
           else {
             const number = nextNumber(group);
@@ -135,15 +161,33 @@
   host.innerHTML = `<div class="src-layout"><div role="group" aria-label="Lesson source" class="src-buttons">
     <button type="button" data-source="manual">My Lesson</button>
     <button type="button" data-source="app">Teach Today</button>
-    <button type="button" data-source="fig">Mr. Fig</button></div>
+    <button type="button" data-source="fig">Mr. Fig</button>
+    <button type="button" data-source="logos">Logos Recommended Lessons</button></div>
 
+    <label class="src-load src-logos" hidden>Open Logos drafts<input type="file" accept=".json,application/json"></label>
     <div class="src-import"><button type="button" id="ttSourceSync" aria-label="Refresh Drive lessons" title="Refresh Drive lessons">↻</button><button id="ttSourceNew" type="button" hidden>Load Drive version</button>
     <label class="src-load">Open lesson file<input type="file" accept=".json,application/json"></label></div></div>
     <div class="src-student" role="group" aria-label="Individual lesson previews"></div>
     <small id="ttSourceStatus" role="status" hidden></small><div class="src-info" role="status"></div><details id="ttSourceNotes"><summary>Teaching notes</summary><ol></ol></details>`;
   const $ = selector => host.querySelector(selector);
   const students = $(".src-student");
-  const input = $('input[type="file"]');
+  const input = $('.src-import input[type="file"]');
+  const logosFile = $(".src-logos input");
+  const batches=new WeakMap();
+  logosFile.onchange=async()=>{
+    const file=logosFile.files[0],token=version,state=appState;
+    logosFile.value="";
+    if(!file || mode!=="logos" || ttPlannerActionPending) return;
+    try {
+      if(file.size>1048576) throw Error("size");
+      const notes=window.TTLogos.annotations(await file.text());
+      if(token!==version || state!==appState || ttPlannerActionPending) return;
+      batches.set(state,notes);
+      ttRenderPlannerPanel();
+    } catch {
+      if(token===version) info.textContent="Could not read the Logos draft file. Current choices are unchanged.";
+    }
+  };
   const info = $(".src-info");
   for (const button of host.querySelectorAll("[data-source]")) button.onclick = () => change(button.dataset.source,name || (group.students.length === 1 ? group.students[0] : ""));
   function drawStudents() {
@@ -224,6 +268,7 @@
     const individual = mode !== "manual";
     host.querySelectorAll("[data-source]").forEach(b=>b.setAttribute("aria-pressed",String(mode===b.dataset.source)));
     drawStudents();
+    $(".src-logos").hidden = mode !== "logos";
     $(".src-import").hidden = mode !== "fig";
     sync.hidden = !api.native();
     newer.hidden = true;
@@ -231,11 +276,12 @@
     input.disabled = !name;
     info.replaceChildren();
     info.hidden = !individual;
+    $("#ttSourceNotes summary").textContent = mode === "logos" ? "Logos • Original recommendations by section" : "Teaching notes";
     $("#ttSourceNotes").hidden = !active?.notes;
     $("ol").replaceChildren();
     if (!individual) return;
     if (!active) {
-      info.textContent = message || "Choose a student to see a recommendation.";
+      info.textContent = message || (mode==="logos"&&batches.has(appState)?"Draft file open. Choose a student to check for a match.":"Choose a student to see a recommendation.");
 
       return;
     }
@@ -261,11 +307,32 @@
     line.className = "src-date";
     line.append(heading,date);
     info.append(line,document.createTextNode(active.reason));
+    if(mode==="logos"){
+      const note=document.createElement("div"),batch=batches.get(appState),item=active;
+      note.textContent="Local Logos draft · Open the private JSON from Drive for journal notes.";
+      info.append(note);
+      if(batch){
+        const selection=JSON.parse(item.original)[0];
+        note.textContent="Checking private draft…";
+        window.TTLogos.tag(item.evidence,selection).then(tag=>{
+          if(active!==item || !note.isConnected || !valid(item)) return;
+          const match=batch.get(tag);
+          note.textContent=match && match.selection===JSON.stringify(selection)
+            ? "Private draft · "+match.note
+            : "No matching private notes for this version. Showing the current local draft.";
+        }).catch(()=>{note.textContent="Could not verify private notes. Local draft only.";});
+      }
+    }
     try {
       const model=window.TTPlannerEvidence?.analyze(appState,group,active.studentId,ttPlannerDraft.substep,
         window.readerChartIndex,ttTodayKey(),window.TeachTodayAttendanceCalendar);
       if(model) renderEvidence(model);
     } catch { /* Optional evidence must never interrupt the original editor. */ }
+    if (mode==="logos" && awaitingChart()) {
+      const hold=document.createElement("strong");
+      hold.textContent="Preview only. Check the last individual lesson before planning another chart.";
+      info.append(hold);
+    }
     const hint = document.createElement("small");
     hint.textContent = (open ? "Lesson "+ttPlanLessonNumber(open,open.lessons[0],group)+" is still open. Finish it before starting this draft. " : "")+
       "Proposed group number. Edits stay in this session until reload.";
@@ -333,9 +400,12 @@
     if (!stores.has(group)) stores.set(group,new Map());
     host.hidden = false;
     draw(open);
+    if (mode==="logos" && active && awaitingChart() && !open) return "waiting";
     return mode === "manual" ? "" : active ? "individual" : "waiting";
   }
-  window.TTPlannerSources = {render,selected,valid,reset:()=>change(mode,name,true),remember,
+  window.TTPlannerSources = {render,selected,
+    valid:item=>!(mode==="logos" && awaitingChart()) && valid(item),
+    reset:()=>change(mode,name,true),remember,
     leave() {
       remember();
       if (manual && mode !== "manual") restore(manual);
