@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added anonymous installation and copy tags to lesson exports. Check existing Drive PDF bytes on retry and stop on a mismatch or ambiguous name.
+
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
 
 - Added history-first lesson planning and private versioned Markdown journals.
