@@ -2,6 +2,8 @@
 
 This file records decisions future chats should not accidentally reverse. Current execution status belongs in `../HANDOFF.md`.
 
+- Keep current evidence separate from proposed placement. Local individual previews may suggest the next indexed substep on passing the existing accuracy, coverage and transfer criteria. Preserve the teacher's start decision and the group placement. For new Mr. Fig files moving ahead, include customize.substep matching the eligible target and verify its chart, words, sentence and passage there. Files without it stay on the evidence substep.
+
 - Keep lesson forms and filenames free of planner branding and draft labels. Identify the source in teacher controls and private planning folders.
 
 - A Logos review file is private and teacher-selected. Match its notes against current evidence and identical local draft selections. Never apply picker values from the file, persist private notes in shared code or reuse the Mr. Fig inbox.

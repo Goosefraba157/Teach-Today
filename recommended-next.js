@@ -8,49 +8,30 @@
       && p.status !== "Test").map(p => [p.id,p]));
     const matches = r => r.studentId === id && r.schoolYearId === group.schoolYearId
       && r.planId && r.lessonId && plans.get(r.planId)?.lessons?.some(l => l.id === r.lessonId);
-    const rows = (state.masterRecords || []).filter(r => matches(r) && r.groupId === group.id
-      && !r.historicalBaseline && Number.isFinite(Date.parse(r.date))
-      && r.total === 15 && Number.isInteger(r.correct) && r.correct >= 0 && r.correct <= 15)
-      .sort((a,b) => Date.parse(a.date) - Date.parse(b.date));
+    const api = typeof document === "undefined" ? require("./planner-evidence") : indexes.TTPlannerEvidence;
+    if (!api?.planChart) return null;
+    const all = api.linked(state.groups ? state : {...state,groups:[group]},group,id);
+    const rows = all.filter(r => r.groupId === group.id);
     const last = rows.at(-1);
-    if (!last) return null;
-    const step = last.substep;
-    const bank = indexes.readerChartIndex?.[step];
-    const level = last.level === "N" ? (bank?.AB ? "AB" : "A") : last.level;
-    if (!["AB","A"].includes(level) || !bank?.[last.level]?.[last.wordlistPage]) return null;
-    const pages = type => Object.keys(bank[type] || {}).map(Number).sort((a,b) => a-b);
-    const attempts = [...new Map(rows.filter(r => r.substep === step && r.level === level)
-      .map(r => [r.planId,r])).values()];
-    const average = attempts.length ? attempts.reduce((n,r) => n+r.correct,0) / attempts.length : null;
-    const remaining = pages(level).filter(p => !attempts.some(r => Number(r.wordlistPage) === p));
+    if (!last || !indexes.readerChartIndex?.[last.substep]?.[last.level]?.[last.wordlistPage]) return null;
+    const decision = api.planChart(all,last.substep,indexes.readerChartIndex);
+    if (!decision) return null;
+    const {average,choice,canMove} = decision;
+    const count = decision.rows.length;
     const plan = plans.get(last.planId);
     const lesson = plan.lessons.find(l => l.id === last.lessonId);
     const assessments = (group.dictationAssessments || []).filter(matches);
     const encoded = assessments.some(r => r.planId === last.planId && r.lessonId === last.lessonId
       && r.assessmentStatus === "assessed" && r.assessedCategories?.includes("5 real words"));
-    const count = new Set(rows.filter(r => r.substep === step).map(r => r.planId)).size;
-    let page = Number(last.wordlistPage), type = last.level;
-    let reason = "Practice the missed patterns and check the other half.";
-    const ready = average !== null && average >= 12;
-    if (type === "N") {
-      reason = ready && last.correct >= 12 && count >= 3
-        ? "Review for advancement. Both the average and nonsense check meet 12/15."
-        : "Review the nonsense check before advancing. Consider a teacher decision if progress has stalled.";
-      page = pages("N").find(p => p > page) || page;
-    } else if (last.correct >= 12 || ready) {
-      if (remaining.length) {
-        page = remaining.find(p => p > page) || remaining[0];
-        reason = "Continue to an unused page. Review earlier misses briefly.";
-      } else if (ready && count >= 2 && pages("N").length) {
-        page = pages("N")[0];
-        type = "N";
-        reason = "Check transfer with unfamiliar nonsense words before advancing.";
-      } else if (ready && count >= 3) {
-        reason = "Real-word sequence complete. Review for advancement.";
-      }
-    }
-    const samePage = page === Number(last.wordlistPage) && type === last.level;
-    const half = samePage && last.chartHalf === "bottom" ? "top" : "bottom";
+    // The evidence identity and legacy Fig files stay anchored to the chart actually taught.
+    const {step,page,type,half} = choice || {step:last.substep,page:Number(last.wordlistPage),type:last.level,half:last.chartHalf||"bottom"};
+    const bank = indexes.readerChartIndex[step];
+    const level = type === "N" ? (bank.AB ? "AB" : "A") : type;
+    const reason = !choice ? decision.action+". Review placement before repeating the last chart." :
+      canMove ? "The real-word average and required checks meet 12/15. Preview the next substep." :
+      type === "N" ? "Check transfer with unfamiliar nonsense words before advancing." :
+      average >= 12 || last.correct >= 12 ? "Review earlier misses briefly, then check the suggested page." :
+      "Practice the missed patterns before checking accuracy again.";
     const entry = bank[type][page];
     const review = [...new Set(rows.slice().reverse().filter(r => r.level !== "N")
       .flatMap(r => r.wrongWords || []).filter(w => typeof w === "string"))].slice(0,6);
@@ -86,7 +67,7 @@
     const sentences = indexes.readerSentenceIndex?.[step]?.[level] || {};
     const suggested = indexes.TeachTodayEnhancedPlanning?.findSentenceRecommendation?.(step,level,page)?.p;
     const sentence = sentences[suggested] ? suggested : Object.keys(sentences)[0];
-    const story = lesson.section9Story;
+    const story = step === last.substep ? lesson.section9Story : null;
     const fields = [
       ["Sound review", sounds.join(" · ")],
       ["Word building", [review.length && "Review: "+review.join(", "),build.length && "Build: "+build.join(", ")].filter(Boolean).join("\n")],
@@ -96,12 +77,13 @@
       ["Sound dictation", sounds.slice(0,5).join(", ")],
       ["Spelling practice", practice.slice(0,5).join(", ")],
       ["Independent dictation", independent.join(", ")],
-      ["Connected text", [story?.title,story?.readerPageStart || lesson.passagePageNumber].filter(Boolean).join(" · p. ")]
+      ["Connected text", step === last.substep ? [story?.title,story?.readerPageStart || lesson.passagePageNumber].filter(Boolean).join(" · p. ") : "Choose a passage for "+step]
     ];
     const slots = independent.map(word => ({word,substep:dict[step]?.r?.includes(word) ? step : prior}));
     const picks = {section2Review:review, section2Current:build, section3Current:practice.slice(5,12),
       section7Current:practice.slice(0,5)};
-    return {selection:{page,type,sentence:Number(sentence)||null,half,picks,slots},fields, reason, page, type, count, average, encoded, step, score:last.correct, date:last.date,
+    return {selection:{page,type,sentence:Number(sentence)||null,half,picks,slots},fields,reason,page,type,count,average,encoded,
+      step:last.substep,targetStep:step,minimum:decision.min,score:last.correct,date:last.date,
       previous:plan.lessonNumber || lesson.lessonSequence, key:JSON.stringify([group.schoolYearId,group.id,id,last.planId,last.date,last.correct,encoded])};
   }
   // Match a teacher-selected lesson to its evidence without including roster identifiers in the file.
@@ -134,7 +116,8 @@
           !allowed.has(k) || !Array.isArray(v) || v.length > 30 || !v.every(safe))
         || !Array.isArray(slots) || slots.length !== 5 || slots.some(s =>
           !safe(s?.word) || typeof s.substep !== "string" || !/^\d{1,2}\.\d+$/.test(s.substep))) throw Error("format");
-    return {page,type,half,sentence,passage,picks,slots:slots.map(({word,substep})=>({word,substep}))};
+    if (data.substep != null && (typeof data.substep !== "string" || !/^\d{1,2}\.\d+$/.test(data.substep))) throw Error("format");
+    return {page,type,half,sentence,passage,...(data.substep ? {substep:data.substep} : {}),picks,slots:slots.map(({word,substep})=>({word,substep}))};
   }
 
   function readFig(text, tag) {

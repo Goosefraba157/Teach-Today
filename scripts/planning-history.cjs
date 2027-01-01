@@ -216,7 +216,7 @@ async function build(state,bundles,notes,folder,stamp,indexes){
       const match=tags.get(f.evidence);
       assert(match,"Unmatched draft. Keep its prior version and reconcile the evidence first.");
       const {s,group,result}=match,d=rec.readFig(JSON.stringify(f),f.evidence).selection;
-      const rev=digest(f),type=d?"Draft":"Notes draft",title=type+" · "+group.label+" · "+result.step+" · "+rev;
+      const rev=digest(f),type=d?"Draft":"Notes draft",title=type+" · "+group.label+" · "+(d?.substep||result.step)+" · "+rev;
       addEntry(s,stamp.slice(0,10),title,["Proposed only. Based on "+date(result.date)+" · "+result.score+"/15. Check subsequent records before reuse.",
         "Focus · "+clean(f.focus),d&&"Proposed chart · "+d.type+" p. "+d.page+" "+d.half+" · Sentences p. "+d.sentence+(d.passage?" · Passage p. "+d.passage:""),
         d&&"Build · "+words(d.picks.section2Current)+" · Spell independently · "+words(d.slots.map(x=>x.word)),

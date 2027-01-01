@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Original #53 original/chart-progression from 978d640. #52 was verified live. Aligned individual preview targets with the current chart history in planner-evidence, recommended-next, planner-sources, logos-planner, offline PDF/history tools and V1 HTML/cache. Preliminary decoding and evidence tests passed. Next verify transitions, legacy files, manual isolation and the complete suite. No deployment or record writes. Keep these versions and the #52 counts when reconciling #50.
+
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 
 2027-01-01

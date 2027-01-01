@@ -105,37 +105,70 @@
     return {pattern:top?top.label+" · "+top.errors.length+(top.complete?" of "+top.n:"")+" missed":misses.length?"Recorded misses":"No misses recorded",
       examples:examples.slice(0,3).map(x=>x.word+(x.said?" → "+x.said:"")+" (p. "+x.r.wordlistPage+")")};
   }
-  function analyze(state,group,id,step,bank,start,cal) {
-    const all=linked(state,group,id),rows=all.filter(r=>r.substep===step);
-    if(!rows.length||!bank[step])return null;
-    const pages=(s,k)=>Object.keys(bank[s]?.[k]||{}).filter(p=>{
+  function pageLoad(bank,s) {
+    const pages=k=>Object.keys(bank[s]?.[k]||{}).filter(p=>{
       const v=bank[s][k][p];return v.t?.length===15||v.b?.length===15;
-    });
-    const load=s=>{
-      const ab=pages(s,"AB"),n=pages(s,"N");
-      const real=ab.length?ab:pages(s,"A");
-      return {real,n,min:Math.max(3,real.length+Number(n.length>0)),max:Math.max(3,real.length+n.length)};
-    };
-    const {real,n,min,max}=load(step);
+    }).sort((a,b)=>a-b);
+    const ab=pages("AB"),n=pages("N"),level=ab.length?"AB":"A";
+    const real=ab.length?ab:pages("A");
+    return {level,real,n,min:Math.max(3,real.length+Number(n.length>0)),max:Math.max(3,real.length+n.length)};
+  }
+  // Use exactly the same linked checks for the brief and both local preview sources.
+  function planChart(all,step,bank) {
+    const rows=all.filter(r=>r.substep===step);
+    if(!rows.length||!bank?.[step])return null;
+    const {level,real,n,min,max}=pageLoad(bank,step);
     const ab=rows.filter(r=>r.level!=="N"),ns=rows.filter(r=>r.level==="N"),last=rows.at(-1);
-    const done=real.filter(p=>ab.some(r=>String(r.wordlistPage)===p));
+    const done=real.filter(p=>ab.some(r=>r.level===level&&String(r.wordlistPage)===p));
     const nDone=n.filter(p=>ns.some(r=>String(r.wordlistPage)===p));
     const average=mean(ab.map(r=>r.correct)),pass=average>=12;
     const covered=real.length>0&&done.length===real.length;
     const transfer=n.length===0 || (last.level==="N"&&nDone.includes(String(last.wordlistPage))&&last.correct>=12);
-    const canMove=covered&&pass&&transfer&&rows.length>=3;
-    const needsReview=(!pass||last.correct<12)&&rows.length>=min;
-    const need=real.length-done.length+Number(!transfer);
+    const canMove=covered&&pass&&transfer&&rows.length>=3&&last.correct>0;
+    const needsReview=!canMove&&rows.length>=min;
+    const need=real.length-done.length+Number(n.length>0&&(!transfer||!covered||!pass));
     const remaining=canMove?0:Math.max(1,3-rows.length,need,Number(!pass)+Number(!transfer));
     const extra=canMove?0:Math.max(remaining+(pass&&last.correct>=12?0:1),need+Math.max(0,n.length-nDone.length-1));
+    const next=Object.keys(bank).sort((a,b)=>order(a)-order(b)).find(s=>order(s)>order(step));
+    let target=step,type=level,pages=real,why="Recheck accuracy";
+    if(canMove){
+      if(!next||!pageLoad(bank,next).real.length) return {rows,level,real,n,min,max,done,nDone,average,remaining,extra,canMove,
+        action:"Review for advancement · no next chart available",choice:null};
+      target=next;
+      ({level:type,real:pages}=pageLoad(bank,next));
+      why="Advance to "+next;
+    }else if(covered&&pass&&n.length&&rows.length>=2&&last.correct>0){
+      type="N";pages=n;
+      why=last.level==="N"?"Recheck transfer":"Check transfer";
+    }else if(!covered&&(pass||last.correct>=12)&&last.correct>0){
+      pages=real.filter(p=>!done.includes(p));
+      why="Next page";
+    }else if(covered&&pass&&last.correct>0){
+      why="Confirm accuracy";
+    }else if(last.level===level&&real.includes(String(last.wordlistPage))){
+      pages=[String(last.wordlistPage)];
+    }
+    const seen=all.filter(r=>r.substep===target&&r.level===type);
+    const choices=pages.flatMap(p=>["bottom","top"].filter(h=>bank[target][type][p][h[0]]?.length===15)
+      .map(half=>({step:target,type,page:Number(p),half})));
+    const same=(r,c)=>Number(r.wordlistPage)===c.page;
+    const choice=choices.find(c=>!seen.some(r=>same(r,c))) ||
+      choices.find(c=>!seen.some(r=>same(r,c)&&r.chartHalf===c.half)) ||
+      choices.find(c=>!same(last,c)||last.chartHalf!==c.half) || choices[0] || null;
+    const action=choice?(needsReview?"Teacher review · ":"")+why+" · "+type+" p. "+choice.page+" "+choice.half:"Check chart availability";
+    return {rows,level,real,n,min,max,done,nDone,average,remaining,extra,canMove,action,choice};
+  }
+  function analyze(state,group,id,step,bank,start,cal) {
+    const all=linked(state,group,id),decision=planChart(all,step,bank);
+    if(!decision)return null;
+    const {rows,level,real,n,min,max,done,nDone,average,remaining,extra,canMove,action,choice}=decision;
+    const load=s=>pageLoad(bank,s);
     const range=(lo,hi)=>lo===hi?String(lo):lo+"–"+hi;
-    const action=canMove?"Ready for next substep · accuracy met":needsReview?"Teacher review · check misses before moving":
-      covered&&pass&&!transfer?"Next · N transfer check":!pass||last.correct<12?"Recheck accuracy":covered?"Confirm on a fresh half":"Continue to next page";
     const estimate=canMove?"":("About "+range(remaining,extra)+" more lesson"+(extra===1?"":"s"));
     const earlier=unique(all.map(r=>r.substep)).filter(s=>bank[s]&&order(s)<order(step));
     const actual=mean(earlier.map(s=>all.filter(r=>r.substep===s).length));
     const expected=mean(earlier.map(s=>load(s).min));
-    const counts=real.length+" AB + "+n.length+" N available · "+range(min,max)+" planned";
+    const counts=real.length+" "+level+" + "+n.length+" N available · "+range(min,max)+" planned";
     const stats=earlier.length?fmt(actual)+" lessons/substep vs "+fmt(expected)+" page-based baseline across "+earlier.length+" earlier substeps":"No earlier substep average yet";
     const dates=calendar(state,group,start,cal);
     const origin=all[0].substep,[book,part]=origin.split(".").map(Number);
@@ -155,12 +188,12 @@
     const projection=goal&&dates&&real.length&&future.every(s=>load(s).real.length)?
       reached?"Two-book goal reached":goal+" goal · ~"+target+" lessons needed · "+(target>dates.capacity?(target-dates.capacity)+" short at goal pace":target>dates.weeks?"aim for two per week":"one per week may fit"):"Year estimate unavailable";
     const pace=dates?dates.weeks+" weeks · "+range(dates.weeks,dates.capacity)+" lessons at 1–2/week":"Calendar unavailable";
-    return {rows,average,action,estimate,timing,previousEstimate,counts,stats,dates,projection,pace,remaining,extra,canMove,done:done.length,total:real.length,
+    return {rows,level,min,choice,average,action,estimate,timing,previousEstimate,counts,stats,dates,projection,pace,remaining,extra,canMove,done:done.length,total:real.length,
       nDone:nDone.length,n:n.length,proof:proof(rows),origin,goal,full,rate,history:all.length,
       baseline:origin+" → "+(goal||"end of indexed books")+" · "+full+" full lessons / "+all.length+" charted"+
         (rate==null?"":" · ~"+fmt(rate)+" full/week at recorded pace (~"+Math.round(rate*dates.weeks)+" more)")};
   }
-  const api={analyze,calendar,proof,linked,progress};
+  const api={analyze,calendar,proof,linked,progress,planChart};
   if(typeof module!=="undefined")module.exports=api;
   else root.TTPlannerEvidence=api;
 })(globalThis);
