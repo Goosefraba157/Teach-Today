@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Adapted V1 planner choices and Records to narrow screens. Added phone shortcuts for Groups, Planner and lesson preview.
+
 - Added direct read-only iPad backup access to browser welcome and Home, with a reminder that browser edits stay separate from Stage.
 
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
