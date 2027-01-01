@@ -16,6 +16,17 @@ test("preview never reserves a number and ignores excluded or test plans", () =>
   assert.equal(nextNumber(group),null);
 });
 
+test("check every eligible lesson number when previewing or correcting a record",()=>{
+  const {lessonNumberTaken}=require("../sync-safety");
+  const plan={lessonNumber:14,lessons:[{lessonSequence:14},{lessonSequence:16}]};
+  const g={lessonSerial:9,history:[plan,{status:"Test",lessonNumber:24}]};
+  assert.equal(nextNumber(g),17);
+  assert.equal(lessonNumberTaken(g,16),true);
+  assert.equal(lessonNumberTaken(g,14,plan),false);
+  assert.equal(lessonNumberTaken(g,24),false);
+  for(const lessonSerial of [-1,"invalid",1.25,Number.MAX_SAFE_INTEGER])assert.equal(nextNumber({...g,lessonSerial}),null);
+});
+
 test("import cannot supply a plan ID, active student or official number", () => {
   const file={format:"tt-fig-1",focus:"Practice",evidence:"match",sections:Array(9).fill("review"),
     customize:{page:2,type:"AB",half:"bottom",sentence:4,studentId:"other",lessonNumber:27,savedPlanId:"other",

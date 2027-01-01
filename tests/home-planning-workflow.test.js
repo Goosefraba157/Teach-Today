@@ -277,6 +277,42 @@ test("planner draft saves preserve both the previous verified draft and a recove
   assert.equal(context.ttReadPlannerRecovery(group), null);
 });
 
+test("new starts use distinct identities even with a stale serial and reused lesson ID",()=>{
+  const group={id:"g",lessonSerial:10,history:[{id:"old",lessonNumber:16,status:"Complete",lessons:[{id:"old"}]}]};
+  const ctx=vm.createContext({
+    window:{TeachTodaySyncSafety:require("../sync-safety")},appState:{groups:[group],lessonDrafts:{}},
+    ttTodayKey:()=>"2027-01-07",ttDateFromKey:s=>s,ttDailyPlanFor:()=>group.history.at(-1),
+    ttLessonFileName:()=>"example",ttLessonTabLabel:()=>"example",ttPlanSessionDay:()=>"1",
+    ttEnsureLessonWorkflow:(p,l)=>{p.lessonNumber=l.lessonSequence;p.sessions={}},
+    ttRecordPlanRevision(){},ttAddLessonTab(){},ttSyncCombinedLessonLinks(){},ttDraftKey:()=>"g"
+  });
+  vm.runInContext(functionBody("ttRequiredNextNumber","ttRecalculateLessonSerial")+functionBody("ttSaveGeneratedLesson","ttSaveCurrentLesson"),ctx);
+  const start=id=>ctx.ttSaveGeneratedLesson({id:"old",individualStudentId:id},group,{id:"1.1"},{starting:true,persist:false});
+  const a=start("a"),b=start("b"),c=start();
+  assert.deepEqual([a.lessonNumber,b.lessonNumber,c.lessonNumber],[17,18,19]);
+  assert.equal(new Set(group.history.map(p=>p.id)).size,4);
+  assert.equal(new Set(group.history.map(p=>p.lessons[0].id)).size,4);
+  for(const p of [a,b,c])assert.equal(p.lessons[0].savedPlanId,p.id);
+  group.lessonSerial="bad";
+  assert.throws(()=>start("c"),/counter/);
+  assert.equal(group.history.length,4);
+});
+
+test("combined links respect the guest sequence and retain the number on later saves",()=>{
+  const host={id:"g"},guest={id:"guest",lessonSerial:20,history:[{lessonNumber:24}]};
+  const ctx=vm.createContext({window:{TeachTodaySyncSafety:require("../sync-safety")},appState:{groups:[host,guest]},
+    ttApplyPlanRosterSnapshot(){},ttClone:structuredClone});
+  vm.runInContext(functionBody("ttRequiredNextNumber","ttRecalculateLessonSerial")+functionBody("ttSyncCombinedLessonLinks","ttRecordTime"),ctx);
+  const plan={id:"p",participatingGroupIds:["g","guest"],guestLessonNumbers:{guest:24},lessons:[{id:"l"}]};
+  ctx.ttSyncCombinedLessonLinks(plan,host);
+  assert.equal(guest.history[1].lessonNumber,25);
+  guest.lessonSerial=26;
+  ctx.ttSyncCombinedLessonLinks(plan,host);
+  assert.equal(guest.history.length,2);
+  assert.equal(guest.history[1].lessonNumber,25);
+  assert.equal(guest.lessonSerial,26);
+});
+
 test("new lessons never overwrite a completed or incomplete same-day plan", () => {
   const saveGenerated = functionBody("ttSaveGeneratedLesson", "ttSaveCurrentLesson");
   assert.match(saveGenerated, /!\["Complete", "Incomplete", "Test"\]\.includes\(dailyPlan\.status\)/);

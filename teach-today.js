@@ -10336,11 +10336,17 @@ async function ttRunPlannerAction(group, options) {
     ? await ttShowLessonSessionPicker(group, planned.lesson, { individual:item, date: ["group", "part1", "part2"].includes(lessonType) ? scheduledDate : "" })
     : null;
   if (options.startTeaching && !editingOpenPlan && !choice) return false;
-  const plannerIsCurrent = () => group === ttPlannerGroup() && draft === ttPlannerDraft && ttActiveOpenPlan(group) === openPlan
-    && (proposed===null || proposed===window.TeachTodaySyncSafety.nextLessonNumber(group))
-    && (!item || (choice?.studentId === item.studentId && window.TTPlannerSources.valid(item)
+  const plannerIsCurrent = () => {
+    if (group !== ttPlannerGroup() || draft !== ttPlannerDraft) return false;
+    if (ttActiveOpenPlan(group) !== openPlan ||
+        (proposed !== null && proposed !== window.TeachTodaySyncSafety.nextLessonNumber(group))) {
+      alert("The group lesson changed. Reopen the planner to check the next number. No new lesson was started.");
+      return false;
+    }
+    return !item || (choice?.studentId === item.studentId && window.TTPlannerSources.valid(item)
       && !ttCombinationFor(group,scheduledDate) && !ttCombinationFor(group,choice.date)
-      && ttPulloutRoster(group,choice.date).some(entry => entry.studentId === item.studentId)));
+      && ttPulloutRoster(group,choice.date).some(entry => entry.studentId === item.studentId));
+  };
   if (!plannerIsCurrent()) return false;
   if (choice?.studentId && !ttPulloutRoster(group, choice.date).some(entry => entry.studentId === choice.studentId)) {
     throw new Error("The selected student is no longer available for this session.");
