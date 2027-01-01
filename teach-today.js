@@ -7203,11 +7203,9 @@ function ttRenderHomeContinuity(enabled = true) {
   const plannedDay2Date = openPlan.plannedDay2Date || ttNextInstructionDateKey(openPlan.sessions?.["1"]?.date || sessionDate);
   const nextPlanDate = ttNextPlanningDateKey(openPlan.sessions?.[day]?.date || sessionDate);
   const nextPlanNumber = Number(ttPlanLessonNumber(openPlan, lesson, group)) + 1;
-  const upcoming = ttIndividualSuggestion(group, openPlan);
   container.innerHTML = `<div class="continuity-copy"><span>Current lesson</span>
       <strong>${escapeHtml(group.name)} · Lesson ${escapeHtml(ttPlanLessonNumber(openPlan, lesson, group))} · Substep ${escapeHtml(lesson.substep || group.substep || "--")}</strong>
-      <small>${escapeHtml(ttLongLessonDate(sessionDate))} · Reader ${escapeHtml(lesson.reader || "--")}, wordlist p. ${escapeHtml(lesson.wordlistPageNumber || "--")}${summary.done.length ? ` · Finished sections: ${escapeHtml(summary.done.join(", "))}` : ""}${summary.skipped.length ? ` · Skipped: ${escapeHtml(summary.skipped.join(", "))}` : ""}</small>
-      ${upcoming ? `<small>${escapeHtml(upcoming.message)}</small>` : ""}</div>
+      <small>${escapeHtml(ttLongLessonDate(sessionDate))} · Reader ${escapeHtml(lesson.reader || "--")}, wordlist p. ${escapeHtml(lesson.wordlistPageNumber || "--")}${summary.done.length ? ` · Finished sections: ${escapeHtml(summary.done.join(", "))}` : ""}${summary.skipped.length ? ` · Skipped: ${escapeHtml(summary.skipped.join(", "))}` : ""}</small></div>
     <div class="continuity-actions">
       <label>Day ${escapeHtml(day)} date<input type="date" value="${escapeHtml(sessionDate || ttTodayKey())}" data-continuity-session-date></label>
       <button class="continuity-primary" type="button" data-continuity="resume">Continue Lesson</button>
@@ -7636,38 +7634,6 @@ function ttSyncRecommendedSentenceForWordlist(group, skill) {
   ttPlannerDraft.sentenceRecommendation = sentence.recommendation || null;
 }
 
-function ttDecodingPilot(group, records, index, open = null) {
-  if (!group?.id || group.students?.length !== 1 || group.readerLevel !== "AB") return null;
-  const studentId = group.studentIds?.[group.students[0]];
-  const plans = ttOfficialLessonPlans(group);
-  const plan = plans.at(-1);
-  const lesson = plan?.lessons?.[0];
-  if (!studentId || !plan?.id || !lesson?.id || plan.source !== "TeachToday"
-      || (open && open.id !== plan.id) || lesson.substep !== group.substep || lesson.readerLevel !== "AB") return null;
-  const matches = row => row.studentId === studentId && row.planId === plan.id
-    && row.lessonId === lesson.id && row.schoolYearId === group.schoolYearId;
-  const latest = (records || []).filter(row => matches(row) && row.groupId === group.id
-    && !row.historicalBaseline && Number.isFinite(Date.parse(row.date)))
-    .sort((a,b) => Date.parse(a.date) - Date.parse(b.date)).at(-1);
-  if (!latest || latest.level !== "AB" || latest.substep !== lesson.substep
-      || latest.total !== 15 || !Number.isInteger(latest.correct) || latest.correct < 0 || latest.correct > 15
-      || Number(latest.wordlistPage) !== Number(lesson.wordlistPageNumber)) return null;
-  const pages = Object.keys(index?.[lesson.substep]?.AB || {}).map(Number).sort((a,b) => a-b);
-  const position = pages.indexOf(Number(latest.wordlistPage));
-  if (position < 0) return null;
-  const repeat = latest.correct < 14;
-  const page = pages[position + (repeat ? 0 : 1)];
-  const encoding = group.dictationAssessments?.some(row => matches(row)
-    && row.assessmentStatus === "assessed" && row.assessedCategories?.includes("5 real words"));
-  const action = page ? (repeat ? "Reteach" : "Continue to") + " p. " + page : "Review substep advancement";
-  const misses = Array.isArray(latest.wrongWords) ? latest.wrongWords.filter(w => typeof w === "string").slice(0,3) : [];
-  return { page, message: `Suggested · ${lesson.substep} AB · ${action} · Section 4 ${latest.correct}/15 · Section 8 real words ${encoding ? "recorded" : "pending"}${misses.length ? " · Review " + misses.join(", ") : ""}` };
-}
-
-function ttIndividualSuggestion(group, open) {
-  return ttDecodingPilot(group, appState.masterRecords, window.readerChartIndex, open);
-}
-
 function ttEnsurePlannerDraft(group, { fresh = false } = {}) {
   if (!group) return {};
   if (ttPlannerDraft.groupId === group.id) return ttPlannerDraft;
@@ -7848,27 +7814,6 @@ function ttRenderPlannerPanel() {
     : escapeHtml(group.name || "Lesson builder");
   const plannerEyebrow = panel.querySelector(".planner-head .eyebrow");
   if (plannerEyebrow) plannerEyebrow.textContent = editingOpenPlan ? "Edit Current Lesson" : "Plan New Lesson";
-  const pilot = ttById("ttIndividualSuggestion");
-  if (pilot) {
-    const suggestion = !editingOpenPlan && draft.substep === group.substep && level === "AB"
-      ? ttIndividualSuggestion(group) : null;
-    pilot.textContent = suggestion?.message || "";
-    const page = suggestion?.page;
-    if (page && page !== Number(draft.wordlist) && pageList(skill, "wordlist", level).map(Number).includes(page)) {
-      const apply = document.createElement("button");
-      apply.type = "button";
-      apply.textContent = "Use p. " + page + " and reset word and sentence choices";
-      apply.onclick = () => {
-        const select = ttById("ttPlannerWordlist");
-        if (!select || ttPlannerGroup()?.id !== group.id || ttPlannerDraft !== draft
-            || ttIndividualSuggestion(group)?.page !== page || ttActiveOpenPlan(group)) return;
-        select.value = String(page);
-        if (select.value) select.dispatchEvent(new Event("change"));
-      };
-      pilot.append(" ", apply);
-    }
-    pilot.hidden = !pilot.textContent;
-  }
   const customizeTitle = panel.querySelector(".planner-customize-heading strong");
   if (customizeTitle) customizeTitle.textContent = editingOpenPlan ? "Review or change the saved lesson" : "Review or customize before teaching";
   ttById("ttPlannerLastLesson").innerHTML = ttPlannerLastLessonHtml(group);

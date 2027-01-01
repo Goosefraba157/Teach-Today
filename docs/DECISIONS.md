@@ -110,7 +110,7 @@ This file records decisions future chats should not accidentally reverse. Curren
 
 ## Lesson identity and continuity
 
-- **Individual planning:** A saved Section 4 decoding assessment can inform the next suggestion before dictation. Missing Section 8 remains pending. Suggesting a page neither completes a lesson nor reserves a number. The pilot uses a provisional 14/15 cutoff and leaves substep transitions to the teacher.
+- **Individual planning:** A saved Section 4 decoding assessment can inform the next suggestion before dictation. Missing Section 8 remains pending. Suggesting a page neither completes a lesson nor reserves a number. The separate Home pilot uses 12/15 as the accuracy benchmark and counts the latest attempt per linked plan. Typically allow three lessons, with teacher discretion for two in strong individual instruction. Prefer an available N check following the real-word sequence. Only the teacher decides progression. Keep edits in memory outside the official planner and its numbering.
 
 - **Decision:** A group may have one explicitly active lesson at a time. The app must identify it by lesson number, group, session day, and a teacher-selected date.
 - **45+45 sessions:** Day 1 and Day 2 belong to the same lesson number but store separate dates. Day 2 defaults to the next Monday-Thursday instructional date and remains editable. The teacher may complete the lesson as-is at any point; unfinished sections are valid.

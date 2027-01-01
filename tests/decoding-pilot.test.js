@@ -1,29 +1,37 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const src = require("node:fs").readFileSync(require.resolve("../teach-today.js"), "utf8");
-const pilot = Function(src.slice(src.indexOf("function ttOfficialLessonPlans"), src.indexOf("function ttRecalculateLessonSerial"))
-  + src.slice(src.indexOf("function ttDecodingPilot"), src.indexOf("function ttIndividualSuggestion"))
-  + "return ttDecodingPilot")();
-const index = { "2.1": { AB: { 2: {}, 4: {} } } };
-const plan = { id:"p", source:"TeachToday", status:"In progress", lessons:[{id:"l",substep:"2.1",readerLevel:"AB",wordlistPageNumber:2}] };
-const group = { id:"g",students:["Example"],studentIds:{Example:"s"},schoolYearId:"y",readerLevel:"AB",substep:"2.1",lessonSerial:28,history:[plan] };
-const row = { studentId:"s",planId:"p",lessonId:"l",groupId:"g",schoolYearId:"y",level:"AB",substep:"2.1",wordlistPage:2,date:"2026-10-01",total:15,correct:14,automaticity:false };
-test("partial lesson gives a preview without advancing counters or closing the lesson", () => {
+const recommend = require("../recommended-next.js");
+const entry = {t:Array(15).fill("top"),b:Array(15).fill("bottom")};
+const indexes = {readerChartIndex:{"2.1":{AB:{2:entry,4:entry},N:{5:entry}}}};
+const group = {id:"g",students:["Example","Other"],studentIds:{Example:"s",Other:"o"},schoolYearId:"y",
+  lessonSerial:28,history:[1,2,3].map(i=>({id:"p"+i,status:"Taught",lessons:[{id:"l"+i}]}))};
+const row = {studentId:"s",planId:"p1",lessonId:"l1",groupId:"g",schoolYearId:"y",level:"AB",
+  substep:"2.1",wordlistPage:2,chartHalf:"top",date:"2026-10-01",total:15,correct:11,automaticity:false};
+const run = (...masterRecords) => recommend({masterRecords},group,"Example",indexes);
+test("a partial lesson gives a private preview without advancing counters or closing the lesson", () => {
   const before = JSON.stringify(group);
-  const result = pilot(group,[row],index,plan);
-  assert.equal(result.page,4);
-  assert.match(result.message,/pending/);
+  const result = run(row);
+  assert.equal(result.page,2);
+  assert.equal(result.fields.length,9);
+  assert.match(result.fields[3][1],/bottom half/);
+  assert.equal(result.encoded,false);
   assert.equal(JSON.stringify(group),before);
 });
-test("latest decoding attempt decides, including when dictation is recorded", () => {
-  const g = {...group,dictationAssessments:[{...row,assessmentStatus:"assessed",assessedCategories:["5 real words"]}]};
-  const result = pilot(g,[{...row,date:"2026-10-02",correct:12},row],index);
-  assert.equal(result.page,2);
-  assert.match(result.message,/recorded/);
+test("latest attempt counts once, 12 advances despite missing dictation", () => {
+  const result = run({...row,date:"2026-10-02",correct:12},row);
+  assert.equal(result.page,4);
+  assert.equal(result.count,1);
+  assert.equal(result.average,12);
 });
-test("reject unrelated or incomplete evidence and shared groups", () => {
-  for (const patch of [{studentId:"other"},{planId:"other"},{lessonId:"other"},{schoolYearId:"other"},{total:5},{correct:null}])
-    assert.equal(pilot(group,[{...row,...patch}],index),null);
-  assert.equal(pilot({...group,students:["Example","Other"]},[row],index),null);
-  assert.equal(pilot(group,[row],index,{id:"other"}),null);
+test("ignore unrelated, unlinked, partial and other student data", () => {
+  for (const patch of [{studentId:"o"},{planId:"other"},{lessonId:"other"},{schoolYearId:"other"},{total:5},{correct:null}])
+    assert.equal(run({...row,...patch}),null);
+  assert.equal(run(row,{...row,studentId:"o",correct:15,wrongWords:["other"]}).page,2);
+});
+test("follow completed real pages with an N check, then review advancement", () => {
+  const next = {...row,planId:"p2",lessonId:"l2",wordlistPage:4,correct:13,date:"2026-10-02"};
+  assert.equal(run(row,next).type,"N");
+  const n = {...row,planId:"p3",lessonId:"l3",wordlistPage:5,level:"N",correct:12,date:"2026-10-03"};
+  assert.match(run(row,next,n).reason,/Review for advancement/);
+  assert.doesNotMatch(run(row,next,{...n,correct:11}).reason,/Review for advancement/);
 });

@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Isolated #34 in Home → Recommended Next Lesson. Review and edit nine proposed sections for an individual in a shared group. Reverted inline planner changes. Edits last until reload.
+
 - Pilot #34 previews a next AB page for one-student groups after Section 4, even with Section 8 pending. Explicit page selection uses the existing Customize controls.
 
 This is a concise development record. Student names, IDs, results, and other private data do not belong here.
