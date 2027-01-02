@@ -59,8 +59,9 @@
       }
     }
     const read=day(reads.at(-1)?.date)||"", spell=[...spells.values()].sort().at(-1)||"";
-    const full=reads.filter(r=>spells.has(key(r)) && [day(r.date),spells.get(key(r))].sort()[1]>=monday).length;
-    return {read,spell,full,oldest:read<spell?read:spell};
+    const completions=reads.filter(r=>spells.has(key(r))).map(r=>[day(r.date),spells.get(key(r))].sort()[1]);
+    const full=completions.filter(d=>d>=monday).length;
+    return {read,spell,full,pairedToday:completions.includes(today),oldest:read<spell?read:spell};
   }
   function plan(state,calendar,api,site,settings,duration,now=new Date()){
     const stamp=clock.format(now), today=stamp.slice(0,10), weekday=new Date(today).getUTCDay();
@@ -87,9 +88,17 @@
         }
         return result;
       }
-      const row={...data,label:person.label,reason:"",times:[],days:0};
+      const row={...data,label:person.label,reason:"",times:[],days:0,goal:2};
+      if(ranges.length){
+        let openDays=0;
+        for(let i=0;i<4;i++) if(starts(shift(monday,i),0).length) openDays++;
+        row.goal=Math.min(2,Math.max(data.full,openDays));
+      }
       rows.push(row);
       if(data.full>=2) row.reason="Goal met";
+      else if(row.goal===0) row.reason="No eligible day this week";
+      else if(data.full>=row.goal) row.reason="Limited week · target met";
+      else if(data.pairedToday) row.reason="Paired today";
       else if(!ranges.length) row.reason="Check availability";
       else {
         row.times=starts(today,minutes(stamp.slice(11,16))+(now.getSeconds()||now.getMilliseconds()?1:0));
@@ -117,4 +126,123 @@
     module.exports={plan,windows,matchCampus};
     return;
   }
+  const panel=document.getElementById("campusPulls");
+  if(!panel) return;
+  const sites=[], settings=new Map();
+  const byId=id=>document.getElementById(id);
+  const campus=byId("pullSite"), output=byId("pullResults"), blocks=byId("pullBlocks");
+  const selected=()=>sites[Number(campus.value)-1];
+  const say=text=>{byId("pullNotice").textContent=text;};
+  function add(parent,tag,text){
+    const el=document.createElement(tag);
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  }
+  function available(){
+    return typeof appState!=="undefined" && appState && window.TeachTodayAttendanceCalendar &&
+      window.TTPlannerEvidence && byId("ttHomeSchoolYear").value===appState.activeSchoolYearId;
+  }
+  function edit(){
+    const list=byId("pullRoster");
+    list.replaceChildren();
+    if(!panel.open || !available()) return;
+    for(const person of roster(appState,window.TeachTodayAttendanceCalendar).values()){
+      const config=settings.get(person.id)||{hours:""};
+      const row=add(list,"div","");
+      const label=person.label+" · "+person.members.map(m=>m.g.name).join(", ");
+      add(row,"strong",label);
+      const select=add(row,"select","");
+      select.setAttribute("aria-label",label+" campus");
+      select.add(new Option("Unassigned","0"));
+      sites.forEach((site,i)=>select.add(new Option(site.name,String(i+1))));
+      select.value=String(sites.indexOf(config.site)+1);
+      const input=add(row,"input","");
+      input.setAttribute("aria-label",label+" availability");
+      input.placeholder="MTWR 09:00-10:00";
+      input.value=config.hours;
+      input.autocomplete="off";
+      input.spellcheck=false;
+      select.onchange=input.oninput=()=>{
+        config.site=sites[Number(select.value)-1];
+        config.hours=input.value;
+        settings.set(person.id,config);
+        refresh();
+      };
+    }
+  }
+  const time=t=>((Math.floor(t/60)+11)%12+1)+":"+String(t%60).padStart(2,"0")+(t<720?" am":" pm");
+  function refresh(){
+    output.replaceChildren();
+    if(!panel.open) return;
+    if(!available()) return void add(output,"p","Open the active school year to plan pulls.");
+    if(!selected()) return void add(output,"p","Select a campus or add one in Setup.");
+    try{
+      const result=plan(appState,window.TeachTodayAttendanceCalendar,window.TTPlannerEvidence,
+        selected(),settings,Number(byId("pullDuration").value));
+      if(result.message) return void add(output,"p",result.message);
+      const {slots,rows,stamp}=result;
+      add(output,"strong",selected().name+" · "+stamp.slice(0,16)+" Central");
+      if(!rows.length) add(output,"p","Assign students in Setup.");
+      const detail=r=>r.full+"/"+r.goal+" paired lessons · Decoding "+(r.read||"—")+" · Encoding "+(r.spell||"—");
+      slots.forEach(({start,end,row},i)=>{
+        const line=add(output,"p","");
+        add(line,"b",(i?"":"Next · ")+time(start)+" – "+time(end)+" · "+row.label);
+        add(line,"small",detail(row)+(row.days<row.goal-row.full?" · Limited days left":""));
+      });
+      for(const row of rows.filter(r=>r.reason)){
+        const line=add(output,"p",row.label+" · "+row.reason);
+        add(line,"small",detail(row));
+      }
+    }catch(e){add(output,"p",e.message);}
+  }
+  function choose(){
+    blocks.disabled=!selected();
+    blocks.value=selected()?.blocks||"";
+    refresh();
+  }
+  campus.onchange=()=>{say("");choose();};
+  blocks.oninput=()=>{if(selected())selected().blocks=blocks.value;refresh();};
+  byId("pullDuration").onchange=refresh;
+  byId("pullAdd").onclick=()=>{
+    const input=byId("pullName"), name=input.value.trim();
+    if(!name || sites.some(s=>s.name.toLowerCase()===name.toLowerCase())) return say("Enter a unique campus name.");
+    sites.push({name,blocks:""});
+    campus.add(new Option(name,String(sites.length)));
+    request++;
+    campus.value=String(sites.length);
+    input.value="";
+    say("");
+    edit();
+    choose();
+  };
+  let request=0;
+  function locate(mark){
+    const site=selected(), token=++request;
+    if(mark&&!site) return say("Select a campus first.");
+    if(!mark){campus.value="0";choose();}
+    const fail=()=>{if(token===request)say("Location unavailable or uncertain. Choose your campus manually.");};
+    if(!navigator.geolocation) return fail();
+    say("Checking location once…");
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(token!==request||!panel.open) return;
+      if(!(coords.accuracy<=100)) return fail();
+      if(mark){
+        site.point={latitude:coords.latitude,longitude:coords.longitude};
+        return say("Marked "+site.name+" for this tab.");
+      }
+      const match=matchCampus(coords,sites);
+      if(!match) return fail();
+      campus.value=String(sites.indexOf(match)+1);
+      say("Matched "+match.name+". Check before pulling.");
+      choose();
+    },fail,{timeout:10000,maximumAge:0,enableHighAccuracy:true});
+  }
+  byId("pullMark").onclick=()=>locate(true);
+  byId("pullLocate").onclick=()=>locate(false);
+  campus.addEventListener("change",()=>request++);
+  panel.ontoggle=()=>{request++;edit();choose();};
+  new MutationObserver(()=>{if(panel.open){edit();refresh();}}).observe(byId("ttHomeGroups"),{childList:true});
+  setInterval(()=>{if(panel.open&&!document.hidden)refresh();},30000);
+  document.addEventListener("visibilitychange",()=>{if(panel.open)refresh();});
 })();

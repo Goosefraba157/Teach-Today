@@ -7,7 +7,7 @@
 
 ## Last Updated
 
-Logos #67 logos/campus-pulls from 828d941. Added campus-pulls.js scheduling logic for campus-filtered pulls. Syntax passed. Next add teacher controls and fictional tests. No release or data changes.
+Logos #67 logos/campus-pulls from 828d941. Teacher Home preview in TeachToday.html and campus-pulls.js. tests/campus-pulls.test.js passed all six fictional checks and isolated Chrome showed the expected 25-minute slot. No release, migration or data changes. Next reconcile HTML and offline cache with Original #48 and phone work, confirm paired-lesson definition, test Stage location permissions and manual fallback on iPad. Campus points, student mappings, hours and blocks are tab-only pending private persistence design. No real schedules loaded. Full suite and integrated device behavior unverified.
 
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 

@@ -2,7 +2,7 @@
 
 ## 2027-01-01
 
-- Added isolated campus pull scheduling logic using linked evidence and school days.
+- Added teacher Home campus pull preview with optional one-time campus matching, manual selection, tab-only schedules, testing blocks, linked decoding/encoding and 20–30 minute suggestions.
 
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
 
