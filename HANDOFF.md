@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Logos #67 logos/campus-pulls from 828d941. Added campus-pulls.js scheduling logic for campus-filtered pulls. Syntax passed. Next add teacher controls and fictional tests. No release or data changes.
+
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.
 
 2027-01-01

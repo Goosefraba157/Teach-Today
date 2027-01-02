@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Added isolated campus pull scheduling logic using linked evidence and school days.
+
 - Show taught lesson and charting totals with page types, numbers and halves in the individual brief. Keep repeat pages and count corrected scores once.
 
 - Added history-first lesson planning and private versioned Markdown journals.

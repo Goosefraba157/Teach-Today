@@ -1,0 +1,120 @@
+// Teacher Home only. No writes to appState, storage or the network.
+(function () {
+  "use strict";
+  const clock = new Intl.DateTimeFormat("sv-SE", {
+    timeZone:"America/Chicago", year:"numeric", month:"2-digit", day:"2-digit",
+    hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"
+  });
+  const minutes = s => Number(s.slice(0,2))*60 + Number(s.slice(3,5));
+  const day = value => /^\d{4}-\d\d-\d\d$/.test(value) ? value :
+    Number.isFinite(Date.parse(value)) ? clock.format(new Date(value)).slice(0,10) : "";
+  const shift = (d,n) => new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
+  const key = r => JSON.stringify([r.groupId,r.planId,r.lessonId]);
+  function windows(text, exception=false) {
+    if (!text.trim()) return [];
+    return text.split(",").map(part=>{
+      const match=/^(\S+)\s+([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.exec(part.trim());
+      if (!match) throw Error("Check the time format. Use 24-hour times and separate entries with commas.");
+      const [,days,h,m,endH,endM]=match, start=60*h + +m, end=60*endH + +endM;
+      const valid=exception ? /^\d{4}-\d\d-\d\d$/.test(days)&&Number.isFinite(Date.parse(days))&&shift(days,0)===days : /^[MTWR]+$/.test(days);
+      if (!valid || start>=end) throw Error("Check the days and start/end times.");
+      return {days,start,end};
+    });
+  }
+  function matchCampus(point,sites) {
+    if (!(point.accuracy>=0 && point.accuracy<=100)) return null;
+    const near=sites.filter(s=>s.point && Math.hypot(
+      (s.point.latitude-point.latitude)*111320,
+      (s.point.longitude-point.longitude)*111320*Math.cos(point.latitude*Math.PI/180)
+    )<=200);
+    return near.length===1 ? near[0] : null;
+  }
+  function roster(state,calendar) {
+    const people=new Map();
+    for(const g of calendar.groups(state,state.activeSchoolYearId)){
+      if(g.status!=="active") continue;
+      for(const name of g.students||[]){
+        const id=g.studentIds?.[name];
+        if(!id) continue;
+        const label=name.trim().split(/\s+/).map((s,i)=>i?s[0]+".":s).join(" ");
+        if(!people.has(id)) people.set(id,{id,label,members:[]});
+        people.get(id).members.push({g,name});
+      }
+    }
+    return people;
+  }
+  function evidence(state,person,api,monday,today) {
+    const reads=api.linked(state,person.members[0].g,person.id).filter(r=>day(r.date)<=today);
+    const spells=new Map();
+    for(const g of state.groups){
+      if(g.schoolYearId!==state.activeSchoolYearId) continue;
+      for(const e of g.dictationAssessments||[]){
+        if(e.studentId!==person.id || e.schoolYearId!==g.schoolYearId || e.assessmentStatus!=="assessed" ||
+           !e.assessedCategories?.includes("5 real words") || !e.planId || !e.lessonId) continue;
+        const d=day(e.sessionDate||e.date), k=key({...e,groupId:g.id});
+        if(!d || d>today || d<= (spells.get(k)||"")) continue;
+        const p=g.history?.find(p=>p.id===e.planId);
+        if(p && !p.excludedFromLessonSequence && p.status!=="Test" &&
+           p.lessons?.some(l=>l.id===e.lessonId&&(!l.individualStudentId||l.individualStudentId===person.id))) spells.set(k,d);
+      }
+    }
+    const read=day(reads.at(-1)?.date)||"", spell=[...spells.values()].sort().at(-1)||"";
+    const full=reads.filter(r=>spells.has(key(r)) && [day(r.date),spells.get(key(r))].sort()[1]>=monday).length;
+    return {read,spell,full,oldest:read<spell?read:spell};
+  }
+  function plan(state,calendar,api,site,settings,duration,now=new Date()){
+    const stamp=clock.format(now), today=stamp.slice(0,10), weekday=new Date(today).getUTCDay();
+    const year=state.activeSchoolYearId, event=calendar.district(today,year);
+    if(year!=="2026-2027" || today<"2026-08-11" || today>"2027-05-26") return {message:"Outside the supported DISD calendar."};
+    if(event || weekday<1 || weekday>4) return {message:event?.label || "Outside Monday–Thursday pull days."};
+    const monday=shift(today,1-weekday), blocks=windows(site.blocks,true);
+    const rows=[], slots=[];
+    for(const person of roster(state,calendar).values()){
+      const config=settings.get(person.id);
+      if(config?.site!==site) continue;
+      const ranges=windows(config.hours), data=evidence(state,person,api,monday,today);
+      function starts(date,from){
+        const code="SMTWRFS"[new Date(date).getUTCDay()];
+        if(calendar.district(date,year) || date>"2027-05-26" || person.members.some(({g,name})=>{
+          const session=state.attendanceSessions?.[g.id]?.[date];
+          return g.attendanceDayReasons?.[date]?.reason || session?.status==="no-session" || session?.attendance?.[name]===false;
+        })) return [];
+        const result=[];
+        for(const w of ranges.filter(w=>w.days.includes(code))){
+          for(let t=Math.max(from,w.start); t+duration<=w.end; t++){
+            if(!blocks.some(b=>b.days===date&&b.start<t+duration&&b.end>t)) result.push(t);
+          }
+        }
+        return result;
+      }
+      const row={...data,label:person.label,reason:"",times:[],days:0};
+      rows.push(row);
+      if(data.full>=2) row.reason="Goal met";
+      else if(!ranges.length) row.reason="Check availability";
+      else {
+        row.times=starts(today,minutes(stamp.slice(11,16))+(now.getSeconds()||now.getMilliseconds()?1:0));
+        row.days=Number(!!row.times.length);
+        for(let i=weekday;i<4;i++) if(starts(shift(today,i-weekday),0).length) row.days++;
+        if(!row.times.length) row.reason="No opening today";
+      }
+    }
+    const priority=(a,b)=>a.full-b.full || a.days-b.days || a.oldest.localeCompare(b.oldest) ||
+      a.times.at(-1)-b.times.at(-1) || a.label.localeCompare(b.label);
+    const remaining=rows.filter(r=>r.times.length);
+    while(remaining.length){
+      const start=Math.min(...remaining.map(r=>r.times[0]));
+      const next=remaining.filter(r=>r.times[0]===start).sort(priority)[0];
+      slots.push({start,end:start+duration,row:next});
+      remaining.splice(remaining.indexOf(next),1);
+      for(const r of [...remaining]){
+        r.times=r.times.filter(t=>t>=start+duration);
+        if(!r.times.length){r.reason="Conflicting window";remaining.splice(remaining.indexOf(r),1);}
+      }
+    }
+    return {slots,rows:rows.sort(priority),stamp};
+  }
+  if(typeof module!=="undefined" && module.exports) {
+    module.exports={plan,windows,matchCampus};
+    return;
+  }
+})();
