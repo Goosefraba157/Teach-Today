@@ -104,3 +104,25 @@ test("reject wrong year, overlapping IDs, invalid points and unrelated rosters",
     assert.throws(()=>readProfile(data,state,calendar));
   }
 });
+test("Home shows two timed suggestions and never assigns a time without a schedule",()=>{
+  const {run,settings,add}=fixture();
+  assert.deepEqual(run().picks.map(p=>p.start),[540,565]);
+  settings.get("a").hours="";
+  assert.equal(run().picks.length,1);
+  settings.get("b").hours="";
+  add("a","1","2026-12-10");add("b","1","2026-12-16");
+  add("a","1","2026-12-10",true);add("b","1","2026-12-16",true);
+  const picks=run().picks;
+  assert.deepEqual(picks.map(p=>p.row.label),["Blue A.","Amber B."]);
+  assert.ok(picks.every(p=>p.start===undefined));
+});
+test("untimed priorities respect absence, campus testing and day closures",()=>{
+  const {run,settings,state,site,g}=fixture();
+  for(const c of settings.values()) c.hours="";
+  state.attendanceSessions.g[today]={attendance:{"Blue A":false}};
+  assert.deepEqual(run().picks.map(p=>p.row.label),["Amber B."]);
+  site.blocks=today+" 09:00-10:30";
+  assert.equal(run().picks.length,0);
+  g.attendanceDayReasons={[today]:{reason:"testing"}};
+  assert.equal(run(today,"11:00").picks.length,0);
+});

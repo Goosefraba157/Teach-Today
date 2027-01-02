@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Show the first two suggested pulls directly on teacher Home. Keep full-day details collapsed and mark unknown availability without estimating times.
+
 - Preview a private campus file and match active students by stable ID across group changes. Reject conflicting assignments.
 
 - Added teacher Home campus pull preview with optional one-time campus matching, manual selection, tab-only schedules, testing blocks, linked decoding/encoding and 20–30 minute suggestions.

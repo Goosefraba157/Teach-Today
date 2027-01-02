@@ -98,12 +98,15 @@
       const config=settings.get(person.id);
       if(config?.site!==site) continue;
       const ranges=windows(config.hours), data=evidence(state,person,api,monday,today);
-      function starts(date,from){
-        const code="SMTWRFS"[new Date(date).getUTCDay()];
-        if(calendar.district(date,year) || date>"2027-05-26" || person.members.some(({g,name})=>{
+      function unavailable(date){
+        return calendar.district(date,year) || date>"2027-05-26" || person.members.some(({g,name})=>{
           const session=state.attendanceSessions?.[g.id]?.[date];
           return g.attendanceDayReasons?.[date]?.reason || session?.status==="no-session" || session?.attendance?.[name]===false;
-        })) return [];
+        });
+      }
+      function starts(date,from){
+        const code="SMTWRFS"[new Date(date).getUTCDay()];
+        if(unavailable(date)) return [];
         const result=[];
         for(const w of ranges.filter(w=>w.days.includes(code))){
           for(let t=Math.max(from,w.start); t+duration<=w.end; t++){
@@ -123,7 +126,11 @@
       else if(row.goal===0) row.reason="No eligible day this week";
       else if(data.full>=row.goal) row.reason="Limited week · target met";
       else if(data.pairedToday) row.reason="Paired today";
-      else if(!ranges.length) row.reason="Check availability";
+      else if(!ranges.length){
+        const minute=minutes(stamp.slice(11,16));
+        const blocked=blocks.some(b=>b.days===today && b.start<minute+duration && b.end>minute);
+        row.reason=unavailable(today) ? "Unavailable today" : blocked ? "Campus blocked" : "Check availability";
+      }
       else {
         row.times=starts(today,minutes(stamp.slice(11,16))+(now.getSeconds()||now.getMilliseconds()?1:0));
         row.days=Number(!!row.times.length);
@@ -144,7 +151,11 @@
         if(!r.times.length){r.reason="Conflicting window";remaining.splice(remaining.indexOf(r),1);}
       }
     }
-    return {slots,rows:rows.sort(priority),stamp};
+    rows.sort(priority);
+    // Never invent a time for a student without an availability window.
+    const picks=slots.length ? slots.slice(0,2) :
+      rows.filter(r=>r.reason==="Check availability").slice(0,2).map(row=>({row}));
+    return {slots,rows,picks,stamp};
   }
   if(typeof module!=="undefined" && module.exports) {
     module.exports={plan,windows,matchCampus,readProfile};
@@ -155,6 +166,7 @@
   const sites=[], settings=new Map();
   const byId=id=>document.getElementById(id);
   const campus=byId("pullSite"), output=byId("pullResults"), blocks=byId("pullBlocks");
+  const picks=byId("pullPicks"), setup=byId("pullSetup"), dayList=byId("pullDay");
   const selected=()=>sites[Number(campus.value)-1];
   const say=text=>{byId("pullNotice").textContent=text;};
   function add(parent,tag,text){
@@ -170,7 +182,7 @@
   function edit(){
     const list=byId("pullRoster");
     list.replaceChildren();
-    if(!panel.open || !available()) return;
+    if(!setup.open || !available()) return;
     for(const person of roster(appState,window.TeachTodayAttendanceCalendar).values()){
       const config=settings.get(person.id)||{hours:""};
       const row=add(list,"div","");
@@ -198,14 +210,26 @@
   const time=t=>((Math.floor(t/60)+11)%12+1)+":"+String(t%60).padStart(2,"0")+(t<720?" am":" pm");
   function refresh(){
     output.replaceChildren();
-    if(!panel.open) return;
-    if(!available()) return void add(output,"p","Open the active school year to plan pulls.");
-    if(!selected()) return void add(output,"p","Select a campus or add one in Setup.");
+    picks.replaceChildren();
+    dayList.hidden=true;
+    panel.hidden=!available();
+    if(panel.hidden) return;
+    if(!selected()) return void add(picks,"small",sites.length ? "Choose your campus to see suggestions." : "Load your campus file in Setup to see suggestions.");
     try{
       const result=plan(appState,window.TeachTodayAttendanceCalendar,window.TTPlannerEvidence,
         selected(),settings,Number(byId("pullDuration").value));
-      if(result.message) return void add(output,"p",result.message);
+      if(result.message) return void add(picks,"small",result.message);
       const {slots,rows,stamp}=result;
+      dayList.hidden=false;
+      if(!result.picks.length) add(picks,"small",rows.length ? "No suggested pulls right now." : "Assign students in Setup.");
+      result.picks.forEach(({row,start,end},i)=>{
+        const card=add(picks,"article","");
+        const head=add(card,"header","");
+        add(head,"span",i?"Then":"First");
+        add(head,"span",start==null?"Check availability":time(start)+" – "+time(end));
+        add(card,"b",row.label);
+        add(card,"small",row.full+" of "+row.goal+" paired lessons this week");
+      });
       add(output,"strong",selected().name+" · "+stamp.slice(0,16)+" Central");
       if(!rows.length) add(output,"p","Assign students in Setup.");
       const detail=r=>r.full+"/"+r.goal+" paired lessons · Decoding "+(r.read||"—")+" · Encoding "+(r.spell||"—");
@@ -218,7 +242,7 @@
         const line=add(output,"p",row.label+" · "+row.reason);
         add(line,"small",detail(row));
       }
-    }catch(e){add(output,"p",e.message);}
+    }catch(e){add(picks,"small",e.message);}
   }
   function choose(){
     blocks.disabled=!selected();
@@ -267,6 +291,7 @@
       apply.hidden=true;
       fileInput.value="";
       preview.replaceChildren();
+      setup.open=false;
       say("Loaded by student ID. Choose a campus or tap Find my campus.");
       edit();
       choose();
@@ -287,13 +312,14 @@
   let request=0;
   function locate(mark){
     const site=selected(), token=++request;
+    if(!sites.length){setup.open=true;return say("Add or load a campus first.");}
     if(mark&&!site) return say("Select a campus first.");
     if(!mark){campus.value="0";choose();}
     const fail=()=>{if(token===request)say("Location unavailable or uncertain. Choose your campus manually.");};
     if(!navigator.geolocation) return fail();
     say("Checking location once…");
     navigator.geolocation.getCurrentPosition(({coords})=>{
-      if(token!==request||!panel.open) return;
+      if(token!==request||!available()) return;
       if(!(coords.accuracy<=100)) return fail();
       if(mark){
         site.point={latitude:coords.latitude,longitude:coords.longitude};
@@ -309,8 +335,9 @@
   byId("pullMark").onclick=()=>locate(true);
   byId("pullLocate").onclick=()=>locate(false);
   campus.addEventListener("change",()=>request++);
-  panel.ontoggle=()=>{request++;edit();choose();};
-  new MutationObserver(()=>{if(panel.open){edit();refresh();}}).observe(byId("ttHomeGroups"),{childList:true});
-  setInterval(()=>{if(panel.open&&!document.hidden)refresh();},30000);
-  document.addEventListener("visibilitychange",()=>{if(panel.open)refresh();});
+  setup.ontoggle=edit;
+  new MutationObserver(()=>{edit();refresh();}).observe(byId("ttHomeGroups"),{childList:true});
+  setInterval(()=>{if(!document.hidden && panel.getClientRects().length)refresh();},30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+  refresh();
 })();
