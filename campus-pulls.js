@@ -21,6 +21,10 @@
       return {days,start,end};
     });
   }
+  function shortCampus(name){
+    const base=name.replace(/\s+(?:elementary(?: school)?|new tech academy)$/i,"");
+    return base.replace(/^(?:\S+\s+[A-Z]\.\s+|(?:[A-Z]\.\s*){2,})/,"").trim() || name;
+  }
   function matchCampus(point,sites) {
     if (!(point.accuracy>=0 && point.accuracy<=100)) return null;
     const near=sites.filter(s=>s.point && Math.hypot(
@@ -153,12 +157,12 @@
     }
     rows.sort(priority);
     // Never invent a time for a student without an availability window.
-    const picks=slots.length ? slots.slice(0,2) :
-      rows.filter(r=>r.reason==="Check availability").slice(0,2).map(row=>({row}));
+    const picks=slots.length ? slots.slice(0,3) :
+      rows.filter(r=>r.reason==="Check availability").slice(0,3).map(row=>({row}));
     return {slots,rows,picks,stamp};
   }
   if(typeof module!=="undefined" && module.exports) {
-    module.exports={plan,windows,matchCampus,readProfile};
+    module.exports={plan,windows,matchCampus,readProfile,shortCampus};
     return;
   }
   const panel=document.getElementById("campusPulls");
@@ -214,7 +218,11 @@
     dayList.hidden=true;
     panel.hidden=!available();
     if(panel.hidden) return;
-    if(!selected()) return void add(picks,"small",sites.length ? "Choose your campus to see suggestions." : "Load your campus file in Setup to see suggestions.");
+    const campusName=byId("pullCampus");
+    campusName.title=selected()?.name||"";
+    const short=shortCampus(campusName.title);
+    campusName.textContent=sites.filter(s=>shortCampus(s.name)===short).length>1 ? campusName.title : short;
+    if(!selected()) return void add(picks,"small",sites.length ? "Choose campus" : "Set up campus pulls");
     try{
       const result=plan(appState,window.TeachTodayAttendanceCalendar,window.TTPlannerEvidence,
         selected(),settings,Number(byId("pullDuration").value));
@@ -222,14 +230,16 @@
       const {slots,rows,stamp}=result;
       dayList.hidden=false;
       if(!result.picks.length) add(picks,"small",rows.length ? "No suggested pulls right now." : "Assign students in Setup.");
-      result.picks.forEach(({row,start,end},i)=>{
-        const card=add(picks,"article","");
-        const head=add(card,"header","");
-        add(head,"span",i?"Then":"First");
-        add(head,"span",start==null?"Check availability":time(start)+" – "+time(end));
-        add(card,"b",row.label);
-        add(card,"small",row.full+" of "+row.goal+" paired lessons this week");
+      result.picks.forEach(({row,start},i)=>{
+        if(i) add(picks,"i","→").setAttribute("aria-hidden","true");
+        const item=add(picks,"span","");
+        item.title=row.label+" · "+(start==null?"Check availability":time(start));
+        add(item,"b",row.label);
+        if(start!=null) add(item,"time",time(start));
       });
+      if(result.picks.length && !slots.length){
+        add(output,"small","Priority only · Check availability before pulling.");
+      }
       add(output,"strong",selected().name+" · "+stamp.slice(0,16)+" Central");
       if(!rows.length) add(output,"p","Assign students in Setup.");
       const detail=r=>r.full+"/"+r.goal+" paired lessons · Decoding "+(r.read||"—")+" · Encoding "+(r.spell||"—");

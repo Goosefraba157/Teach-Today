@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Replace Home cards with a slim, expandable bar above groups showing up to three suggested students and known start times.
+
 - Show the first two suggested pulls directly on teacher Home. Keep full-day details collapsed and mark unknown availability without estimating times.
 
 - Preview a private campus file and match active students by stable ID across group changes. Reject conflicting assignments.

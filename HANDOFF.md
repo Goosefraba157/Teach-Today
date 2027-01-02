@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Logos #67 PR #68 logos/campus-pulls from 828d941, continuing 0ba3304. TeachToday.html and campus-pulls.js now show a compact three-student advisory strip above groups. Twelve campus tests passed. Fictional Chrome at 390 and 860 px confirmed campus switching, times and compact height. No deployment or live changes. Next reconcile Home/cache with Original and verify integrated Stage layout and permissions on iPad.
+
 Logos #67 PR #68 logos/campus-pulls from 828d941, continuing f5eedb4. TeachToday.html and campus-pulls.js show two advisory Home cards with times or an availability warning. Ten campus-pulls tests passed plus isolated Chrome at 390 and 860 px with fictional campus switching. No deployment or record changes. Next reconcile Home/cache with Original, verify integrated Stage permissions and iPad layout. Campus selection is manual or a one-time check. Profile reload still required.
 
 Logos #67 PR #68 logos/campus-pulls from 828d941, continuing dad2afb. Added private campus file preview in TeachToday.html and campus-pulls.js, plus tests/campus-pulls.test.js. Eight tests and isolated fictional Chrome import passed. No deployment, migration or live changes. Next reconcile Home/cache, test Stage file selection and permissions and confirm schedule persistence before release. Profile stays outside Git and reloads manually.

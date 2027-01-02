@@ -126,3 +126,24 @@ test("untimed priorities respect absence, campus testing and day closures",()=>{
   g.attendanceDayReasons={[today]:{reason:"testing"}};
   assert.equal(run(today,"11:00").picks.length,0);
 });
+test("compact strip limits timed and untimed suggestions to the first three",()=>{
+  const {run,settings,site,g}=fixture();
+  settings.get("c").site=site;
+  g.students.push("Gold D");g.studentIds["Gold D"]="d";
+  settings.set("d",{site});
+  for(const c of settings.values()) c.hours="T 09:00-11:00";
+  const timed=run();
+  assert.equal(timed.slots.length,4);
+  assert.deepEqual(timed.picks.map(p=>p.start),[540,565,590]);
+  for(const c of settings.values()) c.hours="";
+  const unknown=run();
+  assert.equal(unknown.picks.length,3);
+  assert.ok(unknown.picks.every(p=>p.start===undefined));
+});
+test("short campus labels retain the identifying name",()=>{
+  const {shortCampus}=require("../campus-pulls");
+  assert.equal(shortCampus("Faye J. Oak Elementary School"),"Oak");
+  assert.equal(shortCampus("E.M. Field Elementary School"),"Field");
+  assert.equal(shortCampus("Lee A. Park New Tech Academy"),"Park");
+  assert.equal(shortCampus("North Ridge"),"North Ridge");
+});
