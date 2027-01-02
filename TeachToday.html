@@ -454,6 +454,73 @@
       </div>
       </header>
       <div id="ttHomeDataPanels" class="shared-data-panels home-data-panels"></div>
+      <section id="campusPulls" aria-label="Suggested pulls" hidden>
+        <style>
+          #campusPulls{container-type:inline-size;min-width:0;margin:5px 0 8px;color:#193b50;font:14px/1.35 system-ui}
+          #campusPulls summary{cursor:pointer;color:#10675f;font-weight:700;padding:6px}
+          #campusPulls :is(input,select,button){max-width:100%;min-height:42px;margin:4px;padding:6px;border:1px solid #a8c6cd;border-radius:8px;background:white;color:inherit;font:inherit}
+          #campusPulls button{background:#10675f;color:white;cursor:pointer}
+          #campusPulls small{display:block;color:#496071}
+          #pullResults p,#pullRoster div{border-top:1px solid #dae6ee;padding:8px 0;margin:4px 0}
+          #pullBar{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+          #pullBar select{min-width:0;max-width:min(100%,19em);box-sizing:border-box}
+          #campusPulls #pullStrip{display:flex;align-items:center;gap:12px;min-height:40px;box-sizing:border-box;list-style:none;padding:5px 12px;border-radius:9px;background:#edf7f5;color:#185b55;font-size:14px}
+          #pullStrip::-webkit-details-marker{display:none}
+          #pullStrip:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;margin:0 2px 3px auto}
+          #pullOptions[open]>#pullStrip:after{transform:rotate(225deg);margin-top:6px}
+          #pullLabel{font-size:12px;white-space:nowrap}
+          #pullCampus{display:block;max-width:15ch;text-overflow:ellipsis;overflow:hidden;font-weight:500}
+          #pullPicks{display:flex;gap:10px;min-width:0;align-items:center;font-weight:500;color:#29445a}
+          #pullPicks>span{min-width:0;display:flex;gap:5px;align-items:baseline}
+          #pullPicks b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:550}
+          #pullPicks>span:first-child b{color:#075f58;font-weight:800}
+          #pullPicks time{white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:#496071}
+          #pullPicks i{font-style:normal;color:#578883}
+          #pullOptions[open]{padding-bottom:6px}
+          @container (max-width:680px){
+            #campusPulls #pullStrip{gap:6px;padding:5px 8px}
+            #pullPicks{gap:5px;flex:1;font-size:13px}
+            #pullPicks>span{flex-direction:column;align-items:stretch;gap:0}
+            #pullPicks time{font-size:11px}
+            #pullLabel{font-size:11px}
+            #pullCampus{max-width:10ch}
+          }
+          #pullRoster{max-height:320px;overflow:auto}
+        </style>
+        <details id="pullOptions">
+        <summary id="pullStrip">
+          <span id="pullLabel">Suggested<span id="pullCampus"></span></span>
+          <span id="pullPicks"></span>
+        </summary>
+        <div id="pullBar">
+        <select id="pullSite" aria-label="Current campus"><option value="0">Choose campus</option></select>
+        <button type="button" id="pullLocate">Find my campus</button>
+        <select id="pullDuration" aria-label="Minutes per session"><option value="20">20 min</option><option value="25" selected>25 min</option><option value="30">30 min</option></select>
+        </div>
+        <div id="pullNotice" role="status"></div>
+        <details id="pullDay">
+          <summary>Full day &amp; lesson details</summary>
+          <div id="pullResults"></div>
+        </details>
+        <details id="pullSetup">
+          <summary>Setup · lasts until reload</summary>
+          <small>Location is optional. Load a private campus file or mark campuses manually. Find my campus checks once within 200 m. Settings and campus points stay in this tab.</small>
+          <label>Private campus file <input type="file" id="pullProfile" accept=".json,application/json"></label>
+          <small>Student IDs keep campus assignments stable when groups change. New students need a campus. Reload the file after reopening.</small>
+          <div id="pullPreview" role="status"></div>
+          <button type="button" hidden id="pullApply">Use these assignments in this tab</button>
+          <div>Manual setup</div>
+          <input id="pullName" placeholder="Campus name" aria-label="New campus name" autocomplete="off">
+          <button type="button" id="pullAdd">Add campus</button>
+          <button type="button" id="pullMark">Mark selected campus here</button>
+          <p>Block testing or meetings for the selected campus. Use commas for multiple entries and 00:00-23:59 for a full day.</p>
+          <input id="pullBlocks" aria-label="Campus blocks" placeholder="2027-02-03 08:00-12:00" autocomplete="off" disabled>
+          <p>Assign each student and enter allowed times, e.g. MT 09:00-10:00, WR 13:00-14:30. R means Thursday. Blank times show priority only.</p>
+          <div id="pullRoster"></div>
+        <small>Aim for two paired lessons per week, capped by eligible days. Each pairs decoding and assessed five-word spelling on the same lesson. Fewer pairs, fewer available days and older evidence go first. One suggested slot per student. Check testing, transitions and availability before pulling.</small>
+        </details>
+        </details>
+      </section>
       <div id="ttHomeGroups" class="home-groups"></div>
       <section id="ttHomeContinuity" class="home-continuity" aria-live="polite" hidden></section>
       <div id="ttSources" hidden></div>
@@ -1336,6 +1403,7 @@
     <link rel="stylesheet" href="planner-sources.css?v=4">
     <script src="recommended-next.js?v=5"></script>
     <script src="planner-evidence.js?v=2"></script>
+    <script src="campus-pulls.js?v=4"></script>
     <script src="logos-planner.js?v=3"></script>
     <script src="planner-sources.js?v=8"></script>
     <script src="stage-app-bootstrap.js?v=20261022-charting-weekly-2" data-scripts="app.js?v=20261222-section4-response-pilots-1|sync-safety.js?v=20261103-pdf-2|section9-passage-companions.js?v=section9-companion-7|developer-access.js|attendance-calendar.js?v=20261210-individual-teaching-1|attendance-export.js?v=20261007-calendar-2|lesson-library.js?v=20261018-library-split-1|lesson-library-preview.js?v=20261018-library-split-1|charting-export.js?v=20261022-charting-weekly-2|charting-archive.js?v=20261022-charting-weekly-2|charting-export-ui.js?v=20261022-charting-weekly-2|lesson-progress.js?v=20261018-auto-progress-1|lesson-assessment-review.js?v=20261020-dictation-profile-1|home-sidebar.js?v=20261030-reader-ink-2|dictation-profile.js?v=20261020-dictation-profile-1|teach-today.js?v=20270101-evidence-1|pwa-register.js|onboarding.js?v=20261222-phone-login-1|add-group.js?v=20260828-roster-membership-2"></script>
