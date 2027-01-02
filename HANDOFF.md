@@ -7,6 +7,8 @@
 
 ## Last Updated
 
+Logos #67 PR #68 logos/campus-pulls from 828d941, continuing dad2afb. Added private campus file preview in TeachToday.html and campus-pulls.js, plus tests/campus-pulls.test.js. Eight tests and isolated fictional Chrome import passed. No deployment, migration or live changes. Next reconcile Home/cache, test Stage file selection and permissions and confirm schedule persistence before release. Profile stays outside Git and reloads manually.
+
 Logos #67 logos/campus-pulls from 828d941. Teacher Home preview in TeachToday.html and campus-pulls.js. tests/campus-pulls.test.js passed all six fictional checks and isolated Chrome showed the expected 25-minute slot. No release, migration or data changes. Next reconcile HTML and offline cache with Original #48 and phone work, confirm paired-lesson definition, test Stage location permissions and manual fallback on iPad. Campus points, student mappings, hours and blocks are tab-only pending private persistence design. No real schedules loaded. Full suite and integrated device behavior unverified.
 
 Original #44 original/planning-history from 9831425. AGENTS.md and scripts/planning-history.cjs now support private student and group journals. Local rebuild deduplicated unchanged pages. Drive verification pending. Next confirm the private index and integrate the workflow. No runtime change. Prior #43 was published and verified.

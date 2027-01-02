@@ -75,3 +75,32 @@ test("short week adjusts the feasible target and finished pairs are not suggeste
   assert.equal(run().slots.length,1);
   assert.match(run("2027-01-05").message,/Staff/);
 });
+const {readProfile}=require("../campus-pulls");
+function profile(){
+  return {kind:"teach-today-campus-v1",year,sites:["North","East"].map((name,i)=>({
+    name,address:"School "+i,point:{latitude:30+i,longitude:-90},studentIds:i?["b"]:["a"]
+  }))};
+}
+test("campus follows student ID after a group transfer, rename and new enrollment",()=>{
+  const {state,g}=fixture(),data=profile(),before=structuredClone(state);
+  const loaded=readProfile(data,state,calendar);
+  assert.deepEqual(state,before);
+  assert.equal(loaded.unassigned,1);
+  g.students=["Amber B","Blue A"];
+  g.studentIds["Blue A"]="new";
+  state.groups.push({...g,id:"other",students:["Renamed Z"],studentIds:{"Renamed Z":"a"}});
+  for(const config of loaded.assignments.values()) config.hours="T 09:00-10:00";
+  const result=plan(state,calendar,api,loaded.sites[0],loaded.assignments,25,new Date(today+"T15:00:00Z"));
+  assert.deepEqual(result.rows.map(r=>r.label),["Renamed Z."]);
+  const reloaded=readProfile(data,state,calendar);
+  assert.equal(reloaded.assignments.get("a").site.name,"North");
+  assert.equal(reloaded.assignments.has("new"),false);
+});
+test("reject wrong year, overlapping IDs, invalid points and unrelated rosters",()=>{
+  const {state}=fixture();
+  for(const change of [d=>d.year="other",d=>d.sites[1].studentIds.push("a"),
+    d=>d.sites[0].point.latitude=91,d=>d.sites.forEach(s=>s.studentIds=[])]){
+    const data=profile();change(data);
+    assert.throws(()=>readProfile(data,state,calendar));
+  }
+});

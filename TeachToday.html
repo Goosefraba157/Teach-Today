@@ -471,7 +471,12 @@
         <div id="pullNotice" role="status"></div>
         <details>
           <summary>Setup · lasts until reload</summary>
-          <small>Location is optional. Mark each campus once while there. Find my campus checks once within 200 m. Settings and campus points stay in this tab.</small>
+          <small>Location is optional. Load a private campus file or mark campuses manually. Find my campus checks once within 200 m. Settings and campus points stay in this tab.</small>
+          <label>Private campus file <input type="file" id="pullProfile" accept=".json,application/json"></label>
+          <small>Student IDs keep campus assignments stable when groups change. New students need a campus. Reload the file after reopening.</small>
+          <div id="pullPreview" role="status"></div>
+          <button type="button" hidden id="pullApply">Use these assignments in this tab</button>
+          <div>Manual setup</div>
           <input id="pullName" placeholder="Campus name" aria-label="New campus name" autocomplete="off">
           <button type="button" id="pullAdd">Add campus</button>
           <button type="button" id="pullMark">Mark selected campus here</button>
@@ -1365,7 +1370,7 @@
     <link rel="stylesheet" href="planner-sources.css?v=4">
     <script src="recommended-next.js?v=5"></script>
     <script src="planner-evidence.js?v=2"></script>
-    <script src="campus-pulls.js?v=1"></script>
+    <script src="campus-pulls.js?v=2"></script>
     <script src="logos-planner.js?v=3"></script>
     <script src="planner-sources.js?v=8"></script>
     <script src="stage-app-bootstrap.js?v=20261022-charting-weekly-2" data-scripts="app.js?v=20261222-section4-response-pilots-1|sync-safety.js?v=20261103-pdf-2|section9-passage-companions.js?v=section9-companion-7|developer-access.js|attendance-calendar.js?v=20261210-individual-teaching-1|attendance-export.js?v=20261007-calendar-2|lesson-library.js?v=20261018-library-split-1|lesson-library-preview.js?v=20261018-library-split-1|charting-export.js?v=20261022-charting-weekly-2|charting-archive.js?v=20261022-charting-weekly-2|charting-export-ui.js?v=20261022-charting-weekly-2|lesson-progress.js?v=20261018-auto-progress-1|lesson-assessment-review.js?v=20261020-dictation-profile-1|home-sidebar.js?v=20261030-reader-ink-2|dictation-profile.js?v=20261020-dictation-profile-1|teach-today.js?v=20270101-evidence-1|pwa-register.js|onboarding.js?v=20261222-phone-login-1|add-group.js?v=20260828-roster-membership-2"></script>

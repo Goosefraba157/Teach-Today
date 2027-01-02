@@ -43,6 +43,30 @@
     }
     return people;
   }
+  // A campus belongs to the student. Group membership is only used to find active IDs.
+  function readProfile(data,state,calendar){
+    if(data?.kind!=="teach-today-campus-v1" || data.year!==state.activeSchoolYearId ||
+       !Array.isArray(data.sites) || !data.sites.length) throw Error("Select a campus file for the active year.");
+    const active=roster(state,calendar), assignments=new Map(), names=new Set();
+    let matched=0;
+    const sites=data.sites.map(entry=>{
+      const {name,address,point,studentIds}=entry;
+      if(typeof name!=="string" || !name.trim() || names.has(name.trim().toLowerCase()) ||
+         typeof address!=="string" || !Number.isFinite(point?.latitude) || Math.abs(point.latitude)>90 ||
+         !Number.isFinite(point.longitude) || Math.abs(point.longitude)>180 || !Array.isArray(studentIds))
+        throw Error("Invalid campus details.");
+      names.add(name.trim().toLowerCase());
+      const site={name:name.trim(),address,point:{latitude:point.latitude,longitude:point.longitude},blocks:"",count:0};
+      for(const id of studentIds){
+        if(typeof id!=="string" || !id.trim() || assignments.has(id)) throw Error("Missing or repeated student ID.");
+        assignments.set(id,{site,hours:""});
+        if(active.has(id)){site.count++;matched++;}
+      }
+      return site;
+    });
+    if(!matched) throw Error("No active students matched this file.");
+    return {sites,assignments,unassigned:active.size-matched,inactive:assignments.size-matched};
+  }
   function evidence(state,person,api,monday,today) {
     const reads=api.linked(state,person.members[0].g,person.id).filter(r=>day(r.date)<=today);
     const spells=new Map();
@@ -123,7 +147,7 @@
     return {slots,rows:rows.sort(priority),stamp};
   }
   if(typeof module!=="undefined" && module.exports) {
-    module.exports={plan,windows,matchCampus};
+    module.exports={plan,windows,matchCampus,readProfile};
     return;
   }
   const panel=document.getElementById("campusPulls");
@@ -204,6 +228,50 @@
   campus.onchange=()=>{say("");choose();};
   blocks.oninput=()=>{if(selected())selected().blocks=blocks.value;refresh();};
   byId("pullDuration").onchange=refresh;
+  const fileInput=byId("pullProfile"), preview=byId("pullPreview"), apply=byId("pullApply");
+  let pending=null;
+  function inspect(data){
+    if(!available()) throw Error("Open the active year.");
+    if(sites.length || settings.size) throw Error("Open a fresh tab to load a profile without replacing your setup.");
+    return readProfile(data,appState,window.TeachTodayAttendanceCalendar);
+  }
+  fileInput.onchange=async()=>{
+    const file=fileInput.files[0];
+    pending=null;
+    apply.hidden=true;
+    preview.replaceChildren();
+    if(!file) return;
+    try{
+      if(file.size>1000000) throw Error();
+      const data=JSON.parse(await file.text());
+      if(file!==fileInput.files[0]) return;
+      const profile=inspect(data);
+      for(const s of profile.sites) add(preview,"div",s.name+" · "+s.count+" matched · "+s.address);
+      add(preview,"div",profile.unassigned+" unassigned · "+profile.inactive+" IDs outside this roster");
+      pending=data;
+      apply.hidden=false;
+    }catch(e){
+      preview.textContent=sites.length||settings.size ? "Open a fresh tab to preserve your existing setup." :
+        "Check the campus file, active year and student IDs. Nothing applied.";
+    }
+  };
+  apply.onclick=()=>{
+    try{
+      const profile=inspect(pending);
+      for(const site of profile.sites){
+        sites.push(site);
+        campus.add(new Option(site.name,String(sites.length)));
+      }
+      for(const [id,config] of profile.assignments) settings.set(id,config);
+      pending=null;
+      apply.hidden=true;
+      fileInput.value="";
+      preview.replaceChildren();
+      say("Loaded by student ID. Choose a campus or tap Find my campus.");
+      edit();
+      choose();
+    }catch{say("Check your active roster and load the file again in a fresh tab.");}
+  };
   byId("pullAdd").onclick=()=>{
     const input=byId("pullName"), name=input.value.trim();
     if(!name || sites.some(s=>s.name.toLowerCase()===name.toLowerCase())) return say("Enter a unique campus name.");
